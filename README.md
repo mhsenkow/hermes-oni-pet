@@ -21,6 +21,35 @@ python3 hermes-oni-pet/skills/oni-particles/scripts/install_pet.py
 
 Or by hand: copy `skills/oni-particles/assets/pet/` to `<HERMES_HOME>/pets/oni-particles/` and run `hermes pets select oni-particles`.
 
+## The Pantheon 🏛️
+
+In the live-rendered build he can morph through 9 themes — one SPH body, nine pantheons:
+
+![The pantheon: nine themes of the same SPH body](docs/pantheon.png)
+
+## Live renderer (`live/`) — optional, advanced
+
+The baked sheet is him in 72 frames. The live build replaces the sprite with a real-time WebGL
+raymarch of the actual SPH simulation: he jiggles while idle, reacts to the mouse, splashes when
+he lands mid-walk, melts for real on errors, and lives beside a draggable torii shrine with its
+own menu (poke, rice, sake, bell, incense, bow). `live/` ships the engine:
+
+| File | Role |
+|---|---|
+| `engine14.js` | The simulation + raymarch renderer: SPH fluid, rigged muscle volumes, `THEMES` (the pantheon palette/pieces), `BODIES`, shrine/gate rendering |
+| `live14.js` | The app hook: wraps the sprite canvas, drives state→behavior, the shrine window, theme persistence |
+| `apply_live.py` | Injects the block into the Hermes desktop bundle (idempotent, `--revert` to undo, re-signs ad hoc) |
+| `stamp_sheet.py` | Stamps the 3 live-marker pixels (bottom-right corner, alpha 7/4/6) that arm the hook for a given sheet |
+
+```bash
+python3 live/apply_live.py            # after installing the pet
+# kill switch (no re-patch needed): localStorage.setItem('dyad.petLive','0') + reload
+```
+
+⚠️ It patches the desktop app bundle — reversible (`apply_live.py --revert`), but at your own
+risk; an app update overwrites the injection (re-run `apply_live.py`). If you bake your own
+sheet, run it through `stamp_sheet.py` or the live hook won't arm and he falls back to sprites.
+
 ## The skill
 
 `skills/oni-particles/` doubles as a Hermes skill: the authoritative pet-sheet format spec, the headless bake pipeline that produced this sheet, and the QA recipes (each documented with the failure it was earned from) — start there to build your own simulation-driven pet.
