@@ -23,9 +23,23 @@ Or by hand: copy `skills/oni-particles/assets/pet/` to `<HERMES_HOME>/pets/oni-p
 
 ## The Pantheon 🏛️
 
-In the live-rendered build he can morph through 9 themes — one SPH body, nine pantheons:
+In the live-rendered build he morphs through **15 themes** — one SPH body, fifteen pantheons:
 
-![The pantheon: nine themes of the same SPH body](docs/pantheon.png)
+![The pantheon: fifteen themes of the same SPH body](docs/pantheon.png)
+
+Each god gets his or her own build (lean, hero, elder, goddess, jackal, robed), skin, face,
+attributes and gate: Oni, Lugh, Ra, Woodland guardian, Hermes, Zeus, Athena, Thor, Anubis,
+Poseidon, Cernunnos, Amaterasu, Shiva, Freyja, Quetzalcoatl.
+
+## Just want to play? 🎲
+
+**Open [`explore.html`](explore.html)** — no Hermes install needed. It runs the exact same live
+engine in your browser (WebGL2): switch gods, states and shrine reactions, poke him, move your
+mouse and he follows it, or press 🎲 and let him wander the pantheon by himself.
+
+```bash
+git clone https://github.com/mhsenkow/hermes-oni-pet && open hermes-oni-pet/explore.html
+```
 
 ## Live renderer (`live/`) — optional, advanced
 

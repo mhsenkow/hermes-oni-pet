@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<!--
+  Oni Particles — Explore mode.
+  A standalone playground for the live SPH engine in live/engine14.js: pick a god,
+  a state, a reaction, or hit 🎲 and let him wander the pantheon by himself.
+  No Hermes needed — open this file in any WebGL2 browser (serve it over http(s)
+  or open it directly from a checkout; it only loads live/engine14.js).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oni Particles · Explore</title>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 800px at 60% 10%,#171225,#0b0912 70%);
+    color:#e8e4f2;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+  header{padding:22px 26px 8px;max-width:1080px;margin:0 auto}
+  h1{margin:0;font-size:22px;letter-spacing:.02em}
+  h1 small{color:#9b93b5;font-weight:400;font-size:14px;margin-left:10px}
+  p.sub{color:#9b93b5;margin:6px 0 0;max-width:70ch}
+  main{display:flex;gap:26px;flex-wrap:wrap;max-width:1080px;margin:14px auto 40px;padding:0 26px}
+  #stage{flex:1 1 420px;min-width:340px}
+  canvas{width:100%;aspect-ratio:1/1.02;border-radius:14px;
+    background:radial-gradient(60% 55% at 50% 38%,#241d38 0%,#120e1e 75%);
+    box-shadow:0 12px 40px #000a, inset 0 0 0 1px #ffffff12;cursor:pointer;display:block}
+  #hud{display:flex;justify-content:space-between;color:#9b93b5;font-size:13px;padding:8px 4px 0}
+  #panel{flex:1 1 300px;max-width:420px}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:#7d7499;margin:20px 0 8px}
+  h2:first-child{margin-top:0}
+  .grid{display:flex;flex-wrap:wrap;gap:6px}
+  button{background:#1e1830;color:#d9d3ea;border:1px solid #38304f;border-radius:9px;
+    padding:6px 11px;font:inherit;font-size:13.5px;cursor:pointer;transition:background .12s,border-color .12s}
+  button:hover{background:#2a2344}
+  button.on{background:#4a2f6e;border-color:#8a5fc4;color:#fff}
+  button.dice{background:#3d2a12;border-color:#8a5f2f}
+  button.dice.on{background:#8a5f2f;border-color:#d9a05a}
+  .hint{color:#7d7499;font-size:13px;margin-top:14px}
+  a{color:#b79ae0}
+  footer{max-width:1080px;margin:0 auto;padding:0 26px 30px;color:#7d7499;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Oni Particles <small>Explore mode</small></h1>
+  <p class="sub">The same SPH fluid engine that drives the Hermes desktop pet, running free in your browser.
+  Every pose is simulated live (~2400 fluid particles over a rigged body) — not frames. Move your mouse over him: he watches.</p>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="pet"></canvas>
+    <div id="hud"><span id="what">idle · oni</span><span id="fps"></span></div>
+  </div>
+  <div id="panel">
+    <h2>Pantheon</h2><div class="grid" id="themes"></div>
+    <h2>States</h2><div class="grid" id="rows"></div>
+    <h2>Shrine menu</h2><div class="grid" id="reacts"></div>
+    <h2>Idle fidgets</h2><div class="grid" id="fidgets"></div>
+    <div class="grid" style="margin-top:16px"><button class="dice" id="auto">🎲 explore — surprise me</button></div>
+    <p class="hint">Click him to poke. Reactions play once, states loop.
+    In the Hermes desktop app the engine also lives beside a draggable torii gate and reacts to your window moving.</p>
+  </div>
+</main>
+<footer>Engine: <code>live/engine14.js</code> (MIT) · art CC BY 4.0 · <a href="https://github.com/mhsenkow/hermes-oni-pet">github.com/mhsenkow/hermes-oni-pet</a></footer>
+<script src="live/engine14.js"></script>
+<script>
+(() => {
+if (!window.createPetEngine) { document.getElementById('what').textContent = 'live/engine14.js failed to load'; return; }
+const cv = document.getElementById('pet');
+const E = createPetEngine(cv);
+E.setSize(720, 734);
+
+const THEME_LABELS = {oni:'Oni',lugh:'Lugh',ra:'Ra',woodland:'Woodland',hermes:'Hermes',zeus:'Zeus',athena:'Athena',
+  thor:'Thor',anubis:'Anubis',poseidon:'Poseidon',cernunnos:'Cernunnos',amaterasu:'Amaterasu',shiva:'Shiva',
+  freyja:'Freyja',quetzalcoatl:'Quetzalcoatl'};
+const ROW_LABELS = [[0,'idle'],[1,'run →'],[2,'← run'],[3,'wave'],[4,'jump'],[5,'fail'],[6,'wait'],[7,'work'],[8,'review']];
+const REACTS = ['poke','explode','rice','sake','bell','incense','bow','dance'];
+const FIDGETS = ['stretch','look around','shadow-box','head scratch'];
+const ONE = Object.assign({flex:1.8, fidget:E.FIDGET_DUR||3.2}, E.REACT_DUR||{});
+const LOOP = E.LOOP || 1.1, BLEND = 0.42;
+
+// ---- director: current row, one-shots, pose blending -----------------------
+let simTime = 0, cur = {r:0, start:0, arg:0}, snap = null, lastPose = null, blendStart = 0;
+let happyUntil = 0, blinkAt = 1.5, blinkUntil = 0;
+const look = {x:0, y:0, w:0, tx:0, ty:0, on:false};
+
+function enter(r, arg){
+  if (cur.r === r && cur.arg === arg) return;
+  snap = lastPose ? E.clonePose(lastPose) : null;
+  cur = {r, start:simTime, arg:arg|0}; blendStart = simTime;
+}
+function tOf(){
+  const el = simTime - cur.start;
+  if (ONE[cur.r]) return Math.min(el / ONE[cur.r], 0.999);
+  return (el / LOOP) % 1;
+}
+function oneShot(name, arg){
+  if (ONE[cur.r] && cur.r === name) return;      // already playing it
+  enter(name, arg);
+}
+
+// ---- UI ---------------------------------------------------------------------
+const groups = {themes:[], rows:[], reacts:[], fidgets:[]};
+function mk(parent, label, cls, fn){
+  const b = document.createElement('button');
+  b.textContent = label; if (cls) b.className = cls;
+  b.onclick = fn; document.getElementById(parent).appendChild(b); return b;
+}
+const themeBtns = {}, rowBtns = {};
+for (const name of Object.keys(THEME_LABELS))
+  themeBtns[name] = mk('themes', THEME_LABELS[name], '', () => { setTheme(name); mark('themes', themeBtns[name]); });
+for (const [i, label] of ROW_LABELS)
+  rowBtns[i] = mk('rows', label, '', () => { enter(i, 0); mark('rows', rowBtns[i]); });
+for (const r of REACTS)
+  mk('reacts', r, '', () => { if (r === 'poke') { E.poke(1); happyUntil = simTime + 0.9; } else oneShot(r); });
+FIDGETS.forEach((f, i) => mk('fidgets', f, '', () => oneShot('fidget', i)));
+function mark(group, btn){ for (const b of groups[group]) b.classList.remove('on'); if (btn) btn.classList.add('on'); }
+for (const g in groups) for (const b of document.getElementById(g).children) groups[g].push(b);
+mark('themes', themeBtns.oni); mark('rows', rowBtns[0]);
+
+function setTheme(name){
+  E.setTheme(name);
+  hud();
+}
+function hud(){
+  const th = (E.themeState && E.themeState().name) || 'oni';
+  const rowName = typeof cur.r === 'number' ? ROW_LABELS[cur.r][1] : String(cur.r);
+  document.getElementById('what').textContent = rowName + ' · ' + th.toLowerCase();
+}
+
+// auto-explore: every few seconds do something new
+let auto = false, nextDice = 0;
+const autoBtn = document.getElementById('auto');
+autoBtn.onclick = () => { auto = !auto; autoBtn.classList.toggle('on', auto); if (auto) nextDice = simTime + 0.2; };
+function dice(){
+  const roll = Math.random();
+  if (roll < 0.4){
+    const names = Object.keys(THEME_LABELS);
+    const n = names[Math.random() * names.length | 0];
+    setTheme(n); mark('themes', themeBtns[n]);
+  } else if (roll < 0.75){
+    const [i] = ROW_LABELS[Math.random() * ROW_LABELS.length | 0];
+    enter(i, 0); mark('rows', rowBtns[i]);
+  } else if (roll < 0.9){
+    oneShot(REACTS[1 + Math.random() * (REACTS.length - 1) | 0]);
+  } else {
+    oneShot('fidget', Math.random() * 4 | 0);
+  }
+  nextDice = simTime + 4.5;
+}
+
+// ---- pointer: he watches, click pokes --------------------------------------
+cv.addEventListener('pointermove', e => {
+  const r = cv.getBoundingClientRect();
+  look.tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
+  look.ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
+  look.on = true;
+});
+cv.addEventListener('pointerleave', () => { look.on = false; look.tx = look.ty = 0; });
+cv.addEventListener('click', () => { E.poke(1); happyUntil = simTime + 0.9; });
+
+// ---- frame loop --------------------------------------------------------------
+let prev = performance.now(), fpsAcc = 0, fpsN = 0, fpsAt = 0;
+const LOOK_ROWS = new Set([0,3,6,7,8]);
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+  simTime += dt;
+  if (auto && simTime >= nextDice) dice();
+
+  // one-shots fall back to idle when they finish
+  if (ONE[cur.r] && simTime - cur.start >= ONE[cur.r]) enter(0, 0);
+
+  const w = Math.min(1, (simTime - blendStart) / BLEND);
+  let P = E.rowPose(cur.r, tOf(), cur.arg, 0, E.GZ);
+  if (w < 1 && snap) P = E.mixPose(snap, P, w * w * (3 - 2 * w));
+  lastPose = E.clonePose(P);
+
+  const FX = E.FX;
+  if (simTime < happyUntil) { FX.happy = 1; FX.smile = Math.max(FX.smile, 0.8); FX.blink = 0; }
+  else if (!FX.happy && !FX.sad && typeof cur.r === 'number' && cur.r !== 4 && cur.r !== 5) {
+    if (simTime > blinkAt) { blinkUntil = simTime + 0.12; blinkAt = simTime + 2.2 + Math.random() * 4.5; }
+    FX.blink = simTime < blinkUntil ? 1 : 0;
+  }
+  const want = look.on && LOOK_ROWS.has(cur.r) ? 1 : 0;
+  look.w += (want - look.w) * Math.min(1, dt * 4);
+  look.x += (look.tx - look.x) * Math.min(1, dt * 7);
+  look.y += (look.ty - look.y) * Math.min(1, dt * 7);
+  E.LOOK.x = look.x; E.LOOK.y = look.y; E.LOOK.w = look.w;
+
+  E.simulate(P);
+  E.draw();
+
+  fpsAcc += dt; fpsN++;
+  if (now - fpsAt > 800) { hud(); document.getElementById('fps').textContent = (fpsN / fpsAcc).toFixed(0) + ' fps'; fpsAcc = fpsN = 0; fpsAt = now; }
+}
+hud();
+requestAnimationFrame(t => { prev = t; frame(t); });
+})();
+</script>
+</body>
+</html>

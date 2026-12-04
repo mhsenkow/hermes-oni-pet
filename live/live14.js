@@ -215,12 +215,14 @@ function petWorkerMain(){
   // ════════════════ the gate: a separate, draggable object in the main window ════════════════
   const GATE_KEY='dyad.petGate.v1';
   const gate={cv:null,ctx:null,pos:null,w:0,h:0,mask:null,maskW:0,maskH:0,shown:false,drag:null,wantImg:true,busy:false,lastLive:0,fx:null,theme:null};
-  // Themes (oni = his default look). Chosen from the pet menu, persisted
+  // Themes (oni = his default look; the rest is a pantheon of gods). Chosen from the pet menu, saved
   // across launches. The menu shows them as a compact grid of short names; the full name is the tooltip.
-  const THEME_KEY='dyad.petTheme.v1',THEME_LABELS={oni:'Oni',lugh:'Lugh',ra:'Ra',woodland:'Woodland',hermes:'Hermes',zeus:'Zeus',athena:'Athena',thor:'Thor',anubis:'Anubis'};
+  const THEME_KEY='dyad.petTheme.v1',THEME_LABELS={oni:'Oni',lugh:'Lugh',ra:'Ra',woodland:'Woodland',hermes:'Hermes',zeus:'Zeus',athena:'Athena',thor:'Thor',anubis:'Anubis',poseidon:'Poseidon',cernunnos:'Cernunnos',amaterasu:'Amaterasu',shiva:'Shiva',freyja:'Freyja',quetzalcoatl:'Quetzalcoatl'};
   const THEME_TITLES={oni:'Oni · vermilion shrine',lugh:'Lugh Lámhfhada · standing stones',ra:'Ra · pylon of the sun',woodland:'Anishinaabe-inspired woodland guardian',
-    hermes:'Hermes · herms at the crossroads',zeus:'Zeus · temple of Olympia',athena:'Athena · Ionic porch, owl and olive',thor:'Thor · timber gate',anubis:'Anubis · shrine of the jackal'};
-  let theme='oni';try{const t=localStorage.getItem(THEME_KEY);if(t&&THEME_LABELS[t])theme=t;}catch(e){}
+    hermes:'Hermes · herms at the crossroads',zeus:'Zeus · temple of Olympia',athena:'Athena · Ionic porch, owl and olive',thor:'Thor · timber gate',anubis:'Anubis · shrine of the jackal',
+    poseidon:'Greek · Poseidon · tidal colonnade',cernunnos:'Celtic · Cernunnos · antlered grove',amaterasu:'Japanese · Amaterasu · dawn and mirror',
+    shiva:'Hindu · Shiva · Himalayan stone arch',freyja:'Norse · Freyja · falcon hall and cats',quetzalcoatl:'Mesoamerican · Quetzalcoatl · feathered serpent portal'};
+  let theme='oni';try{const t=localStorage.getItem(THEME_KEY);if(t&&Object.prototype.hasOwnProperty.call(THEME_LABELS,t))theme=t;}catch(e){}
   try{const s=JSON.parse(localStorage.getItem(GATE_KEY)||'null');if(s&&isFinite(s.x)&&isFinite(s.y))gate.pos={x:s.x,y:s.y};}catch(e){}
   function gateEnsure(rect){
     if(!PRIMARY)return;
@@ -444,7 +446,7 @@ function petWorkerMain(){
       P.animate=function(){if(liveIn(this))return {cancel(){},finish(){},onfinish:null};return oa.apply(this,arguments);};
       setTimeout(()=>{P.animate=oa;},0);}};
   addEventListener('click',onMenu,true);
-  // Keep the shrine menu on screen and spatially anchored to him. The menu places itself once at creation with a guessed 140 px width;
+  // Keep the shrine menu on screen and next to him (placed spatially relative to the pet). The menu places itself once at creation with a guessed 140 px width;
   // its real size settles later (web fonts). Like a context menu, open from the click point on him and flip left/up
   // when there's no room, then re-place as the size settles. Scrolls if taller than the window.
   let ctxAt={x:0,y:0,t:-1e9};
@@ -467,9 +469,10 @@ function petWorkerMain(){
     add('dance!','dance');
     const hr=document.createElement('div');hr.dataset.liveExtra='hr';hr.style.cssText='height:1px;margin:3px 6px;background:rgba(255,255,255,0.14)';m.appendChild(hr);
     const grid=document.createElement('div');grid.dataset.liveExtra='themes';
-    grid.style.cssText='display:grid;grid-template-columns:repeat(3,auto);gap:2px;';m.appendChild(grid);
+    m.style.maxWidth='calc(100vw - 16px)';m.style.boxSizing='border-box';
+    grid.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;';m.appendChild(grid);
     for(const [k,l] of Object.entries(THEME_LABELS)){const b=add((theme===k?'✓ ':'')+l,'theme',grid);b.dataset.theme=k;b.title=THEME_TITLES[k]||l;
-      b.style.padding='3px 7px';b.style.textAlign='center';b.style.whiteSpace='nowrap';
+      b.style.padding='3px 7px';b.style.textAlign='center';b.style.whiteSpace='nowrap';b.style.overflow='hidden';b.style.textOverflow='ellipsis';b.setAttribute('aria-pressed',String(theme===k));
       if(theme===k){b.dataset.cur='1';b.style.background='rgba(255,255,255,0.07)';}}};
   const onMenuAdded=recs=>{for(const r of recs)for(const n of r.addedNodes)if(n&&n.id==='__shrineMenu'){const m=n;
     addLiveButtons(m);placeMenu(m);requestAnimationFrame(()=>requestAnimationFrame(()=>placeMenu(m)));
@@ -483,7 +486,9 @@ function petWorkerMain(){
   api.summon=()=>{for(const c of ctrls.values())if(c&&c.live)c.summon=1;};
   api.react=k=>{for(const c of ctrls.values())if(c&&c.live)c.react=k;};   // explode | bow | rice | sake | bell | incense | dance
   api.act=k=>{for(const c of ctrls.values())if(c&&c.live)c.act=k;};   // 'pullup' | 'sit' | 'lean' | 'pray' (needs the gate next to him)
-  api.theme=name=>{if(name===undefined)return theme;if(!THEME_LABELS[name])return false;theme=name;try{localStorage.setItem(THEME_KEY,name);}catch(e){}return true;};   // oni | lugh | ra | woodland | hermes | zeus | athena | thor | anubis
+  api.theme=name=>{if(name===undefined)return theme;if(!Object.prototype.hasOwnProperty.call(THEME_LABELS,name))return false;theme=name;try{localStorage.setItem(THEME_KEY,name);}catch(e){}return true;};
+  // Discovery for Hermes: do not guess theme names or mutate the internal menu catalogue.
+  api.themes=()=>Object.entries(THEME_LABELS).map(([name,label])=>({name,label,title:THEME_TITLES[name]}));
   api.fidget=v=>{for(const c of ctrls.values())if(c&&c.live)c.fidget=v;};   // 0 stretch, 1 look around, 2 shadow-box, 3 head scratch (next idle moment)
   api.status=()=>[...ctrls.values()].filter(Boolean).map(c=>({mode:c.mode,live:c.live,dead:c.dead,row:c.row,st:c.st,ms:+c.ms.toFixed(2),blitMs:+(c.blitMs||0).toFixed(2),frames:c.frames}));
 })();

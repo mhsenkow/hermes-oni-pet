@@ -84,11 +84,18 @@ time) lives in `references/authoring-lessons.md`. Short version:
 The repo's `live/` directory ships the real-time WebGL version: an SPH simulation raymarched per
 frame inside the Hermes desktop app (`engine14.js` + a `live14.js` canvas hook injected via
 `apply_live.py`, reversible). The live build adds idle jiggle, mouse tracking, a draggable torii
-shrine with a menu, and **morph themes** — the same body re-skinned across a 9-theme pantheon
+shrine with a menu, and **morph themes** — the same body re-skinned across a 15-theme pantheon
 (`THEMES` in the engine): Oni · vermilion shrine (default), Lugh · standing stones, Ra · pylon of
-the sun, Woodland guardian, Hermes · crossroads, Zeus · Olympia, Athena · Ionic porch,
-Thor · timber gate, Anubis · jackal shrine. Themes persist in `localStorage`
-(`dyad.petTheme.v1`) and are chosen from the pet menu.
+the sun, Woodland guardian, Hermes · crossroads herms, Zeus · temple of Olympia, Athena · Ionic
+porch, Thor · timber gate, Anubis · shrine of the jackal, Poseidon · tidal colonnade,
+Cernunnos · antlered grove, Amaterasu · dawn and mirror, Shiva · Himalayan stone arch,
+Freyja · falcon hall, Quetzalcoatl · feathered serpent portal. Gods also swap body build, skin,
+face and gate. Themes persist in `localStorage` (`dyad.petTheme.v1`) and are chosen from the pet
+menu (a 3-column theme grid). Each god compiles in its own GL program, so god code can never
+perturb the default oni look.
+
+No Hermes? **`explore.html`** at the repo root runs this exact engine standalone in any WebGL2
+browser — pick a god, a state, a shrine reaction, or press 🎲 and let him wander the pantheon.
 
 The live hook arms per-sheet via 3 marker pixels at the sheet's bottom-right corner (alpha 7/4/6
 — invisible; `live/stamp_sheet.py` stamps/checks them). The baked sprite path needs no markers

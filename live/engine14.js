@@ -209,6 +209,12 @@ const BODIES={
    for(const i of [42,54]){L[i].r1=0.040;L[i].r2=0.030;}for(const i of [43,55])scR(L,i,0.6);
    for(const i of [61,72]){L[i].r1=0.084;L[i].r2=0.052;}for(const i of [62,73])scR(L,i,0.65);for(const i of [65,76])scR(L,i,0.8);
    for(const i of [44,56,83,84,85,86])scR(L,i,0.88);},
+ // Under the two new loose robes, tuck covered muscles inside the cloth instead of letting
+ // individual muscle primitives poke through it. Bare hands, face and lower body retain their shape.
+ robed:L=>{BODIES.goddess(L);
+   for(const i of [8,9,10,11,12,13,14,15,16,17,20,26,24,30,37,49,38,50,40,41,52,53,43,55])scR(L,i,.68);
+   for(const i of [8,9])L[i].a[2]=.025;
+   for(const i of [0,1,2,39,51,42,54])scR(L,i,.87);},
  // the jackal head of Anubis on a lean body: long muzzle, lower jaw, tall upright ears
  jackal:L=>{BODIES.lean(L);
    Object.assign(L[31],{a:[0,0.492,-0.018],b:[0.106,0.116,0.118]});
@@ -304,7 +310,7 @@ function relax(){measureDensity(false);if(nAct<2)return;
 // ---------- row control ----------
 const CTL={bind:new Float32Array(N),rate:new Float32Array(N),wind:[0,0,0],windG:null,impulses:[],soft:new Float32Array(NB),tailWind:[0,0,0],noTail:false,skin:1,grow:[0,0,0,9]};
 // one rigid prop at a time (menu offerings): pinned to a point on a bone, oriented in world space
-// Themes (ported from an archived earlier version): body palette, head pieces and gate. oni = his default look, unchanged.
+// Themes: body palette, head pieces and gate per theme. oni = the default look, unchanged.
 // Gods refined: skin albedo + under-skin tint (deep), gold (accent), garment base (cloth), hair,
 // gate stone/bark (gate), gate detail (trim), iris colour. The oni ignores iris; his values are unchanged.
 const THEMES={
@@ -323,7 +329,19 @@ const THEMES={
  thor:{id:7,label:'Thor · timber gate',body:'hero',deep:[.95,.40,.30],skin:[.90,.66,.54],accent:[.92,.70,.36],cloth:[.12,.16,.28],hair:[.62,.21,.07],gate:[.44,.31,.19],trim:[.12,.08,.06],iris:[.25,.42,.62],
    bound:[['handR',[-0.38,-0.36,-0.04]],['handR',[-0.21,-0.36,-0.04]]]},
  anubis:{id:8,label:'Anubis · shrine of the jackal',body:'jackal',deep:[.30,.14,.10],skin:[.15,.115,.10],accent:[1,.76,.30],cloth:[.93,.91,.84],hair:[.04,.05,.10],gate:[.05,.045,.05],trim:[.10,.22,.55],iris:[.92,.62,.16],
-   bound:[['head',[0,0.80,-0.05]]]}
+   bound:[['head',[0,0.80,-0.05]]]},
+ poseidon:{id:9,label:'Poseidon · tidal colonnade',body:'hero',deep:[.65,.40,.30],skin:[.83,.66,.51],accent:[.84,.89,.72],cloth:[.03,.33,.40],hair:[.53,.77,.76],gate:[.77,.84,.79],trim:[.06,.46,.52],iris:[.10,.65,.67],
+   bound:[['head',[0,.79,-.04]],['handL',[.17,.14,.47]],['handL',[.42,.14,.47]],['handL',[.30,-.24,-.11]]]},
+ cernunnos:{id:10,label:'Cernunnos · antlered grove',body:'hero',deep:[.60,.31,.17],skin:[.72,.50,.33],accent:[.87,.66,.28],cloth:[.18,.30,.10],hair:[.20,.105,.045],gate:[.29,.19,.10],trim:[.20,.40,.12],iris:[.58,.63,.22],
+   bound:[['head',[.29,.88,-.04]],['head',[-.29,.88,-.04]]]},
+ amaterasu:{id:11,label:'Amaterasu · dawn and mirror',body:'robed',hem:-.565,deep:[.95,.51,.36],skin:[.96,.77,.62],accent:[1,.73,.26],cloth:[.64,.08,.10],hair:[.035,.025,.045],gate:[.70,.19,.09],trim:[.93,.76,.38],iris:[.36,.17,.09],
+   bound:[['head',[.26,.83,-.16]],['head',[-.26,.83,-.16]]]},
+ shiva:{id:12,label:'Shiva · Himalayan stone arch',body:'hero',deep:[.27,.36,.55],skin:[.56,.69,.79],accent:[.85,.77,.53],cloth:[.64,.34,.12],hair:[.045,.035,.035],gate:[.48,.53,.61],trim:[.74,.84,.91],iris:[.27,.20,.16],
+   bound:[['head',[.10,.83,-.02]],['handL',[.17,.14,.47]],['handL',[.42,.14,.47]],['handL',[.30,-.24,-.11]]]},
+ freyja:{id:13,label:'Freyja · falcon hall and cats',body:'robed',hem:-.565,deep:[.94,.45,.31],skin:[.94,.72,.57],accent:[1,.64,.22],cloth:[.10,.38,.35],hair:[.77,.43,.12],gate:[.38,.24,.12],trim:[.91,.65,.27],iris:[.22,.50,.42],
+   bound:[['chest',[.24,.27,-.15]],['chest',[-.24,.27,-.15]]]},
+ quetzalcoatl:{id:14,label:'Quetzalcoatl · feathered serpent portal',body:'hero',deep:[.69,.29,.13],skin:[.69,.43,.27],accent:[.94,.70,.30],cloth:[.72,.17,.11],hair:[.025,.07,.05],gate:[.37,.40,.35],trim:[.04,.61,.49],iris:[.31,.53,.26],
+   bound:[['head',[.30,.86,-.12]],['head',[-.30,.86,-.12]],['chest',[.24,.28,-.14]],['chest',[-.24,.28,-.14]]]}
 };
 let themeName='oni';
 function setTheme(name){if(!Object.prototype.hasOwnProperty.call(THEMES,name))return false;themeName=name;const T=THEMES[name];setBody(T.id?T.body||'hero':'oni');return true;}
@@ -488,7 +506,7 @@ vec3 headLocal(vec3 p){return (uInv[HEADB]*vec4(p-uBX[HEADB].xyz,1.0)).xyz;}
 float hornSeg(vec3 q,vec3 a,vec3 b,float r1,float r2){vec3 pa=q-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0);return length(pa-ba*h)-mix(r1,r2,h);}
 float sdBox(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.0))+min(max(q.x,max(q.y,q.z)),0.0);}
 #if GODS
-// ── the gods (uTheme 1..8). The oni never takes these paths. ──
+// ── the gods (uTheme 1..14). The oni never takes these paths. ──
 float gNose=1.0,gSh=1.0;     // gSh: how much of the key light reaches the point being shaded (soft self-shadow)
 float ellD(vec3 q,vec3 c,vec3 r){return (length((q-c)/r)-1.0)*min(r.x,min(r.y,r.z));}
 float rbox(vec3 p,vec3 b,float r){return sdBox(p,b-vec3(r))-r;}
@@ -533,6 +551,65 @@ float wingD(vec3 w,float a0,float da,float L){float d=1.0;
     vec3 f=vec3(w.x,dot(w.yz,vec2(-dir.y,dir.x)),dot(w.yz,dir));
     d=min(d,ellD(f,vec3(0.0,0.0,l*0.5),vec3(0.08*l,0.20*l,0.5*l)));}
   return d;}
+// Additional pantheon: silhouettes in head space, kept inside the gods-only program.
+// Attribute references and the deliberate fantasy adaptations are in PANTHEON.md.
+float pantheonHead(vec3 q,vec3 a,inout float metal,inout float hp,inout float mp){
+  float hair=ellD(q,vec3(0,.55,-.038),vec3(.150,.108,.146));
+  if(uTheme==9){
+    hair+=zeusLocks(q);
+    hair=smin(hair,ellD(q,vec3(0,.46,-.08),vec3(.138,.12,.10))+zeusLocks(q),.03);
+    hair=min(hair,beardD(q,.085)+zeusBeard(q));
+    metal=length(vec2(length(q.xz-vec2(0,-.03))-.156,q.y-.582))-.006;
+    for(int k=-2;k<=2;k++){float f=float(k),x=f*.055;
+      metal=min(metal,hornSeg(q,vec3(x,.587,.10-.018*abs(f)),vec3(x*1.14,.74-.032*abs(f),.09-.02*abs(f)),.012,.002));}
+  }else if(uTheme==10){
+    hair+=curls(q,130.,.003);
+    hair=min(hair,beardD(q,.035)+zeusBeard(q));
+    // Branched stag antlers; distinct from both oni horns and Lugh's circlet.
+    metal=hornSeg(a,vec3(.104,.606,-.035),vec3(.180,.700,-.052),.023,.018);
+    metal=min(metal,hornSeg(a,vec3(.180,.700,-.052),vec3(.245,.795,-.055),.018,.011));
+    metal=min(metal,hornSeg(a,vec3(.245,.795,-.055),vec3(.270,.880,-.04),.011,.0015));
+    metal=min(metal,hornSeg(a,vec3(.155,.674,-.047),vec3(.125,.768,.012),.014,.002));
+    metal=min(metal,hornSeg(a,vec3(.208,.742,-.054),vec3(.285,.765,.012),.012,.0015));
+    metal=min(metal,hornSeg(a,vec3(.241,.793,-.055),vec3(.185,.850,-.045),.010,.0015));mp=4.;
+  }else if(uTheme==11){
+    hair=smin(hair,hornSeg(q,vec3(0,.50,-.09),vec3(0,.23,-.11),.114,.085),.035);
+    hair=min(hair,hornSeg(a,vec3(.118,.49,-.035),vec3(.144,.285,.015),.028,.015));
+    hair+=.0015*sin(q.y*95.+q.x*70.);
+    // A radiating solar aureole, separated from the face; the mirror lives at the gate.
+    vec3 h=q-vec3(0,.595,-.165);
+    metal=length(vec2(length(h.xy)-.212,h.z))-.008;
+    for(int k=0;k<12;k++){float an=6.283185*float(k)/12.;vec3 d=vec3(cos(an),sin(an),0);
+      metal=min(metal,hornSeg(h,d*.223,d*.258,.006,.0015));}
+    mp=2.;
+  }else if(uTheme==12){
+    hair+=.002*sin(atan(q.x,q.z+.03)*21.+q.y*70.);
+    hair=smin(hair,hornSeg(q,vec3(0,.62,-.05),vec3(0,.742,-.05),.082,.052),.025);
+    hair=min(hair,ellD(q,vec3(0,.758,-.05),vec3(.057,.043,.05)));
+    hair=min(hair,hornSeg(a,vec3(.118,.50,-.05),vec3(.142,.28,-.07),.029,.017));
+    vec3 c=q-vec3(.065,.757,.005);
+    float moon=max(length(c.xy)-.046,-(length(c.xy-vec2(.021,.013))-.041));
+    metal=max(moon,abs(c.z)-.006);mp=3.;
+  }else if(uTheme==13){
+    hair=smin(hair,hornSeg(q,vec3(0,.50,-.08),vec3(0,.29,-.11),.114,.075),.03);
+    float h;hair=min(hair,braidD(a,vec3(.116,.48,-.04),vec3(.144,.24,.055),.022,h));
+    hair+=.001*sin(atan(q.x,q.y-.45)*45.);
+    metal=length(vec2(length(q.xz-vec2(0,-.03))-.15,q.y-.58))-.004;
+    metal=min(metal,ellD(q,vec3(0,.565,.13),vec3(.015,.020,.007)));
+  }else{
+    hair=smin(hair,hornSeg(q,vec3(0,.50,-.08),vec3(0,.36,-.10),.11,.075),.025);
+    float feathers=1.;
+    for(int k=-4;k<=4;k++){float an=float(k)*.235;vec3 d=vec3(sin(an),cos(an),0);
+      vec3 r=q-vec3(0,.56,-.12)-d*.15;
+      vec3 f=vec3(dot(r,vec3(d.y,-d.x,0)),dot(r,d),r.z);
+      feathers=min(feathers,ellD(f,vec3(0),vec3(.024,.146-.008*abs(float(k)),.012)));}
+    if(feathers<hair){hair=feathers;hp=3.;}
+    metal=length(vec2(length(q.xz-vec2(0,-.03))-.155,q.y-.572))-.009;
+    metal=min(metal,ellD(q,vec3(0,.555,.134),vec3(.025,.025,.008)));mp=5.;
+  }
+  return hair;
+}
+
 // head pieces of the later gods (head space). Returns hair/cloth; metal through inout. hp/mp: part ids for shading
 float headMore(vec3 q,vec3 a,inout float metal,inout float hp,inout float mp){
   float hair=1.0;
@@ -668,8 +745,8 @@ float udTri(vec3 p,vec3 a,vec3 b,vec3 c){vec3 ba=b-a,pa=p-a,cb=c-b,pb=p-b,ac=a-c
 // (uDrs: hips, knees and hem of both legs in world space, from the CPU) so it stays a skirt when they part
 float godDress(vec3 p){
   vec3 qp=boneLocal(${BI.pelvis},p);float bs=length(qp-vec3(0.0,-0.30,0.0))-0.55;if(bs>0.02)return (bs+0.01)*uDS;
-  float hem=uTheme==6?-0.565:-0.505;
-  bool ath=uTheme==6;vec3 qz=vec3(qp.x,qp.y,qp.z*(ath?1.22:1.12));
+  bool ath=uTheme==6||uTheme==11||uTheme==13;
+  float hem=ath?-0.565:-0.505;vec3 qz=vec3(qp.x,qp.y,qp.z*(ath?1.22:1.12));
   float d=max(hornSeg(qz,vec3(0.0,ath?-0.030:0.000,ath?-0.012:0.014),vec3(0.0,-0.150,-0.012),ath?0.094:0.134,ath?0.146:0.156),qp.y-(ath?-0.050:-0.008));
   for(int s=0;s<2;s++){int bt=s==0?${BI.thighL}:${BI.thighR},bn=s==0?${BI.shinL}:${BI.shinR};float sx=s==0?1.0:-1.0;
     vec3 qt=boneLocal(bt,p),qs=boneLocal(bn,p);
@@ -681,8 +758,71 @@ float godDress(vec3 p){
   float pn=min(min(udTri(p,uDrs[0],uDrs[1],uDrs[3]),udTri(p,uDrs[0],uDrs[3],uDrs[2])),min(udTri(p,uDrs[2],uDrs[3],uDrs[5]),udTri(p,uDrs[2],uDrs[5],uDrs[4])));
   pn-=0.060*uDS;
   return smin(d*0.80*uDS,pn,0.05*uDS);}
+// Tridents share a bone attachment, but their heads have distinct profiles.
+float pantheonTrident(vec3 p){int b=${BI.handL};if(uBX[b].w<.3)return 1.;
+  vec3 q=boneLocal(b,p)-vec3(.296,-.13,.03),ax=normalize(vec3(0,.62,1.));
+  float bs=length(q-ax*.13)-.37;if(bs>.02)return bs*uDS;
+  vec3 sd=vec3(1,0,0),up=cross(ax,sd);
+  vec3 h=vec3(dot(q,sd),dot(q,ax),dot(q,up));
+  float d=hornSeg(h,vec3(0,-.15,0),vec3(0,.365,0),.007,.006);
+  d=min(d,hornSeg(h,vec3(0,.34,0),vec3(0,.46,0),.013,.001));
+  vec3 a=vec3(abs(h.x),h.y,h.z);
+  if(uTheme==12){
+    d=min(d,hornSeg(a,vec3(0,.285,0),vec3(.074,.34,0),.011,.009));
+    d=min(d,hornSeg(a,vec3(.074,.34,0),vec3(.065,.435,0),.009,.0015));
+  }else{
+    d=min(d,hornSeg(a,vec3(0,.305,0),vec3(.073,.305,0),.010,.009));
+    d=min(d,hornSeg(a,vec3(.073,.305,0),vec3(.073,.425,0),.009,.002));
+  }
+  return d*uDS;
+}
+float pantheonMantle(vec3 p){int b=${BI.chest};if(uBX[b].w<.3)return 1.;
+  vec3 q=boneLocal(b,p);float bs=length(q-vec3(0,.18,-.07))-.29;if(bs>.02)return bs*uDS;
+  float d=1.;
+  for(int k=-3;k<=3;k++){float f=float(k),x=f*.051;
+    vec3 r=q-vec3(x,.18-.013*abs(f),-.095);r.y+=r.x*.30*sign(f);
+    d=min(d,ellD(r,vec3(0),vec3(.040,.090,.025)));}
+  return d*uDS;
+}
+// Cloth has its own loose surface, rather than simply painting the underlying muscles.
+float pantheonBodice(vec3 p){float d=1.;
+  if(uBX[${BI.chest}].w>=.3){vec3 q=boneLocal(${BI.chest},p);q.z*=1.12;
+    d=max(hornSeg(q,vec3(0,.235,-.014),vec3(0,.065,-.006),.108,.126),q.y-.271);}
+  if(uBX[${BI.spine}].w>=.3){vec3 q=boneLocal(${BI.spine},p);q.z*=1.12;
+    d=smin(d,hornSeg(q,vec3(0,.095,-.006),vec3(0,-.056,-.008),.122,.100),.025);}
+  for(int k=0;k<2;k++){float s=k==0?1.:-1.;int b=k==0?${BI.uarmL}:${BI.uarmR};
+    if(uBX[b].w>=.3){vec3 q=boneLocal(b,p);
+      d=min(d,hornSeg(q,vec3(.20*s,.230,0),vec3(.263*s,.095,.005),.062,.050));}
+    if(uTheme==11){b=k==0?${BI.farmL}:${BI.farmR};if(uBX[b].w>=.3){vec3 q=boneLocal(b,p);
+      d=min(d,max(hornSeg(q,vec3(.277*s,.060,.010),vec3(.296*s,-.080,.025),.057,.061),-.080-q.y));}}}
+  d=max(d,-.058-boneLocal(${BI.pelvis},p).y);
+  return d*.82*uDS;
+}
+float pantheonLimb(vec3 p,out float m,out float part){m=1.;part=30.;float d=1.;
+  if(uTheme==9||uTheme==12){if(uProp.x<.5)d=pantheonTrident(p);}
+  if(uTheme==10){part=10.;return torcD(p);}
+  if(uTheme==11||uTheme==13){d=godDress(p);m=2.;part=20.;float b=pantheonBodice(p);if(b<d){d=b;part=36.;}}
+  if(uTheme==13||uTheme==14){float f=pantheonMantle(p);if(f<d){d=f;m=2.;part=31.;}}
+  if(uTheme==13){float neck=torcD(p);if(neck<d){d=neck;m=1.;part=30.;}
+    vec3 q=boneLocal(${BI.chest},p);float jewel=ellD(q,vec3(0,.245,.089),vec3(.025,.032,.012))*uDS;
+    if(uBX[${BI.chest}].w>=.3&&jewel<d){d=jewel;m=1.;part=32.;}}
+  if(uTheme==12){vec3 q=boneLocal(${BI.chest},p);
+    float snake=length(vec2(length(q.xz)-.075,q.y-.294))-.008;
+    snake=min(snake,ellD(q,vec3(.069,.322,.035),vec3(.011,.017,.009)));
+    if(uBX[${BI.chest}].w>=.3&&snake*uDS<d){d=snake*uDS;m=1.;part=33.;}
+    float ph=atan(q.x,q.z),an=(floor(ph*18./6.283185)+.5)*6.283185/18.;
+    vec3 bead=vec3(.097*sin(an),.232+.043*abs(sin(an)),.088*cos(an));
+    float b=(length(q-bead)-.009)*uDS;
+    if(uBX[${BI.chest}].w>=.3&&b<d){d=b;m=1.;part=34.;}}
+  if(uTheme==14&&uBX[${BI.chest}].w>=.3){vec3 q=boneLocal(${BI.chest},p);float r=length(q.xz*vec2(1.,1.35));
+    float collar=max(abs(q.y-(.315-r*.65))-.012,max(.073-r,r-.167))*.74*uDS;
+    if(collar<d){d=collar;m=1.;part=35.;}}
+  return d;
+}
+
 float godLimb(vec3 p,out float m,out float part){m=1.0;part=10.0;
   bool held=uProp.x<0.5;float d=1.0;
+  if(uTheme>=9)return pantheonLimb(p,m,part);
   if(uTheme==1)return torcD(p);
   if(uTheme==4){d=ankleWings(p);part=12.0;if(held){float pc=part;float c=caduceus(p,pc);if(c<d){d=c;part=pc;}}}
   if(uTheme==5||uTheme==6){d=godDress(p);m=2.0;part=20.0;}
@@ -738,7 +878,8 @@ float godHead(vec3 q,out float m,out float part){
     hair=smin(hair,hornSeg(a,vec3(0.098,0.500,-0.060),vec3(0.112,0.450,-0.066),0.040,0.030),0.02);
     float h;float br=braidD(a,vec3(0.110,0.452,-0.064),vec3(0.150,0.215,0.062),0.024,h);
     if(br<hair){hair=br;hp=h>0.76&&h<0.86?2.0:1.0;}
-  }else hair=headMore(q,a,metal,hp,mp);
+  }else if(uTheme>=9)hair=pantheonHead(q,a,metal,hp,mp);
+  else hair=headMore(q,a,metal,hp,mp);
   if(metal<hair){m=1.0;part=mp;return metal;}m=2.0;part=hp;return hair;}
 // a small human nose, blended into the face (head space)
 float godNose(vec3 q){if(length(q-vec3(0.0,0.440,0.140))>0.05)return 0.03;
@@ -951,7 +1092,115 @@ float gateMore(vec3 q,out float gm){
   float jk=jackalD(q-vec3(-0.010,0.732,0.0));
   if(jk<d){d=jk;gm=3.0;}
   return d;}
+float seatedCat(vec3 q){
+  float d=ellD(q,vec3(0,.060,0),vec3(.040,.060,.033));
+  d=smin(d,ellD(q,vec3(0,.130,.005),vec3(.034,.032,.029)),.012);
+  vec3 a=vec3(abs(q.x),q.y,q.z);
+  d=min(d,hornSeg(a,vec3(.022,.147,.004),vec3(.026,.178,.002),.013,.001));
+  d=min(d,ellD(a,vec3(.019,.012,.031),vec3(.015,.012,.026)));
+  float an=clamp(atan(q.y-.035,q.x+.045),-1.5,1.8);
+  d=min(d,length(q-vec3(-.045+.029*cos(an),.035+.029*sin(an),-.012))-.008);
+  return d;
+}
+// New gateways use the same post anchors and bounds as the existing director.
+// These are fantasy environments, not reconstructions of places of worship.
+float pantheonGate(vec3 q,out float gm){
+  vec3 a=vec3(abs(q.x),q.y,q.z);gm=1.;float d=1.;
+  if(uTheme==9){
+    vec3 c=vec3(a.x-.46,q.y,q.z);float fl=.003*cos(atan(c.x,c.z)*12.);
+    d=max(length(c.xz)-.065+fl,abs(c.y-.01)-.60);
+    d=min(d,rbox(c-vec3(0,FLOORY+.03,0),vec3(.115,.03,.11),.009));
+    d=min(d,rbox(c-vec3(0,.64,0),vec3(.115,.035,.10),.009));
+    d=min(d,rbox(q-vec3(0,.70,0),vec3(.59,.034,.085),.010));
+    float wave=max(max(abs(q.y-.78-.035*cos(q.x*11.))-.018,abs(q.x)-.61),abs(q.z)-.045);
+    if(wave<d){d=wave;gm=2.;}
+    vec3 sh=vec3(a.x-.46,q.y-.64,q.z-.105);
+    float shell=ellD(sh,vec3(0),vec3(.083,.065,.021));
+    shell+=.0025*sin(atan(sh.x,sh.y+.06)*13.);
+    if(shell<d){d=shell;gm=3.;}
+    float pool=ellD(q,vec3(0,FLOORY+.017,.035),vec3(.38,.014,.19));
+    if(pool<d){d=pool;gm=4.;}
+  }else if(uTheme==10){
+    float an=clamp(atan(q.y-.32,a.x),0.,1.57);
+    vec3 arc=vec3(.46*cos(an),.32+.48*sin(an),0);
+    d=min(hornSeg(a,vec3(.46,FLOORY,0),vec3(.46,.32,0),.075,.049),length(a-arc)-.044);
+    d=min(d,hornSeg(a,vec3(.46,FLOORY+.12,0),vec3(.65,FLOORY+.005,.05),.045,.008));
+    d+=.003*sin(q.y*58.+atan(q.x,q.z)*3.);
+    float leaf=1.;
+    for(int k=0;k<9;k++){float ang=.15+float(k)*.355;
+      leaf=min(leaf,ellD(q,vec3(.51*cos(ang),.32+.52*sin(ang),.005),vec3(.085,.06,.058)));}
+    if(leaf<d){d=leaf;gm=2.;}
+    vec3 t=q-vec3(0,.69,.065);float ring=max(length(vec2(length(t.xy)-.065,t.z))-.008,-t.y-.035);
+    if(ring<d){d=ring;gm=3.;}
+    float moss=ellD(a,vec3(.45,FLOORY+.02,.03),vec3(.16,.025,.14));
+    if(moss<d){d=moss;gm=2.;}
+  }else if(uTheme==11){
+    vec3 c=vec3(a.x-.46,q.y,q.z);
+    d=hornSeg(c,vec3(0,FLOORY,0),vec3(0,.81,0),.051,.042);
+    d=min(d,rbox(q-vec3(0,.82,0),vec3(.63,.035,.065),.006));
+    d=min(d,rbox(q-vec3(0,.59,0),vec3(.55,.025,.04),.004));
+    float roof=rbox(q-vec3(0,.87,0),vec3(.66,.016,.076),.006);
+    if(roof<d){d=roof;gm=2.;}
+    vec3 m=q-vec3(0,.68,.085);
+    float rim=length(vec2(length(m.xy)-.083,m.z))-.008;
+    if(rim<d){d=rim;gm=3.;}
+    float mirror=max(length(m.xy)-.076,abs(m.z)-.004);
+    if(mirror<d){d=mirror;gm=4.;}
+    float rope=hornSeg(q,vec3(-.44,.54,.06),vec3(0,.48,.06),.006,.006);
+    rope=min(rope,hornSeg(q,vec3(0,.48,.06),vec3(.44,.54,.06),.006,.006));
+    if(rope<d){d=rope;gm=3.;}
+  }else if(uTheme==12){
+    vec3 c=vec3(a.x-.46,q.y,q.z);
+    d=rbox(c-vec3(0,.005,0),vec3(.105,.655,.105),.045);
+    float an=clamp(atan(q.y-.38,q.x),0.,3.141593);
+    vec3 arc=vec3(.46*cos(an),.38+.46*sin(an),0);
+    d=min(d,length(q-arc)-.090);
+    d+=.004*sin(q.x*35.+q.y*18.)*sin(q.y*27.+q.z*20.);
+    float snow=max(length(q-arc)-.095,.82-q.y);
+    if(snow<d){d=snow;gm=2.;}
+    float river=ellD(q,vec3(0,FLOORY+.013,.04),vec3(.32,.013,.18));
+    if(river<d){d=river;gm=4.;}
+    vec3 drum=q-vec3(0,.63,.08);
+    float r=.022+.023*clamp(abs(drum.y)/.047,0.,1.);
+    float dm=max(length(drum.xz)-r,abs(drum.y)-.047);
+    dm=min(dm,hornSeg(q,vec3(0,.68,.08),vec3(0,.74,.08),.002,.002));
+    if(dm<d){d=dm;gm=3.;}
+  }else if(uTheme==13){
+    vec3 c=vec3(a.x-.46,q.y,q.z);
+    d=rbox(c-vec3(0,.005,0),vec3(.065,.655,.062),.012);
+    d=min(d,hornSeg(a,vec3(.62,.66,0),vec3(0,.89,0),.035,.030));
+    d=min(d,rbox(q-vec3(0,.61,0),vec3(.55,.022,.052),.007));
+    float bird=eagleD((q-vec3(0,.90,0))/.80)*.80;
+    if(bird<d){d=bird;gm=3.;}
+    float cat=seatedCat(vec3(a.x-.57,q.y-FLOORY,q.z-.10));
+    if(cat<d){d=cat;gm=2.;}
+    vec3 j=q-vec3(0,.66,.064);float jewel=ellD(j,vec3(0),vec3(.035,.047,.012));
+    if(jewel<d){d=jewel;gm=4.;}
+    float chain=hornSeg(a,vec3(0,.70,.06),vec3(.36,.80,.06),.003,.003);
+    if(chain<d){d=chain;gm=3.;}
+  }else{
+    // Carved serpent columns with feathered collars, on stepped stone plinths.
+    vec3 c=vec3(a.x-.46,q.y,q.z);
+    d=rbox(c-vec3(0,FLOORY+.035,0),vec3(.17,.035,.15),.004);
+    d=min(d,rbox(c-vec3(0,FLOORY+.09,0),vec3(.125,.022,.115),.004));
+    float serp=hornSeg(a,vec3(.46,FLOORY+.11,0),vec3(.46,.56,0),.075,.065);
+    serp=smin(serp,ellD(a,vec3(.42,.64,.03),vec3(.105,.074,.075)),.025);
+    serp=min(serp,hornSeg(a,vec3(.43,.635,.05),vec3(.30,.61,.055),.050,.034));
+    serp=max(serp,-rbox(a-vec3(.32,.595,.115),vec3(.065,.006,.05),.002));
+    if(serp<d){d=serp;gm=2.;}
+    float feather=1.;
+    for(int k=0;k<6;k++){float y=-.40+float(k)*.19;
+      feather=min(feather,ellD(a,vec3(.55,y,-.012),vec3(.08,.066,.024)));}
+    feather=min(feather,rbox(q-vec3(0,.76,0),vec3(.57,.035,.08),.012));
+    if(feather<d){d=feather;gm=3.;}
+    float eye=ellD(a,vec3(.405,.669,.099),vec3(.015,.012,.007));
+    if(eye<d){d=eye;gm=4.;}
+  }
+  return d;
+}
+
 float gateGod(vec3 q,out float gm){
+  if(uTheme>=9)return pantheonGate(q,gm);
   if(uTheme>=4)return gateMore(q,gm);
   vec3 a=vec3(abs(q.x),q.y,q.z);gm=1.0;
   if(uTheme==1){
@@ -1155,6 +1404,21 @@ float bodyAO(vec3 p,vec3 n){float occ=0.0,sc=1.0;for(int k=1;k<=4;k++){float hh=
 // things carried on the body: torc, caduceus, wings, thunderbolt, Mjolnir, ankh, the long garment
 vec3 godLimbCol(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,float part){
   vec3 v=-rd;float fr=pow(1.0-max(dot(n,v),0.0),3.0);
+  if(part>=30.){
+    if(part<30.5)return metC(uTheme==12?vec3(.52,.55,.59):uAccent,n,rd,L1,L2,1.);
+    if(part<31.5){vec3 q=boneLocal(${BI.chest},p);
+      vec3 c=uTheme==14?uGateTrim:vec3(.38,.24,.12);
+      c*=.80+.20*sin(q.y*230.+abs(q.x)*70.);return clothLit(c,n,rd,L1,L2,1.);}
+    if(part<32.5)return metC(vec3(.98,.42,.07),n,rd,L1,L2,1.)+vec3(.15,.045,.005);
+    if(part<33.5)return lit(vec3(.24,.29,.18),n,rd,L1,L2,1.,28.,.25);
+    if(part<34.5)return lit(vec3(.30,.15,.06),n,rd,L1,L2,1.,12.,.08);
+    vec3 q=boneLocal(${BI.chest},p);
+    if(part<35.5){float r=length(q.xz*vec2(1.,1.35));return metC(mix(uGateTrim,uAccent,step(.70,fract(r*90.))),n,rd,L1,L2,1.);}
+    vec3 c=uTheme==11?vec3(.94,.91,.83):uCloth;
+    if(uTheme==11&&q.z>0.0&&abs(q.x+.40*(q.y-.10))<.010)c=uAccent;
+    return clothLit(c*(.94+.06*sin(q.y*110.)),n,rd,L1,L2,1.);
+  }
+
   if(part<10.5){vec3 c=boneLocal(${BI.chest},p);return goldC(n,rd,L1,L2,1.0)*(0.78+0.22*sin(atan(c.x,c.z)*70.0+c.y*900.0));}
   if(part<11.5)return goldC(n,rd,L1,L2,1.0);
   if(part<12.5){vec3 c=vec3(0.97,0.96,0.92)*(0.86+0.14*sin(dot(p,vec3(300.0,900.0,700.0))));
@@ -1174,10 +1438,12 @@ vec3 godLimbCol(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,float part){
   if(part<17.5){vec3 q=boneLocal(${BI.handL},p);return goldC(n,rd,L1,L2,1.0)*(0.72+0.28*step(0.5,fract(q.y*260.0+q.x*200.0)));}
   // the long garment, with a woven border at the hem
   vec3 qp=boneLocal(${BI.pelvis},p);int sb=qp.x>0.0?${BI.shinL}:${BI.shinR};vec3 qs=boneLocal(sb,p);
-  float hem=uTheme==6?-0.565:-0.505,bh=(qs.y-hem)/0.050;float ao=bodyAO(p,n);
+  float hem=(uTheme==6||uTheme==11||uTheme==13)?-0.565:-0.505,bh=(qs.y-hem)/0.050;float ao=bodyAO(p,n);
   vec3 c=uCloth*(0.93+0.07*sin(atan(qp.x,qp.z)*60.0+qp.y*20.0));
   if(uTheme==6&&qp.y>-0.090)return lit(mix(uGateTrim,uAccent,step(0.5,fract(atan(qp.x,qp.z)*6.0))),n,rd,L1,L2,ao,30.0,0.25);
   if(uTheme==5&&qp.y>-0.040)c*=0.80+0.20*sin(qp.y*260.0);
+  if(uTheme==11){if(bh<0.22)c=uAccent;return clothLit(c,n,rd,L1,L2,ao);}
+  if(uTheme==13){if(bh<0.18||abs(bh-.65)<.08)c=uAccent;return clothLit(c,n,rd,L1,L2,ao);}
   if(bh<1.0&&qp.y<-0.33){float u=atan(qs.x-0.11*sign(qp.x),qs.z)*0.115/0.040;
     if(uTheme==6){vec3 dk=vec3(0.10,0.10,0.24);
       if(bh<0.16||(bh>0.84&&bh<0.96))c=uGateTrim;else if(bh>=0.16&&bh<0.84&&meander(vec2(u,(bh-0.16)/0.68))>0.5)c=dk;}
@@ -1291,6 +1557,30 @@ vec3 godBody(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,int bb,vec3 lq,bool shorts,bo
     vec3 c=uSkin*0.55*(0.30+0.80*clamp((nl+0.3)/1.3,0.0,1.0))*mix(0.5,1.0,ao);
     return c+vec3(0.55,0.50,0.60)*pow(max(dot(n,h),0.0),30.0)*0.22*ao+vec3(0.30,0.32,0.45)*pow(1.0-max(dot(n,v),0.0),3.0)*0.35;}
   if(dressed){
+  if(uTheme>=9){
+    bool torso=chest||hips;
+    if(uTheme==11){
+      if(torso||uarm||farm){vec3 c=vec3(.94,.91,.83);
+        if(torso&&abs(lq.x+.40*(lq.y-.10))<.012)c=uAccent;
+        if(farm&&lq.y<-.055)c=uCloth;
+        return clothLit(c*(.94+.06*sin(uv.y*100.)),n,rd,L1,L2,ao);}
+      if(foot)return clothLit(vec3(.88,.85,.77),n,rd,L1,L2,ao);
+    }
+    if(uTheme==13&&(torso||uarm)){
+      if(chest&&length(lq-vec3(.10,.25,.04))<.022)return goldC(n,rd,L1,L2,ao);
+      return clothLit(uCloth*(.89+.11*sin(uv.x*110.)),n,rd,L1,L2,ao);}
+    if(band||trim)return goldC(n,rd,L1,L2,ao)*.9;
+    if(shorts){vec3 c=uCloth*(.90+.10*sin(uv.x*80.+uv.y*25.));
+      if(uTheme==12){float stripe=sin(uv.x*74.+2.*sin(uv.y*42.));c=mix(vec3(.18,.10,.045),uCloth,smoothstep(-.5,.05,stripe));}
+      if(uTheme==14){float stepBorder=step(.5,fract(uv.x*32.+floor(uv.y*36.)*.5));c=mix(c,uAccent,stepBorder*.35);}
+      return clothLit(c,n,rd,L1,L2,ao);}
+    if((farm&&lq.y<-.02)||ankle){
+      vec3 c=(uTheme==10||uTheme==13)?vec3(.30,.18,.09):uAccent;
+      return lit(c,n,rd,L1,L2,ao,25.,.22);}
+    if(foot&&uTheme!=12){vec4 sd=sandalC(lq,true,-.51);if(sd.a>.5)return lit(sd.rgb,n,rd,L1,L2,ao,25.,.15);}
+    return godSkin(n,rd,L1,L2,ao,hy);
+  }
+
   if(uTheme==1){
     if(shorts&&!band&&!trim){   // wool trousers in a woven check with a red overcheck
       float cx=smoothstep(0.40,0.60,abs(fract(uv.x*20.0)-0.5)*2.0),cy=smoothstep(0.40,0.60,abs(fract(uv.y*20.0)-0.5)*2.0);
@@ -1434,6 +1724,9 @@ vec3 godEye(vec2 e,inout float isEye,vec2 lk,vec3 sk){
   return sk;}
 vec3 godFace(vec3 hp,vec3 col){
   if(uTheme==8)return jackalFace(hp,col);
+  if(uTheme==12&&hp.z>.09&&hp.y>.524&&hp.y<.555&&abs(hp.x)<.046){
+    if(abs(hp.x)<.006&&abs(hp.y-.540)<.009)return vec3(.20,.11,.07);
+    if(abs(fract((hp.y-.524)*100.)-.5)<.25)return mix(col,vec3(.91,.90,.84),.85);}
   float isEye=0.0;
   for(int s=-1;s<=1;s+=2){float sd=float(s);
     vec2 ee=vec2((hp.x-0.049*sd)/0.031,(hp.y-0.468)/0.040);
@@ -1458,6 +1751,22 @@ vec3 godDecoCol(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2){
   vec3 q=headLocal(p);float m,part;float dh=godHead(q,m,part)*uDS;float ml,pl;float dl=godLimb(p,ml,pl);
   if(dl<dh)return godLimbCol(p,n,rd,L1,L2,pl);
   vec3 T=normalize(vec3(0.0,1.0,0.0)-n*n.y);float th=dot(T,h1),kk=pow(sqrt(max(1.0-th*th,0.0)),70.0)*gSh;   // hair sheen along the strands
+  if(uTheme>=9){
+    if(m<1.5){
+      if(uTheme==10)return lit(vec3(.63,.43,.23)*( .86+.14*sin(q.y*170.+q.x*70.)),n,rd,L1,L2,1.,15.,.08);
+      if(uTheme==12)return metC(vec3(.89,.94,1),n,rd,L1,L2,1.);
+      if(uTheme==14)return metC(mix(uAccent,uGateTrim,step(.59,q.y)),n,rd,L1,L2,1.);
+      return goldC(n,rd,L1,L2,1.)+(uTheme==11?uAccent*.12:vec3(0));
+    }
+    if(uTheme==14&&part>2.5){
+      float stripe=.82+.18*sin(q.y*230.+abs(q.x)*100.);
+      vec3 c=mix(vec3(.025,.20,.48),uGateTrim,smoothstep(.58,.84,q.y))*stripe;
+      return lit(c,n,rd,L1,L2,1.,45.,.40)+uGateTrim*fres*.35;
+    }
+    float st=.83+.17*sin(atan(q.x,q.y-.45)*42.+q.y*50.+q.z*60.);
+    return uHair*st*(.22+.88*wr)+mix(uHair,vec3(.85,.89,1),.45)*kk*.30+uHair*fres*.25;
+  }
+
   if(uTheme==1){
     if(m>1.5){float ang=atan(q.x,q.y-0.45);float st=0.5+0.5*sin(ang*46.0+sin(q.z*40.0)*1.5);
       vec3 b=uHair*(0.80+0.30*st)*(0.90+0.10*sin(ang*150.0+q.z*90.0))*(0.92+0.16*hash3(floor(vec3(ang*30.0,q.z*20.0,0.0))));
@@ -1523,7 +1832,44 @@ vec3 godDecoCol(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2){
 float spiralG(vec2 f,float turn){float r=length(f),s=r/0.16-turn*atan(f.y,f.x)/6.2832;float g=min(fract(s),1.0-fract(s))*0.16;return r<0.48?g:max(g,abs(r-0.48));}
 float triskele(vec2 f){float g=abs(length(f)-0.98);
   for(int k=0;k<3;k++){float an=1.5708+6.2832*float(k)/3.0;g=min(g,spiralG(f-0.47*vec2(cos(an),sin(an)),1.0));}return g;}
+vec3 pantheonGateCol(vec3 q,vec3 n,vec3 rd,float gm,vec3 L1,vec3 L2){
+  vec3 c=uGateBase,emit=vec3(0);float sp=.15,sh=30.;
+  if(uTheme==9){
+    c=marble(q);
+    if(gm>1.5&&gm<2.5)c=uGateTrim;
+    if(gm>2.5&&gm<3.5)c=vec3(.96,.84,.60);
+    if(gm>3.5){c=uGateTrim*(.7+.3*sin(q.x*50.+q.z*80.));sp=.75;sh=90.;}
+  }else if(uTheme==10){
+    c*=.82+.18*sin(q.y*62.+atan(q.x,q.z)*3.);
+    if(gm>1.5&&gm<2.5)c=uGateTrim*(.8+.2*hash3(floor(q*95.)));
+    if(gm>2.5)return metC(uAccent,n,rd,L1,L2,1.);
+  }else if(uTheme==11){
+    c=vec3(.67,.44,.24)*(.90+.10*sin(q.y*35.+q.x*130.));
+    if(gm>1.5&&gm<2.5)c=uGateBase;
+    if(gm>2.5&&gm<3.5)return metC(uAccent,n,rd,L1,L2,1.);
+    if(gm>3.5)return metC(vec3(.85,.89,.92),n,rd,L1,L2,1.)+uAccent*.09;
+  }else if(uTheme==12){
+    c*=.90+.10*hash3(floor(q*250.));
+    if(gm>1.5&&gm<2.5)c=vec3(.92,.95,.99);
+    if(gm>2.5&&gm<3.5){c=vec3(.50,.24,.09);if(abs(q.y-.63)>.039)c=vec3(.88,.80,.62);}
+    if(gm>3.5){c=vec3(.13,.46,.65);sp=.65;sh=80.;}
+  }else if(uTheme==13){
+    c*=.85+.15*sin(q.y*27.+q.x*110.);
+    if(gm>1.5&&gm<2.5){c=vec3(.58,.44,.29);vec2 e=vec2(abs(abs(q.x)-.57)-.014,q.y-FLOORY-.137);
+      if(q.z>.125&&length(e)<.004)c=vec3(.10,.26,.12);}
+    if(gm>2.5&&gm<3.5)return metC(uAccent,n,rd,L1,L2,1.);
+    if(gm>3.5)return metC(vec3(.98,.40,.06),n,rd,L1,L2,1.)+vec3(.12,.035,.005);
+  }else{
+    c*=.88+.12*hash3(floor(q*170.));
+    if(gm>1.5&&gm<2.5){vec2 tile=fract(q.xy*55.);float grout=step(.12,min(tile.x,tile.y));c=mix(vec3(.08,.15,.12),uGateTrim,grout);sp=.40;}
+    if(gm>2.5&&gm<3.5)c=mix(uGateTrim,vec3(.05,.18,.39),.5+.5*sin(q.y*100.+q.x*30.));
+    if(gm>3.5)return metC(uAccent,n,rd,L1,L2,1.);
+  }
+  return gateLit(c,n,rd,L1,L2,sp,sh,emit);
+}
+
 vec3 gateGodCol(vec3 gq,vec3 n,vec3 rd,float gm,vec3 L1,vec3 L2){
+  if(uTheme>=9)return pantheonGateCol(gq,n,rd,gm,L1,L2);
   if(uTheme>=4)return gateMoreCol(gq,n,rd,gm,L1,L2);
   vec3 v=-rd,h1=normalize(L1+v);float nl=max(dot(n,L1),0.0),fr=pow(1.0-max(dot(n,v),0.0),3.0);
   vec3 a=vec3(abs(gq.x),gq.y,gq.z);vec3 base=uGateBase;float spec=0.12,shin=30.0;vec3 emit=vec3(0.0);
