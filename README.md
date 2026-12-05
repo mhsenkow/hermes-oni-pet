@@ -12,14 +12,26 @@ He is not hand-drawn: a rigged chibi bodybuilder (65 muscle primitives) sculpted
 
 ## Install
 
-Into a [Hermes Agent](https://hermes-agent.nousresearch.com) install:
+Into a [Hermes Agent](https://hermes-agent.nousresearch.com) install with the desktop app:
 
 ```bash
 git clone https://github.com/mhsenkow/hermes-oni-pet
 python3 hermes-oni-pet/skills/oni-particles/scripts/install_pet.py
 ```
 
-Or by hand: copy `skills/oni-particles/assets/pet/` to `<HERMES_HOME>/pets/oni-particles/` and run `hermes pets select oni-particles`.
+That installs and selects the pet: the baked 72-frame sprite sheet, which works in any Hermes
+desktop app. (By hand: copy `skills/oni-particles/assets/pet/` to `<HERMES_HOME>/pets/oni-particles/`
+and run `hermes pets select oni-particles`.)
+
+For the full experience, the real-time SPH oni with all 21 forms and his shrine menu, add the
+live renderer, then restart Hermes:
+
+```bash
+python3 hermes-oni-pet/live/apply_live.py
+```
+
+It finds a desktop app built with `hermes desktop` by itself. The prebuilt apps and how to undo it
+are under [Live renderer](#live-renderer-live).
 
 ## The Pantheon 🏛️
 
@@ -57,28 +69,49 @@ The workbench starts with the refined finish; its Style panel exposes both finis
 
 Or from a checkout: `open explore.html` or `open tuner.html` (any WebGL2 browser).
 
-## Live renderer (`live/`) — optional, advanced
+## Live renderer (`live/`)
 
 The baked sheet is him in 72 frames. The live build replaces the sprite with a real-time WebGL
 raymarch of the actual SPH simulation: he jiggles while idle, reacts to the mouse, splashes when
-he lands mid-walk, melts for real on errors, and lives beside a draggable torii shrine with its
-own menu (poke, rice, sake, bell, incense, bow). `live/` ships the engine:
+he lands mid-walk, melts for real on errors, and lives beside a draggable torii shrine. Right-click
+him for the shrine menu: reactions, the pantheon and the rest of his tricks.
+
+| Your Hermes desktop app | Live pet |
+|---|---|
+| Built from source with `hermes desktop` (macOS, Windows, Linux) | Yes, found automatically |
+| Prebuilt macOS app (from the Hermes website, in `/Applications`) | Yes, with `--resign-signed` (see below) |
+| Prebuilt Windows (MSIX) or Linux (AppImage) app | No: those installs are read-only. Build the app with `hermes desktop`, then run `apply_live.py` |
+
+```bash
+python3 live/apply_live.py                 # install or refresh, then restart Hermes
+python3 live/apply_live.py --list          # the desktop apps it can find
+python3 live/apply_live.py --app PATH      # pick one (a Hermes*.app, or a Windows/Linux resources folder)
+python3 live/apply_live.py --check         # is this version installed?
+python3 live/apply_live.py --revert        # take it out again
+# switch it off without re-patching: in the app, localStorage.setItem('dyad.petLive','0') and reload
+```
+
+⚠️ It changes the desktop app's `index.html`, keeping a copy of the original
+(`index.html.oni-pet.orig`) the first time. On macOS it then re-signs the app ad hoc so it still
+verifies. A prebuilt Mac app carries the Hermes developer signature, so `apply_live.py` stops and
+asks for `--resign-signed` first: the local signature replaces Hermes', macOS may ask again for
+permissions the app had, and your terminal may need App Management permission (System Settings >
+Privacy & Security). Rebuilding or updating the app puts the original back; run `apply_live.py`
+again afterwards. The live renderer only switches on for this pet's sheet (it carries three marker
+pixels), so other pets are left alone. If you bake your own sheet, run it through `stamp_sheet.py`.
+
+The pet never contacts a server or your agent: each shrine reaction only fires a DOM event,
+`oni-pet:react` with `detail.action`, which you can hook if you want him to do more.
+`apply_live.py` refuses to install a script that would reach a server or the agent.
 
 | File | Role |
 |---|---|
 | `engine14.js` | The simulation + raymarch renderer: SPH fluid, rigged muscle volumes, `THEMES` (the pantheon palette/pieces), `BODIES`, shrine/gate rendering |
 | `live14.js` | The app hook: wraps the sprite canvas, drives state→behavior, the shrine window, theme persistence |
-| `apply_live.py` | Injects the block into the Hermes desktop bundle (idempotent, `--revert` to undo, re-signs ad hoc) |
+| `shrine_menu.js` | The right-click shrine menu and the explode effect (made by `public_menu.py`) |
+| `apply_live.py` | Installs the three scripts into the Hermes desktop app (`--check`, `--revert`, `--list`, `--app`) |
+| `public_menu.py` | Maintainers: builds `shrine_menu.js` from the source repo's menu script, without its server, agent and screenshot parts. Don't copy that script in directly |
 | `stamp_sheet.py` | Stamps the 3 live-marker pixels (bottom-right corner, alpha 7/4/6) that arm the hook for a given sheet |
-
-```bash
-python3 live/apply_live.py            # after installing the pet
-# kill switch (no re-patch needed): localStorage.setItem('dyad.petLive','0') + reload
-```
-
-⚠️ It patches the desktop app bundle — reversible (`apply_live.py --revert`), but at your own
-risk; an app update overwrites the injection (re-run `apply_live.py`). If you bake your own
-sheet, run it through `stamp_sheet.py` or the live hook won't arm and he falls back to sprites.
 
 ## The skill
 

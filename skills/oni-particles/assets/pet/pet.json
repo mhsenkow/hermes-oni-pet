@@ -1,6 +1,6 @@
 {
  "id": "oni-particles",
  "displayName": "Oni Particles",
- "description": "Liquid anime oni at his torii gate: a rigged chibi bodybuilder sculpted from 65 muscle volumes and ~2400 SPH fluid particles — translucent violet jelly, gold horns, spiky indigo anime hair, gold slit-pupil eyes with brows, a fang grin, navy shorts with a gold rope belt, cream hand wraps, muscles that jiggle. Runs, waves, jumps with a splash, melts into a puddle and rises back out, spins a loader, kneads a glowing orb, inspects through a liquid lens. Every frame is a real 2D SPH (Clavet double-density relaxation) simulation baked at 192x208. In the live-rendered build (see the hermes-oni-pet repo) he also morphs through a 9-theme pantheon.",
+ "description": "Liquid anime oni at his torii gate: a rigged chibi bodybuilder sculpted from 65 muscle volumes and ~2400 SPH fluid particles — translucent violet jelly, gold horns, spiky indigo anime hair, gold slit-pupil eyes with brows, a fang grin, navy shorts with a gold rope belt, cream hand wraps, muscles that jiggle. Runs, waves, jumps with a splash, melts into a puddle and rises back out, spins a loader, kneads a glowing orb, inspects through a liquid lens. Every frame is a real 2D SPH (Clavet double-density relaxation) simulation baked at 192x208. With the live renderer (live/ in the hermes-oni-pet repo) he runs as a real-time SPH simulation and moves through a pantheon of 21 forms.",
  "spritesheetPath": "spritesheet.webp"
 }

@@ -82,8 +82,10 @@ time) lives in `references/authoring-lessons.md`. Short version:
 ## Live rendering & themes (optional)
 
 The repo's `live/` directory ships the real-time WebGL version: an SPH simulation raymarched per
-frame inside the Hermes desktop app (`engine14.js` + a `live14.js` canvas hook injected via
-`apply_live.py`, reversible). The live build adds idle jiggle, mouse tracking, a draggable torii
+frame inside the Hermes desktop app (`engine14.js`, the `live14.js` canvas hook and the
+`shrine_menu.js` right-click menu, installed by `python3 live/apply_live.py`: reversible with
+`--revert`, `--list` shows the apps it finds; see the README for which desktop apps it can patch).
+The menu's reactions never contact a server or the agent; each fires an `oni-pet:react` DOM event. The live build adds idle jiggle, mouse tracking, a draggable torii
 shrine with a menu, and **morph themes** — the same body re-skinned across a 21-form pantheon
 (`THEMES` in the engine): Oni · vermilion shrine (default), Lugh · standing stones, Ra · pylon of
 the sun, Woodland guardian, Hermes · crossroads herms, Zeus · temple of Olympia, Athena · Ionic
