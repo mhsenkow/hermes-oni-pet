@@ -3,8 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Oni Particles · Sculpting workbench</title>
-<link rel="icon" href="favicon.ico">
+<title>Avatar14 Workbench</title>
 <style>
 :root{
   --bg:#09090c;
@@ -117,6 +116,62 @@ button,select,input{font:inherit;color:inherit}
 .status-dot.tuned{background:var(--accent);box-shadow:0 0 8px rgba(123,107,246,0.7)}
 .status-dot.cmp{background:var(--amber);box-shadow:0 0 8px rgba(240,180,76,0.7)}
 .status-sub{color:var(--muted);font:11px/1 var(--mono)}
+.con-hud{
+  margin-top:6px;display:inline-flex;align-items:center;gap:7px;
+  background:rgba(13,14,18,0.88);backdrop-filter:blur(10px);
+  border:1px solid var(--border);border-radius:99px;padding:4px 6px 4px 10px;
+  font-size:11.5px;color:var(--text);pointer-events:auto;
+}
+.con-hud .con-stage{font:600 10.5px/1 var(--mono);color:#a5b4fc;text-transform:uppercase;letter-spacing:0.04em}
+.con-hud .con-stage.crit{color:#fb923c}
+.con-hud .con-stage.boom{color:#f87171}
+.con-bar-mini{width:46px;height:4px;border-radius:99px;background:rgba(255,255,255,0.10);overflow:hidden}
+.con-bar-mini>i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#60a5fa,#a78bfa,#fb923c,#ef4444);transition:width 90ms linear}
+.con-hud button{
+  border:1px solid var(--border2);background:var(--card2);color:var(--text);
+  font:500 10.5px/1 var(--mono);padding:3.5px 7px;border-radius:99px;cursor:pointer;transition:all 110ms;
+}
+.con-hud button:hover{border-color:var(--accent-bd);background:var(--accent-bg);color:#fff}
+.con-hud button.boom-btn{border-color:rgba(248,113,113,0.45);background:rgba(239,68,68,0.16);color:#fca5a5}
+.con-hud button.boom-btn:hover{background:rgba(239,68,68,0.34);color:#fff}
+.con-meter{display:flex;align-items:center;gap:8px;margin:2px 0 8px}
+.con-meter-track{flex:1;height:6px;border-radius:99px;background:var(--bg);border:1px solid var(--border);overflow:hidden}
+.con-meter-fill{height:100%;width:0%;background:linear-gradient(90deg,#38bdf8,#818cf8,#f59e0b,#ef4444);transition:width 90ms linear}
+.con-meter-lbl{font:600 10.5px/1 var(--mono);color:var(--muted);min-width:82px;text-align:right}
+.top-pill-btn.reel-btn{border-color:rgba(167,139,250,0.45);background:linear-gradient(135deg,rgba(123,107,246,0.22),rgba(245,158,11,0.16));color:#ede9fe}
+.top-pill-btn.reel-btn:hover{border-color:#a78bfa;background:linear-gradient(135deg,rgba(123,107,246,0.36),rgba(245,158,11,0.26));color:#fff}
+.top-pill-btn.reel-btn.live{border-color:rgba(248,113,113,0.65);background:linear-gradient(135deg,rgba(239,68,68,0.28),rgba(245,158,11,0.22));color:#fff;box-shadow:0 0 18px rgba(239,68,68,0.26)}
+.reel-dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;display:inline-block}
+.top-pill-btn.reel-btn.live .reel-dot{background:#f87171;box-shadow:0 0 10px #ef4444;animation:reelPulse 1s ease-in-out infinite}
+@keyframes reelPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:0.55}}
+.reel-hud{
+  display:none;margin:0 auto 8px;padding:7px 12px;max-width:680px;width:calc(100% - 36px);
+  background:rgba(12,13,19,0.90);backdrop-filter:blur(14px);
+  border:1px solid rgba(167,139,250,0.38);border-radius:12px;
+  box-shadow:0 12px 34px rgba(0,0,0,0.55);pointer-events:auto;
+}
+.reel-hud.show{display:flex;flex-direction:column;gap:6px}
+.reel-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.reel-meta{display:flex;align-items:baseline;gap:8px;min-width:0}
+.reel-idx{font:700 10.5px/1 var(--mono);color:#a78bfa;background:rgba(123,107,246,0.18);border:1px solid rgba(123,107,246,0.38);padding:3px 6px;border-radius:6px;flex-shrink:0}
+.reel-title{font:600 12.5px/1.1 var(--sans);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reel-sub{font:11px/1 var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reel-ctrls{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
+.reel-ctrls button{
+  border:1px solid var(--border2);background:var(--card2);color:var(--text);
+  font:500 10.5px/1 var(--mono);padding:4px 7px;border-radius:6px;cursor:pointer;transition:all 110ms;
+}
+.reel-ctrls button:hover{border-color:var(--accent-bd);background:var(--accent-bg);color:#fff}
+.reel-prog{height:3px;border-radius:99px;background:rgba(255,255,255,0.09);overflow:hidden}
+.reel-prog>i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#8b7cff,#38bdf8,#fbbf24,#f87171);transition:width 60ms linear}
+.reel-dots{display:flex;align-items:center;gap:4px;justify-content:center}
+.reel-dots button{
+  height:5px;flex:1;max-width:34px;border:0;border-radius:99px;background:rgba(255,255,255,0.14);
+  cursor:pointer;padding:0;transition:all 140ms;
+}
+.reel-dots button:hover{background:rgba(167,139,250,0.55)}
+.reel-dots button.done{background:rgba(139,124,255,0.45)}
+.reel-dots button.active{background:linear-gradient(90deg,#a78bfa,#fbbf24);height:6px}
 
 /* Floating vertical action rail (Loom style, pinned next to right sidebar) */
 .rail{
@@ -152,29 +207,29 @@ button,select,input{font:inherit;color:inherit}
   display:flex;flex-direction:column;gap:0;
 }
 .playbar{
-  margin:0 14px 10px;
+  margin:0 12px 10px;
   background:rgba(13,14,18,0.88);backdrop-filter:blur(12px);
-  border:1px solid var(--border);border-radius:10px;padding:6px 10px;
-  display:flex;align-items:center;gap:8px;
+  border:1px solid var(--border);border-radius:10px;padding:5px 8px;
+  display:flex;align-items:center;gap:6px;
 }
 .playbar select{
   background:var(--card);border:1px solid var(--border);border-radius:7px;
-  padding:5px 8px;font-size:12px;color:var(--text);outline:none;cursor:pointer;max-width:210px;
+  padding:4px 7px;font-size:11.5px;color:var(--text);outline:none;cursor:pointer;max-width:168px;
 }
 .playbar select:hover{border-color:var(--border2)}
 .play-toggle{
-  width:28px;height:28px;border-radius:7px;border:1px solid var(--border2);
+  width:26px;height:26px;border-radius:7px;border:1px solid var(--border2);
   background:var(--card2);color:var(--text);display:flex;align-items:center;justify-content:center;
   cursor:pointer;transition:all 120ms;flex-shrink:0;
 }
 .play-toggle:hover{border-color:var(--accent-bd);background:var(--accent-bg)}
 .play-toggle svg{width:13px;height:13px;fill:currentColor}
-.scrub-wrap{display:flex;align-items:center;gap:7px;flex:1;min-width:100px}
-.scrub-val{font:11px/1 var(--mono);color:var(--muted);min-width:32px;text-align:right}
-.seg-inline{display:inline-flex;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:2px;gap:1px}
+.scrub-wrap{display:flex;align-items:center;gap:6px;flex:1;min-width:74px}
+.scrub-val{font:10.5px/1 var(--mono);color:var(--muted);min-width:28px;text-align:right}
+.seg-inline{display:inline-flex;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:2px;gap:1px;flex-shrink:0}
 .seg-inline button{
-  border:0;background:transparent;color:var(--muted);font:500 11px/1 var(--mono);
-  padding:4px 7px;border-radius:5px;cursor:pointer;transition:all 110ms;
+  border:0;background:transparent;color:var(--muted);font:500 10.5px/1 var(--mono);
+  padding:4px 5.5px;border-radius:5px;cursor:pointer;transition:all 110ms;white-space:nowrap;
 }
 .seg-inline button:hover{color:var(--text)}
 .seg-inline button.active{background:var(--card2);color:var(--text);box-shadow:inset 0 0 0 1px var(--accent-bd)}
@@ -524,7 +579,7 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.2)}
   <header class="topbar">
     <div class="brand-wrap">
       <div class="brand-mark">14</div>
-      <a class="brand-title" href="explore.html" style="text-decoration:none" title="Back to Explore">Oni Particles</a>
+      <span class="brand-title">Avatar14</span>
       <span class="brand-sub" id="morphBadge">Oni · Stock</span>
     </div>
 
@@ -534,6 +589,10 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.2)}
     </div>
 
     <div class="topbar-right">
+      <button class="top-pill-btn reel-btn" id="showReelBtn" title="Play a fast choreographed Show Reel loop of all 21 Pantheon gods, morphs, 3D multiphysics &amp; exploding cosmic constructs (Shortcut: R)">
+        <span class="reel-dot"></span>
+        <span id="showReelLbl">Show Reel</span>
+      </button>
       <button class="top-pill-btn active" id="smoothMorphBtn" title="Smoothly animate skeleton, muscles &amp; colors over 0.6s when switching presets">
         <svg viewBox="0 0 24 24"><path d="M2 12c3-6 7-6 10 0s7 6 10 0"/></svg>
         Morph 0.6s
@@ -549,12 +608,20 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.2)}
   <div class="stage" id="stage">
     <canvas id="cv" width="576" height="624"></canvas>
 
-    <!-- Minimal top-left live status pill -->
-    <div class="stage-top-left">
+    <!-- Minimal top-left live status pill + Evolving Hand Construct HUD -->
+    <div class="stage-top-left" style="display:flex;flex-direction:column;align-items:flex-start">
       <div class="status-pill">
         <span class="status-dot" id="statusDot"></span>
         <span id="hudTheme">Oni · vermilion shrine</span>
         <span class="status-sub" id="hudBuild">oni</span>
+      </div>
+      <div class="con-hud" id="conHud" title="Evolving 3D Hand-Held Cosmic Construct (click Cycle, Next Stage, or Detonate!)">
+        <span id="conHudName">Micro-Planet</span>
+        <span class="con-stage" id="conHudStage">Growing</span>
+        <span class="con-bar-mini"><i id="conHudFill"></i></span>
+        <button id="conCycleBtn" title="Switch construct type (Planet, Plasma, Black Hole, Crystal, Star, Auto, Off)">Cycle</button>
+        <button id="conNextBtn" title="Advance evolution stage (Seed → World → Critical → Boom)">Stage+</button>
+        <button id="conBoomBtn" class="boom-btn" title="Trigger cataclysmic detonation &amp; rigid-body debris shatter!">Detonate</button>
       </div>
     </div>
 
@@ -578,12 +645,39 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.2)}
 
     <!-- Compact bottom playback bar + Loom-style micro status strip -->
     <div class="stage-bottom">
+      <div class="reel-hud" id="reelHud">
+        <div class="reel-top">
+          <div class="reel-meta">
+            <span class="reel-idx" id="reelIdx">01 / 16</span>
+            <span class="reel-title" id="reelTitle">Show Reel</span>
+            <span class="reel-sub" id="reelSub">All 21 Gods · Multiphysics · Constructs</span>
+          </div>
+          <div class="reel-ctrls">
+            <button id="reelPrev" title="Previous beat">◀</button>
+            <button id="reelPause" title="Pause / Resume Show Reel">❚❚</button>
+            <button id="reelNext" title="Next beat">▶</button>
+            <button id="reelStop" title="Stop Show Reel">✕</button>
+          </div>
+        </div>
+        <div class="reel-prog"><i id="reelProgFill"></i></div>
+        <div class="reel-dots" id="reelDots"></div>
+      </div>
       <div class="playbar">
         <select id="poseSel" title="Animation row or reaction"></select>
         <button class="play-toggle" id="playBtn" title="Play / Pause"></button>
         <div class="scrub-wrap">
           <input type="range" id="scrub" min="0" max="0.999" step="0.001" value="0">
           <span class="scrub-val" id="scrubVal">0.00</span>
+        </div>
+        <div class="seg-inline" id="fxSeg" title="Live 3D Navier-Stokes Cultural, Architectural &amp; Elemental Multiphysics">
+          <button data-fx="0">Off</button>
+          <button data-fx="7" class="active" title="Bespoke architectural &amp; cultural physics for every Pantheon god, shrine &amp; relic">Sacred</button>
+          <button data-fx="1">Fire</button>
+          <button data-fx="2">Spirit</button>
+          <button data-fx="3">Plasma</button>
+          <button data-fx="4">Storm</button>
+          <button data-fx="5">Ash</button>
+          <button data-fx="6">Frost</button>
         </div>
         <div class="seg-inline" id="speedSeg">
           <button data-s="0.25">.25×</button>
@@ -605,6 +699,7 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.2)}
           <span><b id="sbFps">--</b> fps</span>
           <span><b id="sbMs">--</b> ms</span>
           <span>SPH <b id="sbSph">0</b></span>
+          <span>FX <b id="sbFx">0</b></span>
           <span id="sbRes">576×624</span>
         </div>
       </div>
@@ -683,7 +778,7 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.2)}
 
 <div class="toast" id="toast"></div>
 
-<script src="live/engine14.js?v=74e6a1d"></script>
+<script src="engine14.js"></script>
 <script>
 "use strict";
 const cv = document.getElementById('cv');
@@ -722,31 +817,34 @@ const MORPH_PRESETS = [
     colors:{skin:[0.95,0.67,0.42], deep:[0.78,0.36,0.18], hair:[1.0,0.88,0.38], cloth:[0.11,0.19,0.40], accent:[1.0,0.84,0.36], iris:[0.16,0.62,1.0]}
   },
   {
-    id:'sungod', name:'Sun God', sub:'Solar Titan · halo', dot:'#ffc83d', theme:'oni',
+    id:'sungod', name:'Sun God', sub:'Solar Titan · fire', dot:'#ffc83d', theme:'oni',
     params:{
       skHeight:1.14, skLegLen:1.18, skTorsoLen:1.12, skShoulderW:1.14, skHipW:0.96, skArmLen:1.08, skNeckLen:0.92, skHeadScale:0.82,
       mMuscleMass:1.22, mUpperBulk:1.36, mArmBulk:1.32, mLegBulk:1.22, mWaistTaper:0.82, mChestShape:0.65, mMuscleDef:1.32, mTendon:1.20, mVascular:0.45, mBodyFat:-0.10, mLimbThick:1.00, mHandFoot:1.02, mPillBlend:0.0,
-      fEyeStyle:6, fEyeScale:1.06, fHeadShape:-0.12, fEarStyle:1, fDecoMode:5, fDivineAura:1, fSkinMat:5, fInkOutline:0.45, fOutfit:5, fHandPose:0.48,
+      fEyeStyle:6, fEyeScale:1.06, fHeadShape:-0.12, fEarStyle:1, fDecoMode:5, fDivineAura:1, fSkinMat:5, fInkOutline:0.45, fOutfit:5, fHandPose:0.48, fEnhance:true,
+      fxMode:7, fxEmitter:6, fxIntensity:1.15, fxBuoyancy:1.40, fxVorticity:3.6, fxSmoke:0.85, fxTurbulence:1.05, fxParticles:1.25, fxLight:1.2,
       skinBlend:0.90, aoStrength:11.0, specGain:0.90, camTy:0.20, camDist:3.55
     },
     colors:{skin:[0.88,0.60,0.38], deep:[0.72,0.30,0.14], hair:[0.98,0.82,0.30], cloth:[0.76,0.14,0.14], accent:[1.0,0.86,0.34], iris:[1.0,0.86,0.28]}
   },
   {
-    id:'seraph', name:'Seraph', sub:'Winged celestial', dot:'#a8d8ff', theme:'oni',
+    id:'seraph', name:'Seraph', sub:'Winged · plasma', dot:'#a8d8ff', theme:'oni',
     params:{
       skHeight:1.12, skLegLen:1.24, skTorsoLen:1.12, skShoulderW:0.96, skHipW:0.92, skArmLen:1.10, skNeckLen:1.08, skHeadScale:0.78,
       mMuscleMass:0.82, mUpperBulk:1.04, mArmBulk:0.94, mLegBulk:0.96, mWaistTaper:0.90, mChestShape:0.25, mMuscleDef:0.95, mTendon:1.05, mVascular:0.10, mBodyFat:-0.05, mLimbThick:0.86, mHandFoot:0.92, mPillBlend:0.0,
-      fEyeStyle:6, fEyeScale:1.04, fHeadShape:-0.22, fEarStyle:2, fDecoMode:6, fDivineAura:2, fSkinMat:1, fInkOutline:0.22, fOutfit:6, fHandPose:0.14,
+      fEyeStyle:6, fEyeScale:1.04, fHeadShape:-0.22, fEarStyle:2, fDecoMode:6, fDivineAura:2, fSkinMat:1, fInkOutline:0.22, fOutfit:6, fHandPose:0.14, fEnhance:true,
+      fxMode:7, fxEmitter:6, fxIntensity:0.95, fxBuoyancy:1.15, fxVorticity:3.1, fxSmoke:0.70, fxTurbulence:1.25, fxParticles:1.15, fxLight:1.05,
       skinBlend:1.04, aoStrength:9.5, camTy:0.22, camDist:3.90
     },
     colors:{skin:[0.95,0.80,0.68], deep:[0.90,0.48,0.38], hair:[0.96,0.97,1.0], cloth:[0.12,0.18,0.38], accent:[0.60,0.88,1.0], iris:[0.48,0.88,1.0]}
   },
   {
-    id:'raijin', name:'Raijin', sub:'Chibi Thunder God', dot:'#f05a42', theme:'oni',
+    id:'raijin', name:'Raijin', sub:'Thunder · storm', dot:'#f05a42', theme:'oni',
     params:{
       skHeight:0.92, skLegLen:0.88, skTorsoLen:0.98, skShoulderW:1.14, skHipW:1.00, skArmLen:0.96, skNeckLen:0.68, skHeadScale:1.04,
       mMuscleMass:1.22, mUpperBulk:1.36, mArmBulk:1.38, mLegBulk:1.26, mWaistTaper:0.88, mChestShape:0.68, mMuscleDef:1.32, mTendon:1.18, mVascular:0.55, mBodyFat:-0.08, mLimbThick:1.04, mHandFoot:1.06, mPillBlend:0.0,
-      fEyeStyle:5, fEyeScale:1.12, fHeadShape:0.22, fEarStyle:2, fDecoMode:4, fDivineAura:4, fSkinMat:5, fInkOutline:0.65, fOutfit:5, fHandPose:0.86,
+      fEyeStyle:5, fEyeScale:1.12, fHeadShape:0.22, fEarStyle:2, fDecoMode:4, fDivineAura:4, fSkinMat:5, fInkOutline:0.65, fOutfit:5, fHandPose:0.86, fEnhance:true,
+      fxMode:7, fxEmitter:6, fxIntensity:1.20, fxBuoyancy:0.95, fxVorticity:4.4, fxSmoke:1.00, fxTurbulence:1.75, fxParticles:1.45, fxLight:1.1,
       skinBlend:0.88, aoStrength:11.5, specGain:0.85, camTy:0.10, camDist:3.30
     },
     colors:{skin:[0.88,0.30,0.24], deep:[0.48,0.10,0.09], hair:[0.98,0.98,1.0], cloth:[0.11,0.10,0.18], accent:[1.0,0.84,0.30], iris:[1.0,0.86,0.22]}
@@ -756,7 +854,8 @@ const MORPH_PRESETS = [
     params:{
       skHeight:1.06, skLegLen:1.24, skTorsoLen:1.08, skShoulderW:0.86, skHipW:1.08, skArmLen:1.04, skNeckLen:1.08, skHeadScale:0.80,
       mMuscleMass:0.58, mUpperBulk:0.78, mArmBulk:0.72, mLegBulk:1.02, mWaistTaper:0.82, mChestShape:-0.82, mMuscleDef:0.65, mTendon:0.75, mVascular:0.0, mBodyFat:0.06, mLimbThick:0.78, mHandFoot:0.84, mPillBlend:0.0,
-      fEyeStyle:5, fEyeScale:1.10, fHeadShape:0.14, fEarStyle:1, fDecoMode:5, fDivineAura:6, fSkinMat:5, fInkOutline:0.38, fOutfit:6, fHandPose:0.12,
+      fEyeStyle:5, fEyeScale:1.10, fHeadShape:0.14, fEarStyle:1, fDecoMode:5, fDivineAura:6, fSkinMat:5, fInkOutline:0.38, fOutfit:6, fHandPose:0.12, fEnhance:true,
+      fxMode:7, fxEmitter:6, fxIntensity:0.82, fxBuoyancy:0.85, fxVorticity:2.6, fxSmoke:0.55, fxTurbulence:1.0, fxParticles:1.25, fxLight:0.90,
       skinBlend:1.12, aoStrength:8.5, specGain:0.78, camTy:0.16, camDist:3.40
     },
     colors:{skin:[0.96,0.78,0.66], deep:[0.88,0.46,0.38], hair:[0.96,0.56,0.76], cloth:[0.24,0.14,0.44], accent:[1.0,0.84,0.48], iris:[0.66,0.42,0.98]}
@@ -782,8 +881,8 @@ const MORPH_PRESETS = [
     colors:{skin:[0.78,0.22,0.18], deep:[0.48,0.08,0.08], iris:[0.35,0.42,0.48]}
   },
   {
-    id:'oni', name:'Oni', sub:'Sculpted 4.3-head', dot:'#7b6bf6', theme:'oni',
-    params:{fEnhance:true, fHandPose:0.38}, colors:null
+    id:'oni', name:'Oni', sub:'Torii Onibi · 4.3h', dot:'#7b6bf6', theme:'oni',
+    params:{fEnhance:true, fHandPose:0.38, fxMode:7, fxEmitter:6, fxIntensity:1.05, fxSmoke:0.95, fxVorticity:3.4, fxParticles:1.20, fxLight:1.05}, colors:null
   },
   {
     id:'minion', name:'Minion', sub:'2-eye pill · goggles', dot:'#f7d038', theme:'oni',
@@ -802,7 +901,33 @@ const STYLE_ENUMS = {
   fDecoMode:['Theme Default','Swept Human Hair','Bald / Smooth Dome','Minion Sprout Hairs','Fluffy Chibi Spikes','Laurel God Mane','Solar Diadem + Locks'],
   fDivineAura:['None','Solar Halo + Runes','Seraphim Wings','Storm Crown + Bolts','Raijin Chakram Ring','God Ram Horns + Halo','Celestial Silk Sash'],
   fSkinMat:['Theme Default','Realistic Satin Human','Glossy Liquid Jelly','Matte Pixar Vinyl','Metallic Chrome','Painted Cel-SSS Bodybuilder'],
-  fOutfit:['Theme Default','Minion Denim Overalls','Athletic Shorts','Bare Anatomical Écorché','Chibi Shorts + Sneakers','Olympian Gold Armor','Astral Wraps + Tattoos']
+  fOutfit:['Theme Default','Minion Denim Overalls','Athletic Shorts','Bare Anatomical Écorché','Chibi Shorts + Sneakers','Olympian Gold Armor','Astral Wraps + Tattoos'],
+  fxMode:['Off','Solar Fire & Smoke','Violet Spirit Flame','Celestial Plasma','Storm & Dust Vortex','Volcanic Ash & Magma','Blizzard Frost Mist','Sacred · Cultural Auto'],
+  fxEmitter:['Full Body Aura','Hands & Fists','Feet & Ground Ring','Crown / Halo','Chest Core','Shrine Gate & Relics','God + Shrine Coupled'],
+  fxConstruct:['Off','Plasma Singularity Orb','Evolving Micro-Planet','Black Hole Accretion Disk','Sacred Crystal Tesseract','Living Solar Star','Cultural Construct Auto']
+};
+const CULTURE_FX_DESC = {
+  oni:'Torii Onibi Foxfire & Cedar Incense',
+  lugh:'Brionac Fiery Spear, Triskele & Highland Mist',
+  ra:'Heliopolis Pylon Braziers & Sahara Khamsin',
+  woodland:'Dawn Lake Mist, Birch Leaves & Fireflies',
+  hermes:'Zephyr Slipstream, Winged Ankles & Lyre',
+  zeus:'Olympus Pediment Storm & Thunderbolt Arcs',
+  athena:'Parthenon Owl, Aegis Aura & Olive Leaves',
+  thor:'Fimbulwinter Dragon Frost & Mjölnir Thunder',
+  anubis:'Duat Emerald Soul-Braziers & Ankh Ka-Embers',
+  poseidon:'Tidal Colonnade Sea-Spray & Trident Surge',
+  cernunnos:'Antlered Grove Fireflies & Drifting Leaves',
+  amaterasu:'Solar Aureole & Dawn Mirror Radiance',
+  shiva:'Himalayan Arch Snowfall & Cosmic Trishula',
+  freyja:'Falcon Hall Amber Stardust & Feather Aura',
+  quetzalcoatl:'Feathered Serpent Emerald-Gold Vortex',
+  ganesha:'Four-Armed Lotus Shrine Golden Incense',
+  isis:'Winged Papyrus Portal Sapphire Stardust',
+  wukong:'Cloud Mountain Somersault Cloud & Staff Fire',
+  odin:'Raven Hall Nordic Storm & Gungnir Sparks',
+  inanna:'Lapis Lion Gate Violet Ishtar Starlight',
+  shango:'Yoruba Thunder Court & Double-Axe Storm'
 };
 
 const BUILTIN_PRESETS = [
@@ -917,7 +1042,7 @@ function restoreSnapshot(s){
   Object.assign(ST.face, s.face);
   if (ST.faceOverrideOn) E.setFaceOverride(ST.face); else E.clearFaceOverride();
   ST.activePreset = s.activePreset || '';
-  updateHudHeader();
+  syncFxSeg(); updateHudHeader();
   renderBody();
   updateDirtyIndicators();
 }
@@ -1203,7 +1328,7 @@ function randomizeMorph(){
 
 // Live smooth morph interpolation across presets
 let MORPH_TWEEN = null;
-const DISCRETE_KEYS = new Set(['fEyeStyle','fEarStyle','fDecoMode','fDivineAura','fSkinMat','fOutfit','fEnhance','fPhysical','debugMode','showPonytail']);
+const DISCRETE_KEYS = new Set(['fEyeStyle','fEarStyle','fDecoMode','fDivineAura','fSkinMat','fOutfit','fEnhance','fPhysical','fxMode','fxEmitter','fxConstruct','debugMode','showPonytail']);
 
 function morphToPreset(pr, instant = false){
   MORPH_TWEEN = null;
@@ -1217,7 +1342,7 @@ function morphToPreset(pr, instant = false){
     if (pr.resetStock) { E.resetParams(); E.resetThemeColors(); }
     else { E.resetParams(); E.resetThemeColors(targetTheme); E.setParams(toParams); E.setThemeColors(targetTheme, toColors); }
     ST.activeMorph = pr.id; ST.activePreset = pr.name;
-    syncMorphBar(); updateHudHeader(); renderBody(); updateDirtyIndicators(); pushHistory();
+    syncMorphBar(); syncFxSeg(); updateHudHeader(); renderBody(); updateDirtyIndicators(); pushHistory();
     toast(`Morphed → ${pr.name}`);
     return;
   }
@@ -1367,6 +1492,25 @@ scrub.oninput = () => {
   stepPoseAt(ST.t, 4);
 };
 
+function syncFxSeg(){
+  const m = Math.round(E.getParams().fxMode || 0);
+  document.querySelectorAll('#fxSeg button').forEach(x => x.classList.toggle('active', +x.dataset.fx === m));
+}
+document.getElementById('fxSeg').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const m = +b.dataset.fx;
+  const patch = {fxMode: m};
+  if (m === 7) { patch.fxEmitter = 6; patch.fxBuoyancy = 1.15; patch.fxSmoke = 1.05; patch.fxVorticity = 3.4; patch.fxParticles = 1.25; }
+  else if (m === 6) { patch.fxBuoyancy = -1.05; patch.fxSmoke = 1.25; patch.fxParticles = 1.35; }
+  else if (m === 1) { patch.fxBuoyancy = 1.45; patch.fxSmoke = 0.90; patch.fxVorticity = 3.6; }
+  else if (m === 4) { patch.fxBuoyancy = 0.95; patch.fxSmoke = 1.05; patch.fxTurbulence = 1.7; patch.fxVorticity = 4.4; }
+  else if (m === 5) { patch.fxBuoyancy = 1.15; patch.fxSmoke = 1.45; patch.fxVorticity = 3.8; }
+  else if (m > 0) { patch.fxBuoyancy = 1.25; patch.fxSmoke = 0.85; patch.fxVorticity = 3.2; }
+  E.setParams(patch);
+  if (m > 0) E.fxShockBurst(0, 0.08, 0.04, 0.85);
+  syncFxSeg(); syncVisibleInputs(); updateDirtyIndicators(); pushHistory();
+  toast(m === 0 ? 'Multiphysics FX off' : (m === 7 ? `Sacred Physics → ${CULTURE_FX_DESC[ST.theme] || 'Cultural Auto'}` : `Multiphysics → ${STYLE_ENUMS.fxMode[m]}`));
+};
 document.getElementById('speedSeg').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   ST.speed = +b.dataset.s;
@@ -1376,6 +1520,29 @@ document.getElementById('bgSeg').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   stage.className = 'stage ' + (b.dataset.bg || '');
   document.querySelectorAll('#bgSeg button').forEach(x => x.classList.toggle('active', x === b));
+};
+// Top-left Evolving Hand Construct HUD bindings
+document.getElementById('conCycleBtn').onclick = () => {
+  const order = [2, 1, 3, 4, 5, 6, 0];
+  const curC = Math.round(E.getParams().fxConstruct || 0);
+  const next = order[(order.indexOf(curC) + 1) % order.length];
+  E.setParams({fxConstruct: next});
+  if (next > 0) E.conSetAge(0.42);
+  syncVisibleInputs(); updateDirtyIndicators(); pushHistory();
+  toast(next === 0 ? 'Hand construct off' : `Hand Construct → ${STYLE_ENUMS.fxConstruct[next]}`);
+};
+document.getElementById('conNextBtn').onclick = () => {
+  if (!E.getParams().fxConstruct) E.setParams({fxConstruct: 2});
+  const cs = E.conState();
+  const targets = [0.15, 0.48, 0.78, 0.87];
+  const nextAge = targets[(cs.stage + 1) % targets.length];
+  E.conSetAge(nextAge);
+  toast(`${E.conState().name} → ${E.conState().stageName}`);
+};
+document.getElementById('conBoomBtn').onclick = () => {
+  if (!E.getParams().fxConstruct) E.setParams({fxConstruct: 2});
+  E.conDetonate();
+  toast(`${E.conState().name} DETONATED!`);
 };
 
 // Rail actions
@@ -1568,7 +1735,9 @@ const SHORT_LABELS = {
   skHeight:'Stature',skLegLen:'Leg Length',skTorsoLen:'Torso Len',skShoulderW:'Shoulders',skHipW:'Hip Width',skArmLen:'Arm Length',skNeckLen:'Neck Len',skHeadScale:'Head Scale',
   mMuscleMass:'Muscle Mass',mUpperBulk:'Chest/Traps',mArmBulk:'Arms/Fore.',mLegBulk:'Quads/Calves',mWaistTaper:'Waist Taper',mChestShape:'Torso Form',
   mMuscleDef:'Muscle Def.',mTendon:'Tendons',mVascular:'Vascularity',mBodyFat:'Body Fat',mLimbThick:'Limb Girth',mHandFoot:'Hands/Feet',mPillBlend:'Pill Fusion',
-  fEyeStyle:'Eye Style',fEyeScale:'Eye Scale',fHeadShape:'Skull Shape',fEarStyle:'Ear Style',fDecoMode:'Headgear',fDivineAura:'Divine Aura',fSkinMat:'Material',fInkOutline:'Ink Contour',fOutfit:'Outfit',fHandPose:'Finger Curl',fEnhance:'Enhanced Sculpt'
+  fEyeStyle:'Eye Style',fEyeScale:'Eye Scale',fHeadShape:'Skull Shape',fEarStyle:'Ear Style',fDecoMode:'Headgear',fDivineAura:'Divine Aura',fSkinMat:'Material',fInkOutline:'Ink Contour',fOutfit:'Outfit',fHandPose:'Finger Curl',fEnhance:'Enhanced Sculpt',fPhysical:'Physical Finish',
+  fxMode:'Elemental FX',fxEmitter:'Emitter Zone',fxIntensity:'Combustion',fxBuoyancy:'Buoyancy',fxVorticity:'Vorticity',fxSmoke:'Smoke / Dust',fxTurbulence:'Vortex Swirl',fxWindX:'Crosswind X',fxParticles:'3D Particles',fxLight:'Firelight',
+  fxConstruct:'Hand Construct',fxConstructRate:'Growth Speed',fxConstructScale:'Construct Size'
 };
 function makeChan(p, curVal){
   const el = document.createElement('div');
@@ -1656,6 +1825,7 @@ function syncVisibleInputs(){
       el.classList.toggle('modified', Math.abs(v - p.def) > 1e-5);
     }
   });
+  syncFxSeg();
 }
 
 function applyPreset(pr){
@@ -1686,6 +1856,7 @@ function buildHeroCard(){
   sel.onchange = () => {
     ST.theme = sel.value; E.setTheme(ST.theme);
     updateHudHeader(); renderBody(); updateDirtyIndicators(); pushHistory();
+    if (Math.round(E.getParams().fxMode) === 7 && CULTURE_FX_DESC[ST.theme]) toast(`Sacred Physics → ${CULTURE_FX_DESC[ST.theme]}`);
   };
   selWrap.innerHTML = ''; selWrap.appendChild(sel);
   const chev = document.createElement('span'); chev.className = 'hero-chev'; chev.textContent = '▾';
@@ -2020,6 +2191,81 @@ function renderBody(){
   }
 
   if (ST.subTab === 'fluid') {
+    // 0. Evolving 3D Hand-Held Cosmic Construct Card (Flo-Dynamics Rigid Fracture + Growth + Supernova!)
+    const conCard = document.createElement('div'); conCard.className = 'loom-card';
+    const conHd = document.createElement('div'); conHd.className = 'sec-row';
+    conHd.innerHTML = `<span class="sec-label">Evolving Hand Construct · 4-Stage</span>
+      <div class="sec-tools">
+        <button class="chip-btn" id="conStepBtn" title="Advance to next growth stage">Stage+</button>
+        <button class="chip-btn spark" id="conDetBtn" title="Shatter into 18 tumbling debris chunks &amp; shockwave!">${ICON.bolt} Detonate</button>
+        <button class="chip-btn" id="conRstBtn" title="Reset construct">${ICON.reset}</button>
+      </div>`;
+    conHd.querySelector('#conStepBtn').onclick = () => document.getElementById('conNextBtn').click();
+    conHd.querySelector('#conDetBtn').onclick = () => document.getElementById('conBoomBtn').click();
+    conHd.querySelector('#conRstBtn').onclick = () => {
+      E.resetParams(['fxConstruct','fxConstructRate','fxConstructScale']);
+      syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Reset hand construct');
+    };
+    conCard.appendChild(conHd);
+    const meter = document.createElement('div'); meter.className = 'con-meter';
+    meter.innerHTML = `<div class="con-meter-track"><div class="con-meter-fill" id="conCardFill"></div></div><span class="con-meter-lbl" id="conCardLbl">--</span>`;
+    conCard.appendChild(meter);
+    const conList = document.createElement('div'); conList.className = 'chan-list';
+    for (const k of ['fxConstruct','fxConstructRate','fxConstructScale']) conList.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+    conCard.appendChild(conList);
+    box.appendChild(conCard);
+
+    // 1. 3D Coupled Navier-Stokes Fire, Smoke, Dust & Particle Multiphysics Card
+    const fxCard = document.createElement('div'); fxCard.className = 'loom-card';
+    const fxhd = document.createElement('div'); fxhd.className = 'sec-row';
+    fxhd.innerHTML = `<span class="sec-label">3D Multiphysics · Fire, Smoke &amp; Dust</span>
+      <div class="sec-tools">
+        <button class="chip-btn" id="fxBurstBtn" title="Inject radial combustion shockwave &amp; ember burst">${ICON.bolt} Shock</button>
+        <button class="chip-btn spark" id="fxRndBtn" title="Randomize elemental multiphysics">${ICON.spark} Roll</button>
+        <button class="chip-btn" id="fxRstBtn" title="Reset multiphysics">${ICON.reset}</button>
+      </div>`;
+    fxhd.querySelector('#fxBurstBtn').onclick = () => {
+      if (!E.getParams().fxMode) { E.setParams({fxMode: 1}); syncFxSeg(); }
+      E.fxShockBurst(0, 0.08, 0.05, 1.35);
+      syncVisibleInputs(); updateDirtyIndicators();
+      toast('Fired multiphysics shockwave!');
+    };
+    fxhd.querySelector('#fxRndBtn').onclick = () => {
+      const m = 1 + ((Math.random() * 6) | 0);
+      E.setParams({
+        fxMode: m,
+        fxEmitter: (Math.random() * 5) | 0,
+        fxIntensity: qStep(rnd(0.75, 1.65), SCHEMA_MAP.fxIntensity),
+        fxBuoyancy: qStep(m === 6 ? rnd(-1.4, -0.4) : rnd(0.6, 2.2), SCHEMA_MAP.fxBuoyancy),
+        fxVorticity: qStep(rnd(1.8, 5.2), SCHEMA_MAP.fxVorticity),
+        fxSmoke: qStep(rnd(0.55, 1.55), SCHEMA_MAP.fxSmoke),
+        fxTurbulence: qStep(rnd(0.6, 2.1), SCHEMA_MAP.fxTurbulence),
+        fxWindX: qStep(rnd(-0.8, 0.8), SCHEMA_MAP.fxWindX),
+        fxParticles: qStep(rnd(0.8, 1.8), SCHEMA_MAP.fxParticles),
+        fxLight: qStep(rnd(0.7, 1.6), SCHEMA_MAP.fxLight)
+      });
+      E.fxShockBurst(0, 0.08, 0.05, 1.0);
+      syncFxSeg(); syncVisibleInputs(); updateDirtyIndicators(); pushHistory();
+      toast(`Rolled ${STYLE_ENUMS.fxMode[m]}!`);
+    };
+    fxhd.querySelector('#fxRstBtn').onclick = () => {
+      E.resetParams(SCHEMA.filter(p => p.group === 'fx').map(p => p.key));
+      E.fxReset(); syncFxSeg(); syncVisibleInputs(); updateDirtyIndicators(); pushHistory();
+      toast('Reset 3D multiphysics');
+    };
+    fxCard.appendChild(fxhd);
+    const fxMain = ['fxMode','fxEmitter','fxIntensity','fxSmoke','fxVorticity','fxParticles','fxLight'];
+    const fxMore = ['fxBuoyancy','fxTurbulence','fxWindX'];
+    const fxList = document.createElement('div'); fxList.className = 'chan-list';
+    for (const k of fxMain) fxList.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+    fxCard.appendChild(fxList);
+    fxCard.appendChild(makeDisclosure('moreFx', 'Forces, buoyancy &amp; wind', `${fxMore.length} fields`, body => {
+      const mList = document.createElement('div'); mList.className = 'chan-list';
+      for (const k of fxMore) mList.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+      body.appendChild(mList);
+    }));
+    box.appendChild(fxCard);
+
     // SPH Physics Card
     const fCard = document.createElement('div'); fCard.className = 'loom-card';
     const fhd = document.createElement('div'); fhd.className = 'sec-row';
@@ -2315,19 +2561,151 @@ function drawSpark(ms){
   g.stroke();
 }
 
-// Boot (enable Enhanced Sculpt by default so Oni & all Pantheon gods get 5-finger hands, 5-toe feet/3D footwear & studio lighting!)
-E.setParams({fEnhance:true, fPhysical:true, fHandPose:0.38});
+// Boot (Enhanced Sculpt + Sacred Cultural Auto + Evolving Hand Construct!)
+E.setParams({fEnhance:true, fHandPose:0.32, fxMode:7, fxEmitter:6, fxIntensity:1.05, fxSmoke:0.95, fxVorticity:3.4, fxParticles:1.20, fxLight:1.05, fxConstruct:6, fxConstructRate:1.0, fxConstructScale:1.0});
 E.setSize(Math.round(384 * ST.resScale), Math.round(416 * ST.resScale));
+syncFxSeg();
 updateHudHeader();
 updateViewBadge();
 renderBody();
 updateDirtyIndicators();
 pushHistory();
 
+// ═══════════════ CHOREOGRAPHED 16-BEAT SHOW REEL DIRECTOR ═══════════════
+const SHOW_REEL = [
+  {title:'Oni · Micro-Planet → Supernova', sub:'Shinto Torii Onibi · Tectonic Cracks · 18-Chunk Shatter', theme:'oni', pose:'0', dur:3.6, gate:true, fxMode:7, fxEmitter:6, con:2, conAge:0.52, conRate:1.7, detAt:0.62, yaw:[-0.36, 0.24], el:0.10, dist:3.25, ty:0.12},
+  {title:'Sun God · Solar Titan Morph', sub:'Chibi Bodybuilder Deity · 12-Beam Halo · Living Solar Star', morph:'sungod', pose:'flex', dur:3.0, gate:false, fxMode:7, fxEmitter:6, con:5, conAge:0.46, conRate:0.6, yaw:[-0.45, 0.32], el:0.12, dist:3.45, ty:0.18},
+  {title:'Poseidon · Tidal Colonnade', sub:'Trident · Wave-Crest Portal · Ocean Micro-Planet', theme:'poseidon', pose:'3', dur:3.0, gate:true, fxMode:7, fxEmitter:6, con:2, conAge:0.48, conRate:0.4, yaw:[-0.30, 0.28], el:0.10, dist:3.45, ty:0.14},
+  {title:'Zeus · Olympus Storm & Plasma Orb', sub:'Doric Pediment Eagle Lightning · Spinning Gyro Singularity', theme:'zeus', pose:'0', dur:3.2, gate:true, fxMode:7, fxEmitter:6, con:1, conAge:0.55, conRate:0.8, shockAt:0.45, yaw:[-0.28, 0.28], el:0.09, dist:3.42, ty:0.14},
+  {title:'Sun Wukong · Cloud Mountain Arch', sub:'Monkey King · Ruyi Staff · Curling Tail · Golden Cloud', theme:'wukong', pose:'flex', dur:3.0, gate:true, fxMode:7, fxEmitter:6, con:5, conAge:0.48, conRate:0.6, yaw:[-0.42, 0.35], el:0.11, dist:3.45, ty:0.14},
+  {title:'Thor · Fimbulwinter & Mjölnir', sub:'Dragon-Gable Blizzard + Blue-White Lightning Dual-Species', theme:'thor', pose:'0', dur:3.2, gate:true, fxMode:7, fxEmitter:6, con:1, conAge:0.50, conRate:0.5, yaw:[-0.26, 0.26], el:0.10, dist:3.45, ty:0.14},
+  {title:'Anubis · Duat Shrine & Black Hole', sub:'Gargantua Accretion Disk · Polar Jets · Emerald Ankh', theme:'anubis', pose:'0', dur:3.2, gate:true, fxMode:7, fxEmitter:6, con:3, conAge:0.50, conRate:0.5, yaw:[-0.24, 0.30], el:0.09, dist:3.42, ty:0.14},
+  {title:'Ganesha · Four-Armed Lotus Shrine', sub:'Elephant God · 4 Arms · Lotus Portal · Crystal Tesseract', theme:'ganesha', pose:'3', dur:3.0, gate:true, fxMode:7, fxEmitter:6, con:4, conAge:0.52, conRate:0.6, yaw:[-0.32, 0.28], el:0.10, dist:3.48, ty:0.14},
+  {title:'Shiva · Himalayan Snow Arch', sub:'Crescent Moon · Trishula · Snowfall & Cosmic Singularity', theme:'shiva', pose:'sit', dur:3.0, gate:true, fxMode:7, fxEmitter:6, con:3, conAge:0.54, conRate:0.5, yaw:[-0.30, 0.30], el:0.11, dist:3.48, ty:0.15},
+  {title:'Shango · Yoruba Thunder Court', sub:'Double Axe · Thunder Court · Plasma Singularity Blast', theme:'shango', pose:'flex', dur:3.3, gate:true, fxMode:7, fxEmitter:6, con:1, conAge:0.66, conRate:1.4, detAt:0.58, yaw:[-0.32, 0.28], el:0.10, dist:3.42, ty:0.14},
+  {title:'Quetzalcoatl · Feathered Serpent', sub:'Stepped Turquoise Serpent Columns · Emerald-Gold Vortex', theme:'quetzalcoatl', pose:'0', dur:3.0, gate:true, fxMode:7, fxEmitter:6, con:1, conAge:0.50, conRate:0.5, yaw:[-0.34, 0.30], el:0.10, dist:3.48, ty:0.14},
+  {title:'Amaterasu · Dawn & Silver Mirror', sub:'Solar Aureole · Cedar Mirror Gate · Living Solar Star', theme:'amaterasu', pose:'0', dur:3.0, gate:true, fxMode:7, fxEmitter:6, con:5, conAge:0.50, conRate:0.6, yaw:[-0.28, 0.28], el:0.10, dist:3.45, ty:0.14},
+  {title:'Seraph · Celestial Wings & Crystal', sub:'Feathered Wing SDF · Ionized Plasma · Rotating Tesseract', morph:'seraph', pose:'0', dur:3.0, gate:false, fxMode:7, fxEmitter:6, con:4, conAge:0.52, conRate:0.7, yaw:[-0.44, 0.38], el:0.11, dist:3.85, ty:0.20},
+  {title:'Ra · Heliopolis Pylon Supernova', sub:'Twin Rooftop Braziers · Sahara Khamsin · Star Detonation', theme:'ra', pose:'0', dur:3.4, gate:true, fxMode:7, fxEmitter:6, con:5, conAge:0.62, conRate:1.5, detAt:0.60, yaw:[-0.28, 0.26], el:0.10, dist:3.48, ty:0.14},
+  {title:'Woodland · Dawn Lake & Fireflies', sub:'Birch Arch · Rising Lake Mist · Fireflies & Birch Leaves', theme:'woodland', pose:'0', dur:3.0, gate:true, fxMode:7, fxEmitter:6, con:2, conAge:0.46, conRate:0.4, yaw:[-0.28, 0.26], el:0.09, dist:3.45, ty:0.12},
+  {title:'Live Morph Spectrum · 4 Archetypes', sub:'Chibi Himbo → Realistic Human → Bare Écorché → Minion Pill', sweep:['himbo','human','anatomy','minion'], pose:'0', dur:4.8, gate:false, fxMode:0, con:0, yaw:[-0.40, 0.34], el:0.11, dist:3.10, ty:0.08}
+];
+const REEL = {on:false, paused:false, idx:0, elapsed:0, detFired:false, shockFired:false, sweepStep:-1};
+function renderReelDots(){
+  const box = document.getElementById('reelDots');
+  if (!box) return;
+  box.innerHTML = '';
+  SHOW_REEL.forEach((b, i) => {
+    const btn = document.createElement('button');
+    btn.title = `${i+1}. ${b.title}`;
+    btn.className = i === REEL.idx ? 'active' : (i < REEL.idx ? 'done' : '');
+    btn.onclick = () => goReelBeat(i);
+    box.appendChild(btn);
+  });
+}
+function syncReelUI(){
+  const btn = document.getElementById('showReelBtn');
+  const lbl = document.getElementById('showReelLbl');
+  const hud = document.getElementById('reelHud');
+  const pBtn = document.getElementById('reelPause');
+  if (btn) btn.classList.toggle('live', REEL.on);
+  if (lbl) lbl.textContent = REEL.on ? 'Stop Reel' : 'Show Reel';
+  if (hud) hud.classList.toggle('show', REEL.on);
+  if (pBtn) pBtn.textContent = REEL.paused ? '▶' : '❚❚';
+  if (!REEL.on) return;
+  const b = SHOW_REEL[REEL.idx];
+  document.getElementById('reelIdx').textContent = `${String(REEL.idx+1).padStart(2,'0')} / ${SHOW_REEL.length}`;
+  document.getElementById('reelTitle').textContent = b.title;
+  document.getElementById('reelSub').textContent = b.sub;
+  document.getElementById('reelProgFill').style.width = `${Math.min(100, Math.round((REEL.elapsed / b.dur) * 100))}%`;
+  renderReelDots();
+}
+function goReelBeat(idx){
+  REEL.idx = ((idx % SHOW_REEL.length) + SHOW_REEL.length) % SHOW_REEL.length;
+  REEL.elapsed = 0; REEL.detFired = false; REEL.shockFired = false; REEL.sweepStep = -1;
+  const b = SHOW_REEL[REEL.idx];
+  ST.playing = true; syncPlayBtn();
+  if (b.pose && POSE_MAP[b.pose]) { ST.pose = b.pose; poseSel.value = b.pose; ST.t = 0; }
+  if (b.gate !== undefined) {
+    ST.gate = b.gate; E.setScene({draw: ST.gate, collide: ST.gate});
+    document.getElementById('rGate').classList.toggle('active', ST.gate);
+  }
+  if (b.sweep) {
+    const first = MORPH_PRESETS.find(m => m.id === b.sweep[0]);
+    if (first) morphToPreset(first, true);
+    E.setParams({fxMode:0, fxConstruct:0});
+    REEL.sweepStep = 0;
+  } else if (b.morph) {
+    const mp = MORPH_PRESETS.find(m => m.id === b.morph);
+    if (mp) morphToPreset(mp, true);
+    E.setParams({fxMode: b.fxMode ?? 7, fxEmitter: b.fxEmitter ?? 6, fxConstruct: b.con ?? 6, fxConstructRate: b.conRate ?? 1.0, fxConstructScale: 1.08, camYaw: b.yaw[0], camEl: b.el, camDist: b.dist, camTy: b.ty});
+    if (b.conAge !== undefined) E.conSetAge(b.conAge);
+  } else {
+    E.resetParams(); E.resetThemeColors();
+    if (b.theme && E.setTheme(b.theme)) ST.theme = b.theme;
+    E.setParams({
+      fEnhance: true, fPhysical: true, fHandPose: 0.30,
+      fxMode: b.fxMode ?? 7, fxEmitter: b.fxEmitter ?? 6,
+      fxIntensity: 1.12, fxSmoke: 1.02, fxVorticity: 3.4, fxParticles: 1.25, fxLight: 1.15,
+      fxConstruct: b.con ?? 6, fxConstructRate: b.conRate ?? 0.9, fxConstructScale: 1.08,
+      camYaw: b.yaw[0], camEl: b.el, camDist: b.dist, camTy: b.ty
+    });
+    E.fxReset();
+    if (b.conAge !== undefined) E.conSetAge(b.conAge);
+    ST.activeMorph = ''; ST.activePreset = b.title;
+  }
+  syncMorphBar(); syncFxSeg(); updateHudHeader(); renderBody(); updateDirtyIndicators(); syncReelUI();
+}
+function startShowReel(startIdx = 0){
+  REEL.on = true; REEL.paused = false;
+  goReelBeat(startIdx);
+  toast('Show Reel started — press R or Stop anytime');
+}
+function stopShowReel(){
+  if (!REEL.on) return;
+  REEL.on = false; REEL.paused = false;
+  syncReelUI();
+  toast('Show Reel stopped');
+}
+function stepShowReel(dt){
+  if (!REEL.on || REEL.paused) return;
+  const b = SHOW_REEL[REEL.idx];
+  REEL.elapsed += dt;
+  const u = Math.min(1, REEL.elapsed / b.dur);
+  // Smooth cubic ease-in-out camera orbit across each showcase beat
+  const e = u < 0.5 ? 2*u*u : 1 - Math.pow(-2*u + 2, 2)/2;
+  if (b.yaw) E.setCamera({yaw: b.yaw[0] + (b.yaw[1] - b.yaw[0]) * e, el: b.el, dist: b.dist, ty: b.ty});
+  if (b.detAt && !REEL.detFired && u >= b.detAt) { REEL.detFired = true; E.conDetonate(); }
+  if (b.shockAt && !REEL.shockFired && u >= b.shockAt) { REEL.shockFired = true; E.fxShockBurst(0, 0.12, 0.08, 1.15); }
+  if (b.sweep) {
+    const step = Math.min(b.sweep.length - 1, Math.floor(u * b.sweep.length));
+    if (step !== REEL.sweepStep) {
+      REEL.sweepStep = step;
+      const mp = MORPH_PRESETS.find(m => m.id === b.sweep[step]);
+      if (mp) { const prevSm = ST.smoothMorph; ST.smoothMorph = true; morphToPreset(mp, false); ST.smoothMorph = prevSm; E.setParams({fxMode:0, fxConstruct:0}); }
+    }
+  }
+  const pf = document.getElementById('reelProgFill');
+  if (pf) pf.style.width = `${Math.round(u * 100)}%`;
+  if (REEL.elapsed >= b.dur) goReelBeat(REEL.idx + 1);
+}
+document.getElementById('showReelBtn').onclick = () => REEL.on ? stopShowReel() : startShowReel(0);
+document.getElementById('reelPrev').onclick = () => goReelBeat(REEL.idx - 1);
+document.getElementById('reelNext').onclick = () => goReelBeat(REEL.idx + 1);
+document.getElementById('reelPause').onclick = () => { REEL.paused = !REEL.paused; syncReelUI(); };
+document.getElementById('reelStop').onclick = stopShowReel;
+window.addEventListener('keydown', e => {
+  if (e.key.toLowerCase() === 'r' && !e.metaKey && !e.ctrlKey && !e.altKey && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) {
+    e.preventDefault();
+    REEL.on ? stopShowReel() : startShowReel(0);
+  }
+});
+
 let lastT = performance.now(), acc = 0, fpsAcc = 0, fpsFrames = 0, fpsShow = 0, hudLast = 0;
 function tick(now){
   requestAnimationFrame(tick);
   const dt = Math.min((now - lastT) / 1000, 0.08); lastT = now;
+  stepShowReel(dt);
   stepMorphTween(now);
   const info = POSE_MAP[ST.pose] || {dur: 1.1};
   if (ST.playing) {
@@ -2354,6 +2732,21 @@ function tick(now){
     document.getElementById('sbFps').textContent = fpsShow || '--';
     document.getElementById('sbMs').textContent = totalMs.toFixed(1);
     document.getElementById('sbSph').textContent = s.nAct;
+    const fxEl = document.getElementById('sbFx');
+    if (fxEl) fxEl.textContent = s.fxParts || 0;
+    const cs = E.conState();
+    const hudNm = document.getElementById('conHudName'), hudSt = document.getElementById('conHudStage'), hudFl = document.getElementById('conHudFill');
+    if (hudNm && hudSt && hudFl) {
+      hudNm.textContent = cs.kind ? cs.name : 'Construct: Off';
+      hudSt.textContent = cs.kind ? cs.stageName : 'Off';
+      hudSt.className = 'con-stage' + (cs.stage === 2 ? ' crit' : (cs.stage === 3 ? ' boom' : ''));
+      hudFl.style.width = (cs.kind ? Math.round(cs.age * 100) : 0) + '%';
+    }
+    const cf = document.getElementById('conCardFill'), cl = document.getElementById('conCardLbl');
+    if (cf && cl) {
+      cf.style.width = (cs.kind ? Math.round(cs.age * 100) : 0) + '%';
+      cl.textContent = cs.kind ? `${cs.stageName} ${Math.round(cs.age*100)}%` : 'Off';
+    }
     document.getElementById('sbRes').textContent = `${cv.width}×${cv.height}`;
     if (ST.topTab === 'stats') {
       const fEl = document.getElementById('stFps');
@@ -2369,7 +2762,7 @@ function tick(now){
 for (let k = 0; k < 24; k++) stepPoseAt(0, 1);
 requestAnimationFrame(tick);
 
-window.WORKBENCH = { E, ST, HIST, applyPreset, morphToPreset, MORPH_PRESETS, randomizeMorph, diffParams, diffColors, BUILTIN_PRESETS, setCompare, randomizeAll, randomizeSurface, randomizeFluid, randomizeJiggle, randomizeColors, randomizeLighting, randomizeFace, undo, redo };
+window.WORKBENCH = { E, ST, HIST, applyPreset, morphToPreset, MORPH_PRESETS, randomizeMorph, diffParams, diffColors, BUILTIN_PRESETS, setCompare, randomizeAll, randomizeSurface, randomizeFluid, randomizeJiggle, randomizeColors, randomizeLighting, randomizeFace, undo, redo, SHOW_REEL, REEL, startShowReel, stopShowReel, goReelBeat };
 </script>
 </body>
 </html>

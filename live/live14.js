@@ -155,11 +155,16 @@ function petWorkerMain(){
       if(m.t==='init'){
         cv=new OffscreenCanvas(m.w||192,m.h||208);
         cv.addEventListener&&cv.addEventListener('webglcontextlost',()=>self.postMessage({t:'err',err:'webgl context lost'}));
-        E=createPetEngine(cv,{live:true});if(m.physical)E.setParams({fEnhance:true,fPhysical:true});D=createPetDirector(E);self.postMessage({t:'ready'});return;}
+        E=createPetEngine(cv,{live:true});
+        if(m.patch&&E.setParams)E.setParams(m.patch);
+        else if(m.physical)E.setParams({fEnhance:true,fPhysical:true});
+        if(m.themeColors&&E.setThemeColors)for(const k in m.themeColors)E.setThemeColors(k,m.themeColors[k]);
+        D=createPetDirector(E);self.postMessage({t:'ready'});return;}
       if(m.t==='frame'){
         const t0=performance.now();D.input(m);const n=D.advance(m.dt);E.setSize(m.w,m.h);E.draw();
-        const bmp=cv.transferToImageBitmap();
-        self.postMessage({t:'bmp',bmp,ms:performance.now()-t0,steps:n,st:D.state(),physical:E.getParams().fPhysical,ev:D.drain()},[bmp]);return;}
+        const bmp=cv.transferToImageBitmap(),p=E.getParams();
+        self.postMessage({t:'bmp',bmp,ms:performance.now()-t0,steps:n,st:D.state(),physical:p.fPhysical,
+          fxMode:p.fxMode|0,fxConstruct:p.fxConstruct|0,con:E.conState?E.conState():null,ev:D.drain()},[bmp]);return;}
       if(m.t==='gate'){
         if(m.theme&&E.setTheme)E.setTheme(m.theme);const keep=Object.assign({},E.SCENE);E.setScene({draw:true,x:E.GX,y:0,z:E.GZ});E.setSize(m.w,m.h);E.drawGate();
         const bmp=cv.transferToImageBitmap();E.setScene(keep);self.postMessage({t:'gatebmp',bmp,theme:m.theme||'oni',physical:m.physical},[bmp]);return;}
@@ -168,23 +173,122 @@ function petWorkerMain(){
         if(m.patch&&E.setParams)E.setParams(m.patch);
         if(m.themeColors&&E.setThemeColors)for(const k in m.themeColors)E.setThemeColors(k,m.themeColors[k]);
         return;}
+      if(m.t==='fx'){
+        if(m.op==='shock'&&E.fxShockBurst)E.fxShockBurst(0,0.12,0.08,m.power||1.15);
+        else if(m.op==='detonate'&&E.conDetonate)E.conDetonate();
+        else if(m.op==='conAge'&&E.conSetAge)E.conSetAge(m.age);
+        else if(m.op==='reset'&&E.fxReset)E.fxReset();
+        return;}
     }catch(err){self.postMessage({t:'err',err:String(err&&err.stack||err)});}
   };
 }
 
 (function(){
   if(typeof window==='undefined'||window.__dyadPetLive)return;
-  const api=window.__dyadPetLive={v:4.3,mode:'armed',errors:[],ctrls:null};
+  const api=window.__dyadPetLive={v:4.4,mode:'armed',errors:[],ctrls:null};
   try{if(localStorage.getItem('dyad.petLive')==='0'){api.mode='off';return;}}catch(e){}
   if(typeof createPetEngine!=='function'){api.mode='no-engine';return;}
   const P2D=CanvasRenderingContext2D.prototype,oDraw=P2D.drawImage,oClear=P2D.clearRect;
   const SW=1536,SH=1872,MARK=[7,4,6],MAXH=480;
   const PRIMARY=!new URLSearchParams(location.search).get('win');
   const known=new WeakMap(),ctrls=new Map();api.ctrls=ctrls;
+  const hasOwn=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
   let deaths=0,workerURL=null;
   const FINISH_KEY='dyad.petPhysical.v1';let physical=true;
   try{physical=localStorage.getItem(FINISH_KEY)!=='0';}catch(e){}
   const saveFinish=value=>{physical=!!value;try{localStorage.setItem(FINISH_KEY,physical?'1':'0');}catch(e){}};
+  // 3D Navier-Stokes Multiphysics, Evolving Hand Constructs & Body/God Morph Archetypes (persisted + synced)
+  const FX_KEY='dyad.petFx.v1',CON_KEY='dyad.petConstruct.v1',MORPH_KEY='dyad.petMorph.v1';
+  const FX_MODES=[
+    {id:'off',code:0,label:'Off',title:'3D Navier-Stokes multiphysics off'},
+    {id:'sacred',code:7,label:'Sacred',title:'Cultural Auto · bespoke 3D multiphysics for all 21 Pantheon gods & gates'},
+    {id:'fire',code:1,label:'Fire',title:'Solar Fire & Smoke · buoyancy, combustion & real-time firelight'},
+    {id:'spirit',code:2,label:'Spirit',title:'Violet Spirit Flame · foxfire vortex'},
+    {id:'plasma',code:3,label:'Plasma',title:'Celestial Plasma · ionized arcs & glow'},
+    {id:'storm',code:4,label:'Storm',title:'Storm & Dust Vortex · whirlwind & lightning'},
+    {id:'ash',code:5,label:'Ash',title:'Volcanic Ash & Magma · heavy ember plume'},
+    {id:'frost',code:6,label:'Frost',title:'Blizzard Frost Mist · sinking ice crystals'}
+  ];
+  const FX_BY_ID={},FX_BY_CODE={};for(const x of FX_MODES){FX_BY_ID[x.id]=x;FX_BY_CODE[x.code]=x;}
+  const CONSTRUCTS=[
+    {id:'off',code:0,label:'Off',title:'Hand-held evolving cosmic construct off'},
+    {id:'auto',code:6,label:'Auto',title:'Cultural Auto · each Pantheon god summons their signature cosmic construct'},
+    {id:'planet',code:2,label:'Planet',title:'Micro-Planet · continents, oceans, ring, moon, magma cracks → 18-chunk shatter'},
+    {id:'plasma',code:1,label:'Plasma',title:'Plasma Singularity · spinning gyro plasma core'},
+    {id:'blackhole',code:3,label:'Black Hole',title:'Black Hole · relativistic accretion disk & polar jets'},
+    {id:'crystal',code:4,label:'Crystal',title:'Crystal Tesseract · rotating sacred geometric core'},
+    {id:'star',code:5,label:'Star',title:'Living Star · solar granulation, coronal flares & supernova'}
+  ];
+  const CON_BY_ID={},CON_BY_CODE={};for(const x of CONSTRUCTS){CON_BY_ID[x.id]=x;CON_BY_CODE[x.code]=x;}
+  const MORPHS=[
+    {id:'default',label:'Default',title:'Native Pantheon theme anatomy & palette',params:null,colors:null},
+    {id:'sungod',label:'Sun God',title:'Solar Titan · 12-beam halo, Olympian armor & heroic proportions',
+      params:{skHeight:1.12,skLegLen:1.16,skTorsoLen:1.10,skShoulderW:1.14,skHipW:0.96,skArmLen:1.08,skNeckLen:0.92,skHeadScale:0.82,
+        mMuscleMass:1.22,mUpperBulk:1.36,mArmBulk:1.32,mLegBulk:1.22,mWaistTaper:0.82,mChestShape:0.65,mMuscleDef:1.32,mTendon:1.20,mVascular:0.45,mBodyFat:-0.10,mLimbThick:1.00,mHandFoot:1.02,mPillBlend:0.0,
+        fEyeStyle:6,fEyeScale:1.06,fHeadShape:-0.12,fEarStyle:1,fDecoMode:5,fDivineAura:1,fSkinMat:5,fInkOutline:0.45,fOutfit:5,fHandPose:0.42,
+        skinBlend:0.90,aoStrength:11.0,specGain:0.90,camTy:0.16,camDist:3.48},
+      colors:{skin:[0.88,0.60,0.38],deep:[0.72,0.30,0.14],hair:[0.98,0.82,0.30],cloth:[0.76,0.14,0.14],accent:[1.0,0.86,0.34],iris:[1.0,0.86,0.28]}},
+    {id:'seraph',label:'Seraph',title:'Celestial Angel · feathered wings, astral wraps & glowing eyes',
+      params:{skHeight:1.10,skLegLen:1.22,skTorsoLen:1.10,skShoulderW:0.96,skHipW:0.92,skArmLen:1.10,skNeckLen:1.06,skHeadScale:0.78,
+        mMuscleMass:0.82,mUpperBulk:1.04,mArmBulk:0.94,mLegBulk:0.96,mWaistTaper:0.90,mChestShape:0.25,mMuscleDef:0.95,mTendon:1.05,mVascular:0.10,mBodyFat:-0.05,mLimbThick:0.86,mHandFoot:0.92,mPillBlend:0.0,
+        fEyeStyle:6,fEyeScale:1.04,fHeadShape:-0.22,fEarStyle:2,fDecoMode:6,fDivineAura:2,fSkinMat:1,fInkOutline:0.22,fOutfit:6,fHandPose:0.14,
+        skinBlend:1.04,aoStrength:9.5,camTy:0.18,camDist:3.75},
+      colors:{skin:[0.95,0.80,0.68],deep:[0.90,0.48,0.38],hair:[0.96,0.97,1.0],cloth:[0.12,0.18,0.38],accent:[0.60,0.88,1.0],iris:[0.48,0.88,1.0]}},
+    {id:'raijin',label:'Raijin',title:'Thunder Deity · crimson build & rotating 8-drum chakram ring',
+      params:{skHeight:0.94,skLegLen:0.90,skTorsoLen:0.98,skShoulderW:1.14,skHipW:1.00,skArmLen:0.96,skNeckLen:0.68,skHeadScale:1.02,
+        mMuscleMass:1.22,mUpperBulk:1.36,mArmBulk:1.38,mLegBulk:1.26,mWaistTaper:0.88,mChestShape:0.68,mMuscleDef:1.32,mTendon:1.18,mVascular:0.55,mBodyFat:-0.08,mLimbThick:1.04,mHandFoot:1.06,mPillBlend:0.0,
+        fEyeStyle:5,fEyeScale:1.12,fHeadShape:0.22,fEarStyle:2,fDecoMode:4,fDivineAura:4,fSkinMat:5,fInkOutline:0.62,fOutfit:5,fHandPose:0.82,
+        skinBlend:0.88,aoStrength:11.5,specGain:0.85,camTy:0.10,camDist:3.28},
+      colors:{skin:[0.88,0.30,0.24],deep:[0.48,0.10,0.09],hair:[0.98,0.98,1.0],cloth:[0.11,0.10,0.18],accent:[1.0,0.84,0.30],iris:[1.0,0.86,0.22]}},
+    {id:'goddess',label:'Goddess',title:'Celestial Valkyrie · flowing hagoromo silk sash & diadem',
+      params:{skHeight:1.06,skLegLen:1.22,skTorsoLen:1.08,skShoulderW:0.86,skHipW:1.08,skArmLen:1.04,skNeckLen:1.06,skHeadScale:0.80,
+        mMuscleMass:0.58,mUpperBulk:0.78,mArmBulk:0.72,mLegBulk:1.02,mWaistTaper:0.82,mChestShape:-0.82,mMuscleDef:0.65,mTendon:0.75,mVascular:0.0,mBodyFat:0.06,mLimbThick:0.78,mHandFoot:0.84,mPillBlend:0.0,
+        fEyeStyle:5,fEyeScale:1.10,fHeadShape:0.14,fEarStyle:1,fDecoMode:5,fDivineAura:6,fSkinMat:5,fInkOutline:0.38,fOutfit:6,fHandPose:0.12,
+        skinBlend:1.12,aoStrength:8.5,specGain:0.78,camTy:0.14,camDist:3.35},
+      colors:{skin:[0.96,0.78,0.66],deep:[0.88,0.46,0.38],hair:[0.96,0.56,0.76],cloth:[0.24,0.14,0.44],accent:[1.0,0.84,0.48],iris:[0.66,0.42,0.98]}},
+    {id:'himbo',label:'Himbo',title:'Chibi Bodybuilder · stylized spikes, shorts & sneakers',
+      params:{skHeight:0.96,skLegLen:0.96,skTorsoLen:1.00,skShoulderW:1.12,skHipW:0.98,skArmLen:0.96,skNeckLen:0.72,skHeadScale:1.02,
+        mMuscleMass:1.18,mUpperBulk:1.32,mArmBulk:1.32,mLegBulk:1.22,mWaistTaper:0.86,mChestShape:0.65,mMuscleDef:1.25,mTendon:1.05,mVascular:0.10,mBodyFat:-0.05,mLimbThick:1.00,mHandFoot:1.06,mPillBlend:0.0,
+        fEyeStyle:5,fEyeScale:1.14,fHeadShape:0.30,fEarStyle:1,fDecoMode:4,fDivineAura:0,fSkinMat:5,fInkOutline:0.62,fOutfit:4,fHandPose:0.36,
+        skinBlend:0.92,aoStrength:10.5,specGain:0.85,camTy:0.08,camDist:3.05},
+      colors:{skin:[0.95,0.67,0.42],deep:[0.78,0.36,0.18],hair:[1.0,0.88,0.38],cloth:[0.11,0.19,0.40],accent:[1.0,0.84,0.36],iris:[0.16,0.62,1.0]}},
+    {id:'human',label:'Human',title:'7-Head Athletic Human · realistic satin skin & proportions',
+      params:{skHeight:1.02,skLegLen:1.24,skTorsoLen:1.10,skShoulderW:0.94,skHipW:0.92,skArmLen:1.08,skNeckLen:1.06,skHeadScale:0.74,
+        mMuscleMass:0.66,mUpperBulk:0.95,mArmBulk:0.92,mLegBulk:0.96,mWaistTaper:0.94,mChestShape:0.15,mMuscleDef:0.82,mTendon:0.95,mBodyFat:0.02,mLimbThick:0.84,mHandFoot:0.88,mPillBlend:0.0,
+        fEyeStyle:1,fEyeScale:0.92,fHeadShape:-0.32,fEarStyle:1,fDecoMode:1,fDivineAura:0,fSkinMat:1,fInkOutline:0.0,fOutfit:2,fHandPose:0.24,
+        skinBlend:1.08,aoStrength:9.5,camTy:0.12,camDist:3.18},
+      colors:{skin:[0.90,0.68,0.54],deep:[0.94,0.42,0.30],hair:[0.24,0.15,0.09],cloth:[0.14,0.20,0.30],accent:[0.76,0.78,0.84],iris:[0.26,0.48,0.64]}},
+    {id:'anatomy',label:'Anatomy',title:'Bare Écorché · exposed muscle fibers, tendons & vasculature',
+      params:{skHeight:1.04,skLegLen:1.24,skTorsoLen:1.10,skShoulderW:0.96,skHipW:0.92,skArmLen:1.10,skNeckLen:1.08,skHeadScale:0.74,
+        mMuscleMass:1.04,mWaistTaper:0.92,mMuscleDef:1.55,mTendon:1.55,mVascular:0.50,mBodyFat:-0.22,mLimbThick:0.86,mHandFoot:0.88,mPillBlend:0.0,
+        fEyeStyle:1,fEyeScale:0.90,fHeadShape:-0.55,fEarStyle:1,fDecoMode:2,fDivineAura:0,fSkinMat:1,fInkOutline:0.0,fOutfit:3,fHandPose:0.06,
+        skinBlend:0.82,aoStrength:12.5,camTy:0.13,camDist:3.20},
+      colors:{skin:[0.78,0.22,0.18],deep:[0.48,0.08,0.08],iris:[0.35,0.42,0.48]}},
+    {id:'minion',label:'Minion',title:'2-Eye Pill · goggles, sprout hair & denim overalls',
+      params:{skHeight:0.88,skLegLen:0.32,skTorsoLen:1.05,skShoulderW:0.82,skHipW:0.86,skArmLen:0.74,skNeckLen:0.08,skHeadScale:1.18,
+        mMuscleMass:0.0,mMuscleDef:0.10,mTendon:0.0,mBodyFat:0.10,mLimbThick:0.56,mHandFoot:0.84,mPillBlend:0.98,
+        fEyeStyle:3,fEyeScale:1.04,fHeadShape:0.85,fEarStyle:3,fDecoMode:3,fDivineAura:0,fSkinMat:3,fInkOutline:0.0,fOutfit:1,fHandPose:0.35,
+        skinBlend:1.15,camTy:-0.14,camDist:2.55},
+      colors:{skin:[1.0,0.83,0.18],deep:[0.92,0.56,0.10],hair:[0.06,0.06,0.07],cloth:[0.16,0.34,0.64],accent:[0.86,0.89,0.94],iris:[0.46,0.28,0.13]}}
+  ];
+  const MORPH_BY_ID={};for(const x of MORPHS)MORPH_BY_ID[x.id]=x;
+  let fxMode=0,fxConstruct=0,morph='default';
+  try{const v=localStorage.getItem(FX_KEY);if(v&&hasOwn(FX_BY_ID,v))fxMode=FX_BY_ID[v].code;else if(v!=null&&hasOwn(FX_BY_CODE,+v))fxMode=FX_BY_CODE[+v].code;}catch(e){}
+  try{const v=localStorage.getItem(CON_KEY);if(v&&hasOwn(CON_BY_ID,v))fxConstruct=CON_BY_ID[v].code;else if(v!=null&&hasOwn(CON_BY_CODE,+v))fxConstruct=CON_BY_CODE[+v].code;}catch(e){}
+  try{const v=localStorage.getItem(MORPH_KEY);if(v&&hasOwn(MORPH_BY_ID,v))morph=v;}catch(e){}
+  const saveFx=code=>{fxMode=code|0;try{localStorage.setItem(FX_KEY,FX_BY_CODE[fxMode].id);}catch(e){}};
+  const saveCon=code=>{fxConstruct=code|0;try{localStorage.setItem(CON_KEY,CON_BY_CODE[fxConstruct].id);}catch(e){}};
+  const saveMorph=id=>{morph=id;try{localStorage.setItem(MORPH_KEY,id);}catch(e){}};
+  function buildStatePatch(){
+    const mp=MORPH_BY_ID[morph]||MORPH_BY_ID.default,fxOn=fxMode>0||fxConstruct>0;
+    const p={fPhysical:physical,fEnhance:!!(physical||fxOn||morph!=='default'),
+      fxMode,fxEmitter:fxOn?6:0,fxIntensity:fxOn?1.08:1.0,fxSmoke:fxOn?0.95:1.0,fxVorticity:fxOn?3.4:3.2,
+      fxParticles:fxOn?1.20:1.0,fxLight:fxOn?1.08:1.0,
+      fxConstruct,fxConstructRate:1.0,fxConstructScale:fxOn?1.04:1.0};
+    if(mp&&mp.params)Object.assign(p,mp.params);
+    const tc=(mp&&mp.colors)?{oni:mp.colors}:null;
+    return {patch:p,themeColors:tc};
+  }
   // camera of the engine (yaw −0.5, elevation 0.15, focal 3.04 at distance 3): screen axes in world space
   const CAMR=[Math.cos(-0.5),0,-Math.sin(-0.5)];
   const CAMU=(()=>{const y=-0.5,e=0.15,d=[Math.sin(y)*Math.cos(e),Math.sin(e),Math.cos(y)*Math.cos(e)],f=[-d[0],-d[1],-d[2]],r=CAMR;
@@ -223,7 +327,7 @@ function petWorkerMain(){
   // ════════════════ the gate: a separate, draggable object in the main window ════════════════
   const GATE_KEY='dyad.petGate.v1';
   const gate={cv:null,ctx:null,pos:null,w:0,h:0,mask:null,maskW:0,maskH:0,shown:false,drag:null,wantImg:true,busy:false,lastLive:0,fx:null,theme:null};
-  // Themes (Oni is the default look). Chosen from the pet menu, saved
+  // Themes (oni = his default look; Codex's first gods, the pantheon by Claude 2026-12-04). Chosen from the pet menu, saved
   // across launches. The menu shows them as a compact grid of short names; the full name is the tooltip.
   const THEME_KEY='dyad.petTheme.v1',THEME_LABELS={oni:'Oni',lugh:'Lugh',ra:'Ra',woodland:'Woodland',hermes:'Hermes',zeus:'Zeus',athena:'Athena',thor:'Thor',anubis:'Anubis',poseidon:'Poseidon',cernunnos:'Cernunnos',amaterasu:'Amaterasu',shiva:'Shiva',freyja:'Freyja',quetzalcoatl:'Quetzalcoatl',ganesha:'Ganesha',isis:'Isis',wukong:'Sun Wukong',odin:'Odin',inanna:'Inanna',shango:'Shango'};
   const THEME_TITLES={oni:'Oni · vermilion shrine',lugh:'Lugh Lámhfhada · standing stones',ra:'Ra · pylon of the sun',woodland:'Anishinaabe-inspired woodland guardian',
@@ -328,7 +432,8 @@ function petWorkerMain(){
         const w=this.worker=new Worker(workerURL);
         w.onmessage=e=>this.onMsg(e.data);
         w.onerror=e=>{e.preventDefault&&e.preventDefault();this.fail('worker: '+(e.message||'error'));};
-        w.postMessage({t:'init',w:192,h:208,physical});
+        const st=buildStatePatch();
+        w.postMessage({t:'init',w:192,h:208,physical,patch:st.patch,themeColors:st.themeColors});
         this.mode='worker';
         this.readyTimer=setTimeout(()=>{if(!this.ready)this.fail('worker timeout');},5000);
       }catch(err){this.inline(String(err));}
@@ -336,7 +441,11 @@ function petWorkerMain(){
     inline(why){
       if(this.worker){try{this.worker.terminate();}catch(e){}this.worker=null;}
       api.errors.push('fallback to main thread: '+why);
-      try{this.E=createPetEngine(document.createElement('canvas'),{live:true});if(physical)this.E.setParams({fEnhance:true,fPhysical:true});this.D=createPetDirector(this.E);
+      try{this.E=createPetEngine(document.createElement('canvas'),{live:true});
+        const st=buildStatePatch();
+        if(st.patch&&this.E.setParams)this.E.setParams(st.patch);
+        if(st.themeColors&&this.E.setThemeColors)for(const k in st.themeColors)this.E.setThemeColors(k,st.themeColors[k]);
+        this.D=createPetDirector(this.E);
         this.mode='inline';this.ready=true;this.pending=false;this.gatePending=false;}
       catch(err){this.kill('engine failed: '+err);}
     }
@@ -357,6 +466,7 @@ function petWorkerMain(){
       if(m.t==='err'){this.fail(m.err);return;}
       if(m.t==='gatebmp'){this.gatePending=false;if((m.theme||'oni')===theme&&m.physical===physical){gateSetImage(m.bmp);gate.theme=theme;}m.bmp.close&&m.bmp.close();return;}
       if(m.t==='bmp'){this.pending=false;this.ms=this.ms?this.ms*0.9+m.ms*0.1:m.ms;this.st=m.st;this.finish=m.physical;
+        this.fxMode=m.fxMode|0;this.fxConstruct=m.fxConstruct|0;this.con=m.con||null;
         if(!this.dead&&this.cv.isConnected)this.blit(m.bmp);
         m.bmp.close&&m.bmp.close();this.events(m.ev);}
     }
@@ -380,7 +490,7 @@ function petWorkerMain(){
       if(this.dead)return;
       if(!this.cv.isConnected){this.dispose();return;}
       if(!this.ready)return;
-      if(this.pending){if(now-this.pendingAt>3000)this.fail('worker stalled');return;}
+      if(this.pending){if(now-this.pendingAt>6000)this.fail('worker stalled');return;}
       if(now-this.lastNote>2500)return;                  // the sprite itself has stopped → so do we
       const r=this.cv.getBoundingClientRect();if(r.width<2||r.height<2)return;
       const q=Math.min(1,MAXH/Math.max(1,this.dst[3])),rw=Math.max(32,Math.round(this.dst[2]*q)),rh=Math.max(32,Math.round(this.dst[3]*q));
@@ -411,7 +521,9 @@ function petWorkerMain(){
       this.poke=0;this.summon=0;this.act=null;this.react=null;this.fidget=null;
       if(this.mode==='worker'){this.pending=true;this.pendingAt=now;this.worker.postMessage(msg);}
       else{const t0=performance.now();
-        try{this.D.input(msg);this.D.advance(dt);this.E.setSize(msg.w,msg.h);this.E.draw();this.blit(this.E.canvas);this.st=this.D.state();this.finish=this.E.getParams().fPhysical;this.events(this.D.drain());}
+        try{this.D.input(msg);this.D.advance(dt);this.E.setSize(msg.w,msg.h);this.E.draw();this.blit(this.E.canvas);this.st=this.D.state();
+          const p=this.E.getParams();this.finish=p.fPhysical;this.fxMode=p.fxMode|0;this.fxConstruct=p.fxConstruct|0;this.con=this.E.conState?this.E.conState():null;
+          this.events(this.D.drain());}
         catch(err){this.kill('frame: '+err);}
         this.ms=this.ms?this.ms*0.9+(performance.now()-t0)*0.1:performance.now()-t0;}
     }
@@ -447,44 +559,105 @@ function petWorkerMain(){
   const wrapFx=()=>{const fx=window.__dyadFx;if(typeof fx!=='function'||fx.__live)return;
     const w=function(el,done){if(liveIn(el)||(performance.now()-menuAt<600&&anyLive())){if(done)setTimeout(done,0);return;}return fx.apply(this,arguments);};
     w.__live=true;window.__dyadFx=w;};
+  const closeMenu=b=>{if(window.__shrineClose)window.__shrineClose();else{const m=b&&b.closest&&b.closest('#__shrineMenu');if(m)m.remove();}};
   const onMenu=e=>{const b=e.target&&e.target.closest&&e.target.closest('#__shrineMenu button');if(!b||!anyLive())return;
-    if(b.dataset.liveExtra==='finish'){e.stopPropagation();api.finish(!physical);if(window.__shrineClose)window.__shrineClose();return;}
-    if(b.dataset.theme){e.stopPropagation();api.theme(b.dataset.theme);if(window.__shrineClose)window.__shrineClose();else{const m=b.closest('#__shrineMenu');if(m)m.remove();}return;}
+    const ex=b.dataset.liveExtra;
+    if(ex==='finish'){e.stopPropagation();api.finish(!physical);closeMenu(b);return;}
+    if(ex==='fx'||ex==='construct'||ex==='morph'){e.stopPropagation();toggleDrawer(b.closest('#__shrineMenu'),ex);return;}
+    if(b.dataset.fxChoice){e.stopPropagation();api.fx(b.dataset.fxChoice);closeMenu(b);return;}
+    if(b.dataset.conChoice){e.stopPropagation();api.construct(b.dataset.conChoice);closeMenu(b);return;}
+    if(b.dataset.morphChoice){e.stopPropagation();api.morph(b.dataset.morphChoice);closeMenu(b);return;}
+    if(ex==='detonate'){e.stopPropagation();api.detonate();closeMenu(b);return;}
+    if(ex==='shock'){e.stopPropagation();api.shock(1.25);closeMenu(b);return;}
+    if(ex==='reel'){e.stopPropagation();api.showReel(!reel.on);closeMenu(b);return;}
+    if(b.dataset.theme){e.stopPropagation();api.theme(b.dataset.theme);closeMenu(b);return;}
     const k=(b.textContent||'').replace(/[^a-z]/gi,'').toLowerCase();wrapFx();menuAt=performance.now();
     for(const c of ctrls.values()){if(!c||!c.live||c.dead)continue;if(k==='poke')c.poke=1;else if(k)c.react=k;}
-    if(b.dataset.liveExtra){e.stopPropagation();if(window.__shrineClose)window.__shrineClose();else{const m=b.closest('#__shrineMenu');if(m)m.remove();}}
+    if(ex){e.stopPropagation();closeMenu(b);}
     if(k!=='poke'){const P=Element.prototype,oa=P.animate;   // the menu's CSS squash would fight the live reaction: skip it once
       P.animate=function(){if(liveIn(this))return {cancel(){},finish(){},onfinish:null};return oa.apply(this,arguments);};
       setTimeout(()=>{P.animate=oa;},0);}};
   addEventListener('click',onMenu,true);
-  // Keep the shrine menu on screen and next to the pet. Its initial width is estimated;
+  // Keep the shrine menu on screen and next to him (2026-12-04, the user: "the menu keeps getting pushed off screen,
+  // make sure it's spatially relative to him"). The menu places itself once at creation with a guessed 140 px width;
   // its real size settles later (web fonts). Like a context menu, open from the click point on him and flip left/up
   // when there's no room, then re-place as the size settles. Scrolls if taller than the window.
   let ctxAt={x:0,y:0,t:-1e9};
   const onCtx=e=>{ctxAt={x:e.clientX,y:e.clientY,t:performance.now()};};
   addEventListener('contextmenu',onCtx,true);
   const placeMenu=m=>{if(!m||!m.isConnected)return;const M=8,W=innerWidth,H=innerHeight;
+    m.style.maxHeight='';m.style.overflowY='';
     if(m.offsetHeight>H-2*M){m.style.maxHeight=(H-2*M)+'px';m.style.overflowY='auto';}
     const w=m.offsetWidth,h=m.offsetHeight,fresh=performance.now()-ctxAt.t<1500;
     const cx=fresh?ctxAt.x:(parseFloat(m.style.left)||0),cy=fresh?ctxAt.y:(parseFloat(m.style.top)||0);
     let x=cx+w>W-M?cx-w:cx,y=cy+h>H-M?cy-h:cy;
     x=Math.min(Math.max(M,x),Math.max(M,W-w-M));y=Math.min(Math.max(M,y),Math.max(M,H-h-M));
     m.style.left=Math.round(x)+'px';m.style.top=Math.round(y)+'px';};
+  function toggleDrawer(m,kind){
+    if(!m)return;
+    const box=m.querySelector('[data-live-extra="drawer"]');if(!box)return;
+    const opening=box.dataset.openKind!==kind;
+    box.innerHTML='';box.dataset.openKind=opening?kind:'';
+    box.style.display=opening?'grid':'none';
+    for(const k of ['fx','construct','morph']){
+      const trig=m.querySelector(`[data-live-extra="${k}"]`);
+      if(trig)trig.setAttribute('aria-expanded',String(opening&&k===kind));
+    }
+    if(opening){
+      const model=[...m.querySelectorAll('button')].find(x=>!x.dataset.liveExtra&&x.textContent!=='explode!')||m.querySelector('button');
+      const items=kind==='fx'?FX_MODES.map(x=>({id:x.id,label:x.label,title:x.title,cur:fxMode===x.code,attr:'fxChoice'}))
+        :kind==='construct'?CONSTRUCTS.map(x=>({id:x.id,label:x.label,title:x.title,cur:fxConstruct===x.code,attr:'conChoice'}))
+        :MORPHS.map(x=>({id:x.id,label:x.label,title:x.title,cur:morph===x.id,attr:'morphChoice'}));
+      box.style.gridTemplateColumns=kind==='fx'?'repeat(4,minmax(0,1fr))':'repeat(3,minmax(0,1fr))';
+      for(const it of items){
+        const b=document.createElement('button');b.type='button';b.textContent=(it.cur?'✓ ':'')+it.label;
+        if(model){b.className=model.className;b.style.cssText=model.style.cssText;}
+        b.dataset[it.attr]=it.id;b.title=it.title;b.setAttribute('aria-pressed',String(it.cur));
+        b.style.padding='3px 5px';b.style.textAlign='center';b.style.whiteSpace='nowrap';b.style.overflow='hidden';b.style.textOverflow='ellipsis';b.style.fontSize='10.5px';b.style.color=it.cur?'#fff':'#e4e7f2';
+        if(it.cur)b.dataset.cur='1';
+        const bg=()=>b.dataset.cur?'rgba(123,107,246,0.28)':'rgba(255,255,255,0.04)';
+        b.style.background=bg();
+        b.onmouseenter=()=>{b.style.background='rgba(255,255,255,0.14)';};b.onmouseleave=()=>{b.style.background=bg();};
+        box.appendChild(b);
+      }
+    }
+    placeMenu(m);
+  }
   const addLiveButtons=m=>{if(!anyLive()||m.querySelector('[data-live-extra]'))return;
-    const model=[...m.querySelectorAll('button')].pop();
+    const orig=[...m.querySelectorAll('button')];
+    const model=orig[orig.length-1];
     const add=(text,key,into)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.dataset.liveExtra=key;
       if(model){b.className=model.className;b.style.cssText=model.style.cssText;}
-      const bg=()=>b.dataset.cur?'rgba(255,255,255,0.07)':'transparent';
-      b.onmouseenter=()=>{b.style.background='rgba(255,255,255,0.12)';};b.onmouseleave=()=>{b.style.background=bg();};
+      const bg=()=>b.dataset.cur?'rgba(255,255,255,0.09)':'transparent';
+      b.onmouseenter=()=>{b.style.background='rgba(255,255,255,0.14)';};b.onmouseleave=()=>{b.style.background=bg();};
       (into||m).appendChild(b);return b;};
-    add('dance!','dance');
-    const hr=document.createElement('div');hr.dataset.liveExtra='hr';hr.style.cssText='height:1px;margin:3px 6px;background:rgba(255,255,255,0.14)';m.appendChild(hr);
+    const mkHr=()=>{const h=document.createElement('div');h.dataset.liveExtra='hr';h.style.cssText='height:1px;margin:3px 4px;background:rgba(255,255,255,0.14)';m.appendChild(h);};
+    m.style.gap='2px';m.style.maxWidth='calc(100vw - 16px)';m.style.boxSizing='border-box';
+    // Arrange the 8 actions (7 built-in + dance!) into a compact 4×2 grid so the full menu + drawers fit without scrolling
+    const actGrid=document.createElement('div');actGrid.dataset.liveExtra='actions';
+    actGrid.style.cssText='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;';
+    m.insertBefore(actGrid,m.firstChild);
+    for(const b of orig){b.style.padding='4px 6px';b.style.textAlign='center';b.style.whiteSpace='nowrap';actGrid.appendChild(b);}
+    const dBtn=add('dance!','dance',actGrid);dBtn.style.padding='4px 6px';dBtn.style.textAlign='center';dBtn.style.whiteSpace='nowrap';
+    mkHr();
     const grid=document.createElement('div');grid.dataset.liveExtra='themes';
-    m.style.maxWidth='calc(100vw - 16px)';m.style.boxSizing='border-box';
     grid.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;';m.appendChild(grid);
     for(const [k,l] of Object.entries(THEME_LABELS)){const b=add((theme===k?'✓ ':'')+l,'theme',grid);b.dataset.theme=k;b.title=THEME_TITLES[k]||l;
       b.style.padding='3px 7px';b.style.textAlign='center';b.style.whiteSpace='nowrap';b.style.overflow='hidden';b.style.textOverflow='ellipsis';b.setAttribute('aria-pressed',String(theme===k));
-      if(theme===k){b.dataset.cur='1';b.style.background='rgba(255,255,255,0.07)';}}
+      if(theme===k){b.dataset.cur='1';b.style.background='rgba(255,255,255,0.09)';}}
+    mkHr();
+    const pGrid=document.createElement('div');pGrid.dataset.liveExtra='powers';
+    pGrid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;';m.appendChild(pGrid);
+    const stylePill=(b,active,accent)=>{b.style.padding='3px 7px';b.style.textAlign='center';b.style.whiteSpace='nowrap';b.style.overflow='hidden';b.style.textOverflow='ellipsis';
+      if(active){b.dataset.cur='1';b.style.background=accent||'rgba(123,107,246,0.20)';}};
+    const fxCur=FX_BY_CODE[fxMode]||FX_MODES[0],conCur=CON_BY_CODE[fxConstruct]||CONSTRUCTS[0],mpCur=MORPH_BY_ID[morph]||MORPHS[0];
+    const bFx=add('FX: '+fxCur.label+' ▾','fx',pGrid);bFx.title=fxCur.title+' (click to pick from 8 3D fluid modes)';bFx.setAttribute('aria-expanded','false');stylePill(bFx,fxMode>0);
+    const bCon=add('Orb: '+conCur.label+' ▾','construct',pGrid);bCon.title=conCur.title+' (click to pick from 7 hand constructs)';bCon.setAttribute('aria-expanded','false');stylePill(bCon,fxConstruct>0);
+    const bMp=add('Body: '+mpCur.label+' ▾','morph',pGrid);bMp.title=mpCur.title+' (click to pick from 9 sculpted morphs)';bMp.setAttribute('aria-expanded','false');stylePill(bMp,morph!=='default');
+    const bDet=add('Detonate!','detonate',pGrid);bDet.title='Trigger cosmic construct supernova + 18-chunk rigid-body shatter';stylePill(bDet,false);bDet.style.color='#ff9c6e';
+    const bShk=add('Shockwave','shock',pGrid);bShk.title='Fire a 3D radial Navier-Stokes multiphysics shockwave burst';stylePill(bShk,false);bShk.style.color='#9be3ff';
+    const bReel=add(reel.on?'■ Stop Reel':'▶ Show Reel','reel',pGrid);bReel.title='Play a choreographed loop of Pantheon gods, morphs, multiphysics & supernovas';bReel.setAttribute('aria-pressed',String(reel.on));stylePill(bReel,reel.on,'rgba(242,162,75,0.22)');if(reel.on)bReel.style.color='#ffd28e';
+    const drawer=document.createElement('div');drawer.dataset.liveExtra='drawer';drawer.style.cssText='display:none;gap:2px;margin:2px 0;padding:4px;border-radius:7px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);';m.appendChild(drawer);
     const finish=add((physical?'✓ ':'')+'Sculpted finish','finish');finish.setAttribute('aria-pressed',String(physical));
     finish.title='Cohesive anatomy, satin skin, responsive eyes and grounded feet';};
   const onMenuAdded=recs=>{for(const r of recs)for(const n of r.addedNodes)if(n&&n.id==='__shrineMenu'){const m=n;
@@ -493,29 +666,177 @@ function petWorkerMain(){
     setTimeout(()=>placeMenu(m),700);}};
   const menuObs=new MutationObserver(onMenuAdded);
   const watchMenu=()=>{if(document.body)menuObs.observe(document.body,{childList:true});else setTimeout(watchMenu,50);};watchMenu();
-  // full stop before hot-swapping in a newer version (the prototype hooks stay as pass-throughs)
-  api.teardown=()=>{api.disable();if(hk)clearInterval(hk);removeEventListener('click',onMenu,true);removeEventListener('contextmenu',onCtx,true);menuObs.disconnect();try{if(gate.cv)gate.cv.remove();if(gate.fx&&gate.fx.c)gate.fx.c.remove();}catch(e){}
-    gate.cv=null;gate.mask=null;gate.shown=false;};
-  api.summon=()=>{for(const c of ctrls.values())if(c&&c.live)c.summon=1;};
-  api.react=k=>{for(const c of ctrls.values())if(c&&c.live)c.react=k;};   // explode | bow | rice | sake | bell | incense | dance
-  api.act=k=>{for(const c of ctrls.values())if(c&&c.live)c.act=k;};   // 'pullup' | 'sit' | 'lean' | 'pray' (needs the gate next to him)
-  api.theme=name=>{if(name===undefined)return theme;if(!Object.prototype.hasOwnProperty.call(THEME_LABELS,name))return false;theme=name;try{localStorage.setItem(THEME_KEY,name);}catch(e){}return true;};
-  // Discovery for Hermes: do not guess theme names or mutate the internal menu catalogue.
-  api.themes=()=>Object.entries(THEME_LABELS).map(([name,label])=>({name,label,title:THEME_TITLES[name]}));
-  api.fidget=v=>{for(const c of ctrls.values())if(c&&c.live)c.fidget=v;};   // 0 stretch, 1 look around, 2 shadow-box, 3 head scratch (next idle moment)
+
+  // ---- worker / inline parameter & FX messaging ----
   const sendParams=msg=>{for(const c of ctrls.values()){if(!c||c.dead)continue;
     if(c.mode==='worker'&&c.worker)c.worker.postMessage(msg);
     else if(c.E){if(msg.reset){c.E.resetParams&&c.E.resetParams();if(msg.resetColors&&c.E.resetThemeColors)c.E.resetThemeColors();}
       if(msg.patch&&c.E.setParams)c.E.setParams(msg.patch);
       if(msg.themeColors&&c.E.setThemeColors)for(const k in msg.themeColors)c.E.setThemeColors(k,msg.themeColors[k]);}}};
+  const sendFx=msg=>{for(const c of ctrls.values()){if(!c||c.dead)continue;
+    if(c.mode==='worker'&&c.worker)c.worker.postMessage(msg);
+    else if(c.E){
+      if(msg.op==='shock'&&c.E.fxShockBurst)c.E.fxShockBurst(0,0.12,0.08,msg.power||1.15);
+      else if(msg.op==='detonate'&&c.E.conDetonate)c.E.conDetonate();
+      else if(msg.op==='conAge'&&c.E.conSetAge)c.E.conSetAge(msg.age);
+      else if(msg.op==='reset'&&c.E.fxReset)c.E.fxReset();}}};
+  const applyLiveState=(resetAll)=>{
+    const st=buildStatePatch();
+    sendParams({t:'params',reset:!!resetAll,resetColors:!!resetAll,patch:st.patch,themeColors:st.themeColors});
+    gate.wantImg=true;
+  };
+
+  // ---- Live Desktop Show Reel (choreographed non-destructive showcase loop) ----
+  const REEL_BEATS=[
+    {title:'Oni · Micro-Planet → Supernova',theme:'oni',fx:7,con:2,conAge:0.56,detMs:1900},
+    {title:'Sun God · Solar Titan Morph',theme:'oni',morph:'sungod',fx:7,con:5,conAge:0.46,react:'dance'},
+    {title:'Poseidon · Tidal Colonnade',theme:'poseidon',fx:7,con:2,conAge:0.48},
+    {title:'Zeus · Olympus Storm & Plasma',theme:'zeus',fx:7,con:1,conAge:0.54,shockMs:1350},
+    {title:'Sun Wukong · Cloud Mountain',theme:'wukong',fx:7,con:5,conAge:0.48},
+    {title:'Thor · Fimbulwinter & Mjölnir',theme:'thor',fx:7,con:1,conAge:0.50},
+    {title:'Anubis · Duat & Black Hole',theme:'anubis',fx:7,con:3,conAge:0.50},
+    {title:'Ganesha · Lotus Crystal Core',theme:'ganesha',fx:7,con:4,conAge:0.52},
+    {title:'Shiva · Himalayan Singularity',theme:'shiva',fx:7,con:3,conAge:0.54},
+    {title:'Shango · Thunder Supernova',theme:'shango',fx:7,con:1,conAge:0.64,detMs:1800},
+    {title:'Quetzalcoatl · Emerald Vortex',theme:'quetzalcoatl',fx:7,con:1,conAge:0.50},
+    {title:'Amaterasu · Dawn Mirror Star',theme:'amaterasu',fx:7,con:5,conAge:0.50},
+    {title:'Seraph · Celestial Wings Morph',theme:'oni',morph:'seraph',fx:7,con:4,conAge:0.52},
+    {title:'Ra · Heliopolis Supernova',theme:'ra',fx:7,con:5,conAge:0.62,detMs:1850}
+  ];
+  const reel={on:false,idx:0,timer:0,subTimer:0,saved:null,badge:null};
+  function reelBadge(text){
+    if(!text){if(reel.badge){reel.badge.remove();reel.badge=null;}return;}
+    if(!reel.badge){
+      const d=document.createElement('div');d.dataset.dyadReel='1';d.setAttribute('aria-hidden','true');
+      d.style.cssText='position:fixed;z-index:10000;pointer-events:none;padding:3px 9px;border-radius:99px;background:rgba(16,17,24,0.84);border:1px solid rgba(255,210,142,0.38);color:#ffe4b5;font:600 10.5px/1.2 -apple-system,system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,0.45);white-space:nowrap;transform:translateX(-50%);';
+      (document.body||document.documentElement).appendChild(d);reel.badge=d;
+    }
+    reel.badge.textContent=text;
+    for(const c of ctrls.values()){if(c&&c.live&&!c.dead){const r=c.cv.getBoundingClientRect();
+      if(r.width>2){reel.badge.style.left=Math.round(r.left+r.width*0.5)+'px';reel.badge.style.top=Math.max(8,Math.round(r.top-22))+'px';break;}}}
+  }
+  function runReelBeat(idx){
+    if(!reel.on)return;
+    reel.idx=((idx%REEL_BEATS.length)+REEL_BEATS.length)%REEL_BEATS.length;
+    const b=REEL_BEATS[reel.idx];
+    theme=b.theme||'oni';morph=b.morph||'default';fxMode=b.fx??7;fxConstruct=b.con??6;physical=true;
+    applyLiveState(true);
+    sendFx({t:'fx',op:'reset'});
+    if(b.conAge!=null)sendFx({t:'fx',op:'conAge',age:b.conAge});
+    if(b.react)api.react(b.react);
+    reelBadge(`▶ ${String(reel.idx+1).padStart(2,'0')}/${REEL_BEATS.length} · ${b.title}`);
+    clearTimeout(reel.subTimer);
+    if(b.detMs)reel.subTimer=setTimeout(()=>{if(reel.on)sendFx({t:'fx',op:'detonate'});},b.detMs);
+    else if(b.shockMs)reel.subTimer=setTimeout(()=>{if(reel.on)sendFx({t:'fx',op:'shock',power:1.25});},b.shockMs);
+    clearTimeout(reel.timer);
+    reel.timer=setTimeout(()=>runReelBeat(reel.idx+1),3400);
+  }
+  function stopReel(restore){
+    if(!reel.on)return;
+    reel.on=false;clearTimeout(reel.timer);clearTimeout(reel.subTimer);reel.timer=0;reel.subTimer=0;
+    reelBadge(null);
+    const sv=reel.saved;reel.saved=null;
+    if(restore&&sv){theme=sv.theme;morph=sv.morph;fxMode=sv.fxMode;fxConstruct=sv.fxConstruct;physical=sv.physical;applyLiveState(true);}
+  }
+
+  // ---- full stop before hot-swapping in a newer version (the prototype hooks stay as pass-throughs) ----
+  const onStorage=e=>{
+    if(e.key===FINISH_KEY){physical=e.newValue!=='0';applyLiveState(false);}
+    else if(e.key===FX_KEY&&e.newValue&&hasOwn(FX_BY_ID,e.newValue)){fxMode=FX_BY_ID[e.newValue].code;applyLiveState(false);}
+    else if(e.key===CON_KEY&&e.newValue&&hasOwn(CON_BY_ID,e.newValue)){fxConstruct=CON_BY_ID[e.newValue].code;applyLiveState(false);}
+    else if(e.key===MORPH_KEY&&e.newValue&&hasOwn(MORPH_BY_ID,e.newValue)){morph=e.newValue;applyLiveState(true);}
+    else if(e.key===THEME_KEY&&e.newValue&&hasOwn(THEME_LABELS,e.newValue)){theme=e.newValue;gate.wantImg=true;}
+  };
+  addEventListener('storage',onStorage);
+  api.teardown=()=>{stopReel(false);removeEventListener('storage',onStorage);api.disable();if(hk)clearInterval(hk);
+    removeEventListener('click',onMenu,true);removeEventListener('contextmenu',onCtx,true);menuObs.disconnect();
+    try{if(gate.cv)gate.cv.remove();if(gate.fx&&gate.fx.c)gate.fx.c.remove();if(reel.badge)reel.badge.remove();}catch(e){}
+    gate.cv=null;gate.mask=null;gate.shown=false;reel.badge=null;};
+
+  // ---- Complete Hermes Programmatic Control & Discovery API ----
+  api.summon=()=>{for(const c of ctrls.values())if(c&&c.live)c.summon=1;};
+  api.react=k=>{for(const c of ctrls.values())if(c&&c.live)c.react=k;};   // explode | bow | rice | sake | bell | incense | dance
+  api.act=k=>{for(const c of ctrls.values())if(c&&c.live)c.act=k;};   // 'pullup' | 'sit' | 'lean' | 'pray' (needs the gate next to him)
+  api.fidget=v=>{for(const c of ctrls.values())if(c&&c.live)c.fidget=v;};   // 0 stretch, 1 look around, 2 shadow-box, 3 head scratch
+  api.theme=name=>{if(name===undefined)return theme;if(!hasOwn(THEME_LABELS,name))return false;
+    if(reel.on)stopReel(false);
+    theme=name;try{localStorage.setItem(THEME_KEY,name);}catch(e){}
+    if(morph!=='default'){saveMorph('default');applyLiveState(true);}
+    return true;};
+  // Discovery for Hermes: return fresh copies so external callers cannot mutate internal catalogues.
+  api.themes=()=>Object.entries(THEME_LABELS).map(([name,label])=>({name,label,title:THEME_TITLES[name]}));
   api.finish=value=>{if(value===undefined)return physical;if(typeof value!=='boolean')return false;
-    saveFinish(value);sendParams({t:'params',patch:{fEnhance:value,fPhysical:value}});gate.wantImg=true;return true;};
-  const onFinishStorage=e=>{if(e.key===FINISH_KEY){physical=e.newValue!=='0';sendParams({t:'params',patch:{fEnhance:physical,fPhysical:physical}});gate.wantImg=true;}};
-  addEventListener('storage',onFinishStorage);
-  const teardownFinish=api.teardown;api.teardown=()=>{removeEventListener('storage',onFinishStorage);teardownFinish();};
-  api.params=patch=>{if(!patch||typeof patch!=='object')return false;if(Object.prototype.hasOwnProperty.call(patch,'fPhysical'))saveFinish(patch.fPhysical);
+    saveFinish(value);sendParams({t:'params',patch:{fEnhance:!!(value||fxMode>0||fxConstruct>0||morph!=='default'),fPhysical:value}});gate.wantImg=true;return true;};
+  api.fxModes=()=>FX_MODES.map(x=>({id:x.id,code:x.code,label:x.label,title:x.title}));
+  api.fx=mode=>{
+    if(mode===undefined)return (FX_BY_CODE[fxMode]||FX_MODES[0]).id;
+    let rec=null;
+    if(typeof mode==='string'&&hasOwn(FX_BY_ID,mode))rec=FX_BY_ID[mode];
+    else if(typeof mode==='number'&&isFinite(mode)&&hasOwn(FX_BY_CODE,mode|0)&&(mode|0)===mode)rec=FX_BY_CODE[mode|0];
+    if(!rec)return false;
+    if(reel.on)stopReel(false);
+    saveFx(rec.code);applyLiveState(false);return true;
+  };
+  api.shock=power=>{
+    if(fxMode===0){saveFx(7);applyLiveState(false);}
+    sendFx({t:'fx',op:'shock',power:(typeof power==='number'&&isFinite(power))?Math.max(0.2,Math.min(3,power)):1.25});
+    return true;
+  };
+  api.constructs=()=>CONSTRUCTS.map(x=>({id:x.id,code:x.code,label:x.label,title:x.title}));
+  api.construct=kind=>{
+    if(kind===undefined)return (CON_BY_CODE[fxConstruct]||CONSTRUCTS[0]).id;
+    let rec=null;
+    if(typeof kind==='string'&&hasOwn(CON_BY_ID,kind))rec=CON_BY_ID[kind];
+    else if(typeof kind==='number'&&isFinite(kind)&&hasOwn(CON_BY_CODE,kind|0)&&(kind|0)===kind)rec=CON_BY_CODE[kind|0];
+    if(!rec)return false;
+    if(reel.on)stopReel(false);
+    saveCon(rec.code);applyLiveState(false);return true;
+  };
+  api.detonate=()=>{
+    if(fxConstruct===0){saveCon(6);applyLiveState(false);sendFx({t:'fx',op:'conAge',age:0.78});}
+    sendFx({t:'fx',op:'detonate'});return true;
+  };
+  api.constructStage=age=>{
+    if(typeof age!=='number'||!isFinite(age))return false;
+    if(fxConstruct===0){saveCon(6);applyLiveState(false);}
+    sendFx({t:'fx',op:'conAge',age:Math.max(0,Math.min(1,age))});return true;
+  };
+  api.morphs=()=>MORPHS.map(x=>({id:x.id,label:x.label,title:x.title}));
+  api.morph=id=>{
+    if(id===undefined)return morph;
+    if(typeof id!=='string'||!hasOwn(MORPH_BY_ID,id))return false;
+    if(reel.on)stopReel(false);
+    saveMorph(id);
+    if(id!=='default'&&theme!=='oni'){theme='oni';try{localStorage.setItem(THEME_KEY,'oni');}catch(e){}}
+    applyLiveState(true);return true;
+  };
+  api.showReel=on=>{
+    if(on===undefined)return reel.on;
+    if(typeof on!=='boolean')return false;
+    if(on){if(!reel.on){reel.saved={theme,morph,fxMode,fxConstruct,physical};reel.on=true;runReelBeat(0);}}
+    else stopReel(true);
+    return reel.on;
+  };
+  api.reel=api.showReel;
+  api.capabilities=()=>({
+    v:api.v,
+    themes:api.themes(),
+    morphs:api.morphs(),
+    fxModes:api.fxModes(),
+    constructs:api.constructs(),
+    reactions:['explode','poke','rice','sake','bell','incense','bow','dance'],
+    gateActions:['pullup','sit','lean','pray','summon'],
+    fidgets:[0,1,2,3],
+    current:{theme,morph,fx:api.fx(),construct:api.construct(),physical,showReel:reel.on}
+  });
+  api.params=patch=>{if(!patch||typeof patch!=='object')return false;
+    if(hasOwn(patch,'fPhysical'))saveFinish(patch.fPhysical);
+    if(hasOwn(patch,'fxMode')&&hasOwn(FX_BY_CODE,patch.fxMode|0))saveFx(patch.fxMode|0);
+    if(hasOwn(patch,'fxConstruct')&&hasOwn(CON_BY_CODE,patch.fxConstruct|0))saveCon(patch.fxConstruct|0);
     sendParams({t:'params',patch});gate.wantImg=true;return true;};
   api.themeColors=(name,colors)=>{if(!name||!colors)return false;sendParams({t:'params',themeColors:{[name]:colors}});gate.wantImg=true;return true;};
-  api.resetParams=()=>{saveFinish(false);sendParams({t:'params',reset:true,resetColors:true});gate.wantImg=true;return true;};
-  api.status=()=>[...ctrls.values()].filter(Boolean).map(c=>({mode:c.mode,live:c.live,dead:c.dead,row:c.row,st:c.st,physical:c.finish,ms:+c.ms.toFixed(2),blitMs:+(c.blitMs||0).toFixed(2),frames:c.frames}));
+  api.resetParams=()=>{if(reel.on)stopReel(false);saveFinish(false);saveFx(0);saveCon(0);saveMorph('default');sendParams({t:'params',reset:true,resetColors:true});gate.wantImg=true;return true;};
+  api.status=()=>[...ctrls.values()].filter(Boolean).map(c=>({mode:c.mode,live:c.live,dead:c.dead,row:c.row,st:c.st,physical:c.finish,
+    fx:(FX_BY_CODE[c.fxMode|0]||FX_MODES[0]).id,construct:(CON_BY_CODE[c.fxConstruct|0]||CONSTRUCTS[0]).id,con:c.con||null,morph,reel:reel.on,
+    ms:+c.ms.toFixed(2),blitMs:+(c.blitMs||0).toFixed(2),frames:c.frames}));
 })();

@@ -260,6 +260,20 @@ const PARAM_SCHEMA=[
   {key:'fOutfit',group:'style',label:'Outfit / Anatomy Mode',type:'int',min:0,max:6,step:1,def:0,desc:'0 Theme, 1 Minion Overalls, 2 Athletic Shorts, 3 Bare Écorché, 4 Chibi Shorts + Sneakers, 5 Olympian Gold Armor, 6 Astral Wraps + Tattoos'},
   {key:'fEnhance',group:'style',label:'Enhanced Sculpt & Light',type:'bool',def:false,desc:'Articulated 5-finger hands, 5-toe feet/3D footwear, smooth V-taper & studio lighting on all themes'},
   {key:'fPhysical',group:'style',label:'Sculpted Physical Finish',type:'bool',def:false,desc:'Cohesive anatomy, satin skin, light-responsive eyes and individual foot contact shadows'},
+  // Coupled 3D Multiphysics (Eulerian Navier-Stokes Fire/Smoke/Dust + Gate Obstacle Wakes + SPH + 3D Lagrangian Particles)
+  {key:'fxMode',group:'fx',label:'Elemental Physics',type:'int',min:0,max:7,step:1,def:0,desc:'0 Off, 1 Solar Fire, 2 Spirit Flame, 3 Celestial Plasma, 4 Storm & Dust, 5 Volcanic Ash, 6 Blizzard Frost, 7 Sacred Cultural Auto'},
+  {key:'fxEmitter',group:'fx',label:'Emitter Source',type:'int',min:0,max:6,step:1,def:0,desc:'0 Full Aura, 1 Hands & Fists, 2 Feet & Ground Ring, 3 Crown / Halo, 4 Chest Core, 5 Shrine & Relics, 6 God + Shrine'},
+  {key:'fxIntensity',group:'fx',label:'Combustion / Flux',min:0.0,max:2.2,step:0.05,def:1.0,desc:'Fuel injection, combustion temperature & plasma reaction intensity'},
+  {key:'fxBuoyancy',group:'fx',label:'Thermal Buoyancy',min:-2.0,max:3.0,step:0.05,def:1.25,desc:'Upward thermal draft (>0 rising fire/smoke, <0 sinking cryogenic mist)'},
+  {key:'fxVorticity',group:'fx',label:'Vorticity Confinement',min:0.0,max:6.0,step:0.1,def:3.2,desc:'Curl-noise eddy preservation keeping crisp rolling fire tongues & smoke swirls'},
+  {key:'fxSmoke',group:'fx',label:'Smoke / Dust Density',min:0.0,max:2.2,step:0.05,def:1.0,desc:'Volumetric smoke, ash, dust & mist scattering opacity'},
+  {key:'fxTurbulence',group:'fx',label:'Vortex Swirl',min:0.0,max:2.5,step:0.05,def:1.0,desc:'Orbital divine vortex & turbulent shear stirring around the entity'},
+  {key:'fxWindX',group:'fx',label:'Crosswind X',min:-2.2,max:2.2,step:0.05,def:0.0,desc:'Directional horizontal wind pushing fire, smoke, dust & sparks'},
+  {key:'fxParticles',group:'fx',label:'Embers / Sparks / Snow',min:0.0,max:2.2,step:0.05,def:1.0,desc:'Coupled 3D depth-occluded Lagrangian embers, sparks, ash & snowflakes'},
+  {key:'fxLight',group:'fx',label:'Dynamic Firelight',min:0.0,max:2.2,step:0.05,def:1.0,desc:'Real-time volumetric fire & plasma light cast onto the entity and shrine'},
+  {key:'fxConstruct',group:'fx',label:'Hand-Held Construct',type:'int',min:0,max:6,step:1,def:0,desc:'0 Off, 1 Plasma Singularity, 2 Evolving Micro-Planet, 3 Black Hole Disk, 4 Crystal Tesseract, 5 Living Solar Star, 6 Cultural Construct Auto'},
+  {key:'fxConstructRate',group:'fx',label:'Evolution Speed',min:0.0,max:3.0,step:0.05,def:1.0,desc:'Speed of 4-stage nucleation -> growth -> critical instability -> detonation cycle (0 holds stage)'},
+  {key:'fxConstructScale',group:'fx',label:'Construct Size',min:0.5,max:1.8,step:0.05,def:1.0,desc:'Scale multiplier for the evolving construct held above the god palm'},
   // Debug visualization
   {key:'debugMode',group:'debug',label:'Debug View',type:'int',min:0,max:6,step:1,def:0,desc:'0 Shaded, 1 Normals, 2 AO, 3 Fluid Field, 4 Raymarch Cost, 5 Material Masks, 6 Depth'},
 ];
@@ -802,8 +816,8 @@ function relax(){measureDensity(false);if(nAct<2)return;
 // ---------- row control ----------
 const CTL={bind:new Float32Array(N),rate:new Float32Array(N),wind:[0,0,0],windG:null,impulses:[],soft:new Float32Array(NB),tailWind:[0,0,0],noTail:false,skin:1,grow:[0,0,0,9]};
 // one rigid prop at a time (menu offerings): pinned to a point on a bone, oriented in world space
-// Themes: body palette, head pieces and gate. The default Oni appearance is unchanged.
-// Theme materials: skin albedo + under-skin tint (deep), gold (accent), garment base (cloth), hair,
+// Themes (made by Codex, ported from the archived v7 2026-12-04): body palette, head pieces and gate. oni = his default look, unchanged.
+// Gods refined 2026-12-04 (Claude): skin albedo + under-skin tint (deep), gold (accent), garment base (cloth), hair,
 // gate stone/bark (gate), gate detail (trim), iris colour. The oni ignores iris; his values are unchanged.
 const THEME_COLS=['deep','skin','accent','cloth','hair','gate','trim','iris'];
 const THEMES={
@@ -811,7 +825,7 @@ const THEMES={
  lugh:{id:1,label:'Lugh Lámhfhada · standing stones',deep:[.95,.42,.30],skin:[.86,.64,.50],accent:[1,.77,.34],cloth:[.15,.24,.12],hair:[.66,.34,.13],gate:[.53,.53,.50],trim:[.30,.30,.28],iris:[.40,.52,.46]},
  ra:{id:2,label:'Ra · pylon of the sun',deep:[.90,.36,.18],skin:[.62,.38,.23],accent:[1,.74,.30],cloth:[.93,.91,.84],hair:[.08,.16,.50],gate:[.82,.66,.45],trim:[.10,.22,.55],iris:[.22,.13,.07]},
  woodland:{id:3,label:'Anishinaabe-inspired woodland guardian',deep:[.85,.32,.18],skin:[.56,.35,.22],accent:[.78,.14,.16],cloth:[.035,.035,.045],hair:[.032,.03,.034],gate:[.90,.88,.83],trim:[.10,.09,.085],iris:[.20,.11,.06]},
- // Theme geometry: body = the build (see BODIES); bound = extra points [bone, bind-space point] the
+ // Pantheon 2026-12-04 (Claude): body = the build (see BODIES); bound = extra points [bone, bind-space point] the
  // raymarch box must reach (hat brims, held attributes)
  hermes:{id:4,label:'Hermes · herms at the crossroads',body:'lean',deep:[.92,.40,.26],skin:[.80,.58,.42],accent:[1,.77,.34],cloth:[.62,.20,.12],hair:[.16,.09,.05],gate:[.90,.88,.84],trim:[.20,.20,.22],iris:[.30,.20,.10],
    bound:[['head',[0.23,0.61,-0.03]],['head',[-0.23,0.61,-0.03]],['head',[0,0.61,-0.26]],['head',[0,0.61,0.20]],['head',[0,0.74,-0.14]],['handL',[0.296,0.07,0.34]],['handL',[0.296,-0.18,-0.04]]]},
@@ -912,7 +926,7 @@ const kick=(g,f)=>CTL.impulses.push([g,f]);
 function resetSim(){resetCtl();const W=computeBones(neutral());BW=W;skinTargets(W);
   for(let i=0;i<N;i++){px[i]=TX[i];py[i]=TY[i];pz[i]=TZ[i];vx[i]=vy[i]=vz[i]=0;S[i]=1;SE[i]=1;}
   LAG.fill(0);COH.fill(1);simT=0;tailReset();
-  for(let i=0;i<NP;i++){const c=affApply(W[PRIMS[i].bone],PBS[i].c);JC.set(c,i*3);JC2.set(c,i*3);}JO.fill(0);JV.fill(0);WOB.x=WOB.v=0;}
+  for(let i=0;i<NP;i++){const c=affApply(W[PRIMS[i].bone],PBS[i].c);JC.set(c,i*3);JC2.set(c,i*3);}JO.fill(0);JV.fill(0);WOB.x=WOB.v=0;if(typeof fxReset==='function')fxReset();}
 function jiggle(dt,fa){
   const jk=CFG.jk,jd=CFG.jd,js=CFG.jiggleScale;
   for(let i=0;i<NP;i++){const P=PRIMS[i];const c=affApply(BW[P.bone],PBS[i].c);
@@ -926,6 +940,10 @@ function physics(P){
   if(HOOK)HOOK(P,FX,CTL);
   for(const k in FACE_OVR)FX[k]=FACE_OVR[k];
   if(LOOK.w>0){const w=LOOK.w;addR(P,'head',[-0.24*LOOK.y*w,0.50*LOOK.x*w,0.05*LOOK.x*w]);addR(P,'chest',[-0.04*LOOK.y*w,0.12*LOOK.x*w,0]);}
+  // When holding an evolving divine construct, gently present the outstretched left palm to cradle it!
+  if(CFG.fxConstruct>0&&PROP.type===0&&Math.abs(P.rot.uarmL[0])<0.45&&Math.abs(P.rot.farmL[0])<0.45){
+    addR(P,'uarmL',[-0.44,0.16,0.22]);addR(P,'farmL',[-0.78,-0.16,0.06]);addR(P,'handL',[0.24,0.0,-0.10]);
+  }
   WOB.v+=(-CFG.wobK*WOB.x-CFG.wobD*WOB.v)*DT;WOB.x+=WOB.v*DT;
   if(Math.abs(WOB.x)>1e-4){const q=1+WOB.x,r=1/Math.sqrt(q);P.root.sy*=q;P.root.sx*=r;P.root.sz*=r;}
   const FA=[FAX*CAMR[0],FAY,FAX*CAMR[2]];
@@ -968,6 +986,7 @@ function physics(P){
     const L=Math.hypot(lx,ly,lz),m=L>lmax?lmax/L:1;LAG[b*3]=lx*m;LAG[b*3+1]=ly*m;LAG[b*3+2]=lz*m;
     COH[b]=sstep(0.12,0.85,LAG_SSUM[b]/n)*CTL.skin;}
   simT+=dt;
+  if(CFG.fxMode>0||CFG.fxConstruct>0)fxStep(dt);
   lastSimMs=performance.now()-t0;
 }
 function step(row,t){resetCtl();resetFX();physics(ROWS[row](t));}
@@ -1029,6 +1048,814 @@ function bakeVolume(){
   for(let z=ub[2];z<=ub[5];z++)for(let y=ub[1];y<=ub[4];y++){const o=(z*NY+y)*NX;for(let x=ub[0];x<=ub[3];x++){const v=o+x;
     const a=facc[v]*255,b=gacc[v]*gk;sub[q++]=a>255?255:a;sub[q++]=b>255?255:b;facc[v]=0;gacc[v]=0;}}
   return {ub,w,h,d,n};
+}
+// ═════════════════════════════════ 3D COUPLED MULTIPHYSICS SOLVER ═════════════════════════════════
+// Real 3D Eulerian Navier-Stokes (Vorticity Confinement + Combustion + Buoyancy + Pressure Projection
+// + Animated SDF Obstacle Wakes + Two-Way SPH Coupling) + 900 Coupled 3D Lagrangian Particles!
+const FX_NX=24,FX_NY=32,FX_NZ=24,FX_XY=FX_NX*FX_NY,FX_N=FX_XY*FX_NZ;
+const FX_MIN=[-0.96,-0.66,-0.76],FX_SZ=[1.92,2.30,1.52];
+const FX_INV=[((FX_NX-1)/FX_SZ[0]),((FX_NY-1)/FX_SZ[1]),((FX_NZ-1)/FX_SZ[2])];
+const fxU=new Float32Array(FX_N),fxV=new Float32Array(FX_N),fxW=new Float32Array(FX_N);
+const fxU0=new Float32Array(FX_N),fxV0=new Float32Array(FX_N),fxW0=new Float32Array(FX_N);
+const fxD=new Float32Array(FX_N),fxT=new Float32Array(FX_N),fxF=new Float32Array(FX_N);
+const fxD0=new Float32Array(FX_N),fxT0=new Float32Array(FX_N),fxF0=new Float32Array(FX_N);
+const fxP=new Float32Array(FX_N),fxDiv=new Float32Array(FX_N),fxDust=new Float32Array(FX_N);
+const fxCx=new Float32Array(FX_N),fxCy=new Float32Array(FX_N),fxCz=new Float32Array(FX_N),fxCm=new Float32Array(FX_N);
+const fxObs=new Uint8Array(FX_N),fxPack=new Uint8Array(FX_N*4);
+const FX_BP_PREV=new Float32Array(NB*3);let fxHasPrev=false,fxDirty=false,lastFxMs=0,fxPrevMode=0;
+// 900 Coupled 3D Lagrangian particles + 18 Rigid-Body Fracture Debris chunks!
+const FX_NP=900,FX_ND=18;
+const epX=new Float32Array(FX_NP),epY=new Float32Array(FX_NP),epZ=new Float32Array(FX_NP);
+const epVX=new Float32Array(FX_NP),epVY=new Float32Array(FX_NP),epVZ=new Float32Array(FX_NP);
+const epL=new Float32Array(FX_NP),epLM=new Float32Array(FX_NP),epTmp=new Float32Array(FX_NP),epSz=new Float32Array(FX_NP),epKnd=new Float32Array(FX_NP);
+const fxInstData=new Float32Array((FX_NP+FX_ND)*10);let fxActiveParts=0,fxPartCur=0;
+const fxRng=mulberry32(90210);
+// ── EVOLVING HAND-HELD COSMIC CONSTRUCTS + RIGID-BODY FRACTURE DEBRIS ──
+// 4-Stage Lifecycle: 0 Nucleating -> 1 Growing -> 2 Critical Instability -> 3 Supernova / Shatter!
+const CON={pos:[0.30,0.06,0.22],r:0,age:0.42,spin:0,instab:0,shockPos:[0.30,0.06,0.22],shockR:0,shockT:0,detonated:false,prevKind:0};
+const dbX=new Float32Array(FX_ND),dbY=new Float32Array(FX_ND),dbZ=new Float32Array(FX_ND);
+const dbVX=new Float32Array(FX_ND),dbVY=new Float32Array(FX_ND),dbVZ=new Float32Array(FX_ND);
+const dbL=new Float32Array(FX_ND),dbLM=new Float32Array(FX_ND),dbSz=new Float32Array(FX_ND),dbSp=new Float32Array(FX_ND),dbK=new Float32Array(FX_ND);
+function conEffectiveKind(){
+  const c=CFG.fxConstruct|0;
+  if(c<=0)return 0;
+  if(c<6)return c; // 1=Plasma, 2=Micro-Planet, 3=Black Hole, 4=Crystal Tesseract, 5=Living Solar Star
+  const curT=THEMES[themeName],tid=curT?curT.id:0;
+  if(tid===1||tid===2||tid===11||tid===17)return 5; // Lugh, Ra, Amaterasu, Sun Wukong -> Living Solar Star
+  if(tid===3||tid===6||tid===9||tid===10)return 2; // Woodland, Athena, Poseidon, Cernunnos -> Evolving Micro-Planet
+  if(tid===8||tid===12||tid===18)return 3; // Anubis, Shiva, Odin -> Black Hole Accretion Disk
+  if(tid===13||tid===15||tid===16||tid===19)return 4; // Freyja, Ganesha, Isis, Inanna -> Sacred Crystal Tesseract
+  if(tid===4||tid===5||tid===7||tid===14||tid===20)return 1; // Hermes, Zeus, Thor, Quetzalcoatl, Shango -> Plasma Singularity
+  const au=CFG.fDivineAura|0;
+  if(au===1)return 5; // Sun God -> Solar Star
+  if(au===2||au===6)return 4; // Seraph / Goddess -> Sacred Crystal Tesseract
+  if(au===4)return 1; // Raijin -> Plasma Singularity
+  if(au===5)return 3; // Ram Horns -> Black Hole
+  return 2; // Default Oni -> Evolving Micro-Planet!
+}
+function conReset(startAge){
+  CON.age=(startAge!==undefined)?clamp(startAge,0,0.99):0.36;
+  CON.shockR=0;CON.shockT=0;CON.detonated=(CON.age>=0.86);
+  dbL.fill(0);
+}
+function conDetonate(){
+  const ck=conEffectiveKind();if(ck<=0)return;
+  const cx=CON.pos[0],cy=CON.pos[1],cz=CON.pos[2];
+  CON.age=0.865;CON.detonated=true;CON.r=0;
+  CON.shockPos[0]=cx;CON.shockPos[1]=cy;CON.shockPos[2]=cz;
+  CON.shockR=0.05;CON.shockT=1.0;
+  // Physical recoil impulse on the god's muscles!
+  WOB.v-=1.4;
+  // Massive 3D Navier-Stokes combustion + outward radial pressure blast!
+  const p=1.25*CFG.fxConstructScale;
+  fxInjectSphere(cx,cy,cz,0.28,1.15*p,ck===3?1.4*p:2.4*p,2.0*p,0,0.95*p,0,0.55);
+  const gx=(cx-FX_MIN[0])*FX_INV[0],gy=(cy-FX_MIN[1])*FX_INV[1],gz=(cz-FX_MIN[2])*FX_INV[2];
+  for(let k=1;k<FX_NZ-1;k++)for(let j=1;j<FX_NY-1;j++){const base=k*FX_XY+j*FX_NX;
+    for(let i=1;i<FX_NX-1;i++){const dx=(i-gx)/FX_INV[0],dy=(j-gy)/FX_INV[1],dz=(k-gz)/FX_INV[2];
+      const d=Math.hypot(dx,dy,dz)+1e-4;if(d>0.65)continue;
+      const s=(1-d/0.65)*3.4*p/d,o=base+i;fxU[o]+=dx*s;fxV[o]+=dy*s+0.5*p;fxW[o]+=dz*s;}}
+  // Launch 18 Rigid-Body Tumbling Fracture Chunks (6=molten rock, 7=crystal shard, 8=plasma core fragment)
+  const dKind=(ck===4)?7:(ck===2||ck===5?6:8);
+  for(let i=0;i<FX_ND;i++){
+    const a=fxRng()*TAU,u=fxRng()*2-1,r=Math.sqrt(1-u*u),sp=(1.1+fxRng()*2.2)*CFG.fxConstructScale;
+    dbX[i]=cx+r*Math.cos(a)*0.05;dbY[i]=cy+u*0.05;dbZ[i]=cz+r*Math.sin(a)*0.05;
+    dbVX[i]=r*Math.cos(a)*sp;dbVY[i]=u*sp*0.7+1.15;dbVZ[i]=r*Math.sin(a)*sp;
+    dbL[i]=1.6+fxRng()*1.2;dbLM[i]=dbL[i];
+    dbSz[i]=(0.017+fxRng()*0.017)*CFG.fxConstructScale;
+    dbSp[i]=(fxRng()-0.5)*14.0;dbK[i]=dKind;
+  }
+  // Launch 120 high-energy coupled sparks/embers!
+  const pKind=(ck===1||ck===3)?3:(ck===4?4:1);
+  for(let q=0;q<120;q++){
+    const a=fxRng()*TAU,u=fxRng()*2-1,r=Math.sqrt(1-u*u),sp=(1.0+fxRng()*2.8)*p;
+    fxSpawnPart(cx+r*Math.cos(a)*0.04,cy+u*0.04,cz+r*Math.sin(a)*0.04,r*Math.cos(a)*sp,u*sp+0.7,r*Math.sin(a)*sp,0.65+fxRng()*1.1,1.0,0.0065+fxRng()*0.010,pKind);
+  }
+}
+function conSetAge(a){
+  CON.age=clamp(+a||0,0,0.99);
+  if(CON.age>=0.86&&!CON.detonated)conDetonate();
+  else if(CON.age<0.86){CON.detonated=false;CON.shockR=0;CON.shockT=0;}
+}
+function conState(){
+  const ck=conEffectiveKind();
+  const names=['Off','Plasma Singularity','Micro-Planet','Black Hole','Crystal Tesseract','Solar Star'];
+  const st=CON.age<0.28?0:(CON.age<0.65?1:(CON.age<0.86?2:3));
+  const stNames=['Nucleating','Growing','Critical!','Supernova!'];
+  let deb=0;for(let i=0;i<FX_ND;i++)if(dbL[i]>0)deb++;
+  return {kind:ck,name:names[ck]||'Off',age:+CON.age.toFixed(3),stage:st,stageName:stNames[st],detonated:!!CON.detonated,radius:+CON.r.toFixed(3),shock:+CON.shockR.toFixed(3),debris:deb};
+}
+function conStep(dt,hL,ch){
+  const ck=conEffectiveKind();
+  if(ck!==CON.prevKind){conReset(0.45);CON.prevKind=ck;}
+  if(ck<=0){CON.r=0;CON.shockR=0;CON.shockT=0;return;}
+  // Anchor smoothly above the outstretched left palm (pushed cleanly outside chest/arm so it never clips!)
+  const sc=CFG.fxConstructScale;
+  const bob=0.012*Math.sin(simT*3.2);
+  let tx=hL[0]+0.055*sc,ty=hL[1]+0.125*sc+bob,tz=hL[2]+0.075*sc;
+  const dcx=tx-ch[0],dcz=tz-ch[2],dch=Math.hypot(dcx,dcz);
+  if(dch<0.24&&dch>1e-4){const m=0.24/dch;tx=ch[0]+dcx*m;tz=ch[2]+dcz*m;}
+  CON.pos[0]=mix(CON.pos[0],tx,Math.min(1,dt*14));
+  CON.pos[1]=mix(CON.pos[1],ty,Math.min(1,dt*14));
+  CON.pos[2]=mix(CON.pos[2],tz,Math.min(1,dt*14));
+  // Advance 4-stage lifecycle (~11.5s full cycle at rate=1.0)
+  const rate=CFG.fxConstructRate;
+  if(rate>0){
+    CON.age+=dt*0.086*rate;
+    if(CON.age>=1.0){CON.age-=1.0;CON.detonated=false;}
+  }
+  if(CON.age>=0.86&&!CON.detonated){conDetonate();}
+  // Compute live radius, spin & instability jitter
+  const instab=CON.age<0.65?0:(CON.age<0.86?clamp((CON.age-0.65)/0.21,0,1):0);
+  CON.instab=instab;
+  CON.spin+=dt*(1.35+instab*5.8);
+  if(CON.age>=0.86){
+    CON.r=0;
+  }else{
+    const baseR=(ck===2?0.088:(ck===3?0.074:(ck===5?0.086:0.078)))*sc;
+    const grow=CON.age<0.28?mix(0.32,0.72,CON.age/0.28):(CON.age<0.65?mix(0.72,1.02,(CON.age-0.28)/0.37):mix(1.02,1.22,instab));
+    const pulse=1.0+instab*0.08*Math.sin(simT*38.0);
+    CON.r=baseR*grow*pulse;
+    // Two-way Fluid & Gravity Coupling around the live hand-held construct!
+    const cx=CON.pos[0],cy=CON.pos[1],cz=CON.pos[2];
+    if(ck===3||CON.age<0.28){ // Black Hole / Nucleating seed: real gravitational accretion inflow + orbital swirl!
+      const gx=(cx-FX_MIN[0])*FX_INV[0],gy=(cy-FX_MIN[1])*FX_INV[1],gz=(cz-FX_MIN[2])*FX_INV[2];
+      const pull=(ck===3?2.8:1.1)*dt;
+      for(let k=1;k<FX_NZ-1;k++)for(let j=1;j<FX_NY-1;j++){const base=k*FX_XY+j*FX_NX;
+        for(let i=1;i<FX_NX-1;i++){const dx=(i-gx)/FX_INV[0],dy=(j-gy)/FX_INV[1],dz=(k-gz)/FX_INV[2];
+          const d=Math.hypot(dx,dy,dz)+0.04;if(d>0.42)continue;
+          const w=(1-d/0.42)*pull/d,o=base+i;
+          fxU[o]+=(-dx*w-dz*w*1.6);fxV[o]+=(-dy*w*0.8);fxW[o]+=(-dz*w+dx*w*1.6);}}
+    }
+    // Emit construct-specific wisps, magma fumes, plasma arcs & orbiting motes into the 3D Navier-Stokes grid!
+    const eStr=(0.35+0.65*instab)*CFG.fxIntensity;
+    if(ck===1){ // Plasma Singularity
+      fxInjectSphere(cx,cy,cz,CON.r*1.45,0.18*eStr,0.42*eStr,0.72*eStr,0,0.45,0,0.15);
+      if(fxRng()<0.55+0.4*instab){const a=fxRng()*TAU,u=fxRng()*2-1,r=Math.sqrt(1-u*u)*CON.r*1.25;
+        fxSpawnPart(cx+r*Math.cos(a),cy+u*CON.r*1.25,cz+r*Math.sin(a),Math.cos(a)*0.9,0.5+u*0.6,Math.sin(a)*0.9,0.45+fxRng()*0.5,1.0,0.005+fxRng()*0.006,3);}
+    }else if(ck===2){ // Evolving Micro-Planet (accetes dust early, vents volcanic ash/lava plumes during critical cracks!)
+      if(instab>0.05||CON.age<0.25){
+        const kV=Math.max(instab,CON.age<0.25?0.45:0);
+        fxInjectSphere(cx,cy+CON.r*0.4,cz,CON.r*1.35,0.58*kV,0.68*kV,0.55*kV,0,0.75,0,0.18);
+        if(fxRng()<0.4+0.55*kV){const a=fxRng()*TAU;
+          fxSpawnPart(cx+Math.cos(a)*CON.r,cy+CON.r*0.3,cz+Math.sin(a)*CON.r,Math.cos(a)*0.6,0.75,Math.sin(a)*0.6,0.6+fxRng()*0.6,0.95,0.005+fxRng()*0.006,1);}
+      }else if(fxRng()<0.35){ // Orbiting space dust/starlight motes around living planet!
+        const a=fxRng()*TAU,rr=CON.r*1.9;
+        fxSpawnPart(cx+Math.cos(a)*rr,cy+(fxRng()-0.5)*0.04,cz+Math.sin(a)*rr,-Math.sin(a)*0.6,0.12,Math.cos(a)*0.6,0.85,0.8,0.0045,4);
+      }
+    }else if(ck===3){ // Black Hole: luminous relativistic jets & accretion sparks!
+      fxInjectSphere(cx,cy+CON.r*1.4,cz,CON.r*0.9,0.22*eStr,0.38*eStr,0.55*eStr,0.25,1.65,0,0.22);
+      fxInjectSphere(cx,cy-CON.r*1.4,cz,CON.r*0.9,0.22*eStr,0.38*eStr,0.55*eStr,-0.25,-1.65,0,0.22);
+      if(fxRng()<0.65){const a=fxRng()*TAU,rr=CON.r*2.4;
+        fxSpawnPart(cx+Math.cos(a)*rr,cy+(fxRng()-0.5)*0.03,cz+Math.sin(a)*rr,-Math.sin(a)*1.4-Math.cos(a)*0.5,0.05,Math.cos(a)*1.4-Math.sin(a)*0.5,0.55,0.9,0.005,4);}
+    }else if(ck===4){ // Crystal Tesseract: shimmering prismatic stardust
+      fxInjectSphere(cx,cy,cz,CON.r*1.3,0.12*eStr,0.22*eStr,0.48*eStr,0,0.35,0,0.12);
+      if(fxRng()<0.55+0.35*instab){const a=fxRng()*TAU,rr=CON.r*1.55;
+        fxSpawnPart(cx+Math.cos(a)*rr,cy+(fxRng()-0.5)*CON.r*1.4,cz+Math.sin(a)*rr,-Math.sin(a)*0.5,0.45,Math.cos(a)*0.5,0.95,0.9,0.005+fxRng()*0.005,4);}
+    }else if(ck===5){ // Living Solar Star: roaring coronal flares & solar embers
+      fxInjectSphere(cx,cy+CON.r*0.3,cz,CON.r*1.5,0.35*eStr,0.85*eStr,0.82*eStr,0,0.95,0,0.20);
+      if(fxRng()<0.65+0.3*instab){const a=fxRng()*TAU,u=fxRng()*2-1,r=Math.sqrt(1-u*u)*CON.r*1.15;
+        fxSpawnPart(cx+r*Math.cos(a),cy+u*CON.r*1.15,cz+r*Math.sin(a),Math.cos(a)*0.7,0.85,Math.sin(a)*0.7,0.65+fxRng()*0.6,1.0,0.0055+fxRng()*0.007,1);}
+    }
+  }
+  // Advance expanding 3D Detonation Shockwave shell!
+  if(CON.shockT>0){
+    CON.shockT=Math.max(0,CON.shockT-dt*0.82);
+    CON.shockR+=dt*0.92*(0.35+0.85*CON.shockT);
+    if(CON.shockT<=0)CON.shockR=0;
+  }
+}
+function fxReset(){
+  fxU.fill(0);fxV.fill(0);fxW.fill(0);fxD.fill(0);fxT.fill(0);fxF.fill(0);fxP.fill(0);fxDiv.fill(0);fxDust.fill(0);fxObs.fill(0);
+  epL.fill(0);dbL.fill(0);fxActiveParts=0;fxHasPrev=false;fxDirty=true;CON.shockR=0;CON.shockT=0;
+}
+function fxSpawnPart(x,y,z,vx0,vy0,vz0,life,temp,sz,kind){
+  const i=fxPartCur;fxPartCur=(fxPartCur+1)%FX_NP;
+  epX[i]=x;epY[i]=y;epZ[i]=z;epVX[i]=vx0;epVY[i]=vy0;epVZ[i]=vz0;
+  epL[i]=life;epLM[i]=life;epTmp[i]=temp;epSz[i]=sz;epKnd[i]=kind;
+}
+function fxInjectSphere(cx,cy,cz,rad,dAdd,tAdd,fAdd,ux,uy,uz,velW){
+  const gx=(cx-FX_MIN[0])*FX_INV[0],gy=(cy-FX_MIN[1])*FX_INV[1],gz=(cz-FX_MIN[2])*FX_INV[2];
+  const rx=rad*FX_INV[0],ry=rad*FX_INV[1],rz=rad*FX_INV[2];
+  const x0=Math.max(1,Math.floor(gx-rx)),x1=Math.min(FX_NX-2,Math.ceil(gx+rx));
+  const y0=Math.max(1,Math.floor(gy-ry)),y1=Math.min(FX_NY-2,Math.ceil(gy+ry));
+  const z0=Math.max(1,Math.floor(gz-rz)),z1=Math.min(FX_NZ-2,Math.ceil(gz+rz));
+  if(x0>x1||y0>y1||z0>z1)return;
+  const irx=1/Math.max(0.5,rx),iry=1/Math.max(0.5,ry),irz=1/Math.max(0.5,rz);
+  for(let k=z0;k<=z1;k++){const dz=(k-gz)*irz,dz2=dz*dz;
+    for(let j=y0;j<=y1;j++){const dy=(j-gy)*iry,dyz=dz2+dy*dy;if(dyz>=1)continue;
+      const base=k*FX_XY+j*FX_NX;
+      for(let i=x0;i<=x1;i++){const dx=(i-gx)*irx,r2=dyz+dx*dx;if(r2>=1)continue;
+        const w=1-r2,o=base+i;
+        if(dAdd)fxD[o]=Math.min(3.0,fxD[o]+dAdd*w);
+        if(tAdd)fxT[o]=Math.min(3.5,fxT[o]+tAdd*w);
+        if(fAdd)fxF[o]=Math.min(2.5,fxF[o]+fAdd*w);
+        if(velW>0){fxU[o]=mix(fxU[o],ux,velW*w);fxV[o]=mix(fxV[o],uy,velW*w);fxW[o]=mix(fxW[o],uz,velW*w);}}}}
+}
+function fxSampleVel(x,y,z,out){
+  const gx=clamp((x-FX_MIN[0])*FX_INV[0],1,FX_NX-2.001);
+  const gy=clamp((y-FX_MIN[1])*FX_INV[1],1,FX_NY-2.001);
+  const gz=clamp((z-FX_MIN[2])*FX_INV[2],1,FX_NZ-2.001);
+  const i0=gx|0,j0=gy|0,k0=gz|0,tx=gx-i0,ty=gy-j0,tz=gz-k0;
+  const tx1=1-tx,ty1=1-ty,tz1=1-tz,o=k0*FX_XY+j0*FX_NX+i0;
+  const w000=tx1*ty1*tz1,w100=tx*ty1*tz1,w010=tx1*ty*tz1,w110=tx*ty*tz1;
+  const w001=tx1*ty1*tz,w101=tx*ty1*tz,w011=tx1*ty*tz,w111=tx*ty*tz;
+  const o1=o+FX_NX,o2=o+FX_XY,o3=o2+FX_NX;
+  out[0]=fxU[o]*w000+fxU[o+1]*w100+fxU[o1]*w010+fxU[o1+1]*w110+fxU[o2]*w001+fxU[o2+1]*w101+fxU[o3]*w011+fxU[o3+1]*w111;
+  out[1]=fxV[o]*w000+fxV[o+1]*w100+fxV[o1]*w010+fxV[o1+1]*w110+fxV[o2]*w001+fxV[o2+1]*w101+fxV[o3]*w011+fxV[o3+1]*w111;
+  out[2]=fxW[o]*w000+fxW[o+1]*w100+fxW[o1]*w010+fxW[o1+1]*w110+fxW[o2]*w001+fxW[o2+1]*w101+fxW[o3]*w011+fxW[o3+1]*w111;
+}
+function fxShockBurst(cx,cy,cz,power){
+  if(CFG.fxMode<=0)return;
+  const st=fxEffectiveStyle(),p=power||1,frost=(st===6||st===17);
+  fxInjectSphere(cx,cy,cz,0.34,0.8*p,frost?0.5*p:1.8*p,st===6?0.0:1.4*p,0,0.9*p,0,0.45);
+  const gx=(cx-FX_MIN[0])*FX_INV[0],gy=(cy-FX_MIN[1])*FX_INV[1],gz=(cz-FX_MIN[2])*FX_INV[2];
+  for(let k=1;k<FX_NZ-1;k++)for(let j=1;j<FX_NY-1;j++){const base=k*FX_XY+j*FX_NX;
+    for(let i=1;i<FX_NX-1;i++){const dx=(i-gx)/FX_INV[0],dy=(j-gy)/FX_INV[1],dz=(k-gz)/FX_INV[2];
+      const d=Math.hypot(dx,dy,dz)+1e-4;if(d>0.55)continue;
+      const s=(1-d/0.55)*2.8*p/d,o=base+i;fxU[o]+=dx*s;fxV[o]+=dy*s+0.4*p;fxW[o]+=dz*s;}}
+  const cnt=Math.min(140,Math.round(70*p*CFG.fxParticles));
+  for(let q=0;q<cnt;q++){
+    const a=fxRng()*TAU,u=fxRng()*2-1,r=Math.sqrt(1-u*u),sp=(0.9+fxRng()*2.2)*p;
+    let kd=1;
+    if(st===6)kd=2;
+    else if(st===17)kd=fxRng()<0.55?2:3; // Thor: snow + Mjolnir thunder sparks!
+    else if(st===13)kd=fxRng()<0.65?4:5; // Woodland: fireflies + birch leaves!
+    else if(st===16)kd=fxRng()<0.65?4:5; // Athena: wisdom stardust + olive leaves!
+    else if(st===3||st===4||st===14||st===15)kd=3; // Plasma / Storm / Zephyr / Zeus lightning!
+    else if(st===11||st===12||st===18)kd=fxRng()<0.45?4:1; // Solar/Ka motes + embers!
+    fxSpawnPart(cx+r*Math.cos(a)*0.08,cy+u*0.08,cz+r*Math.sin(a)*0.08,r*Math.cos(a)*sp,u*sp+0.8*p,r*Math.sin(a)*sp,0.55+fxRng()*1.1,frost?0.25:1.0,0.007+fxRng()*0.009,kd);
+  }
+}
+const fxTmpV=[0,0,0];
+function fxEffectiveStyle(){
+  const md=CFG.fxMode|0;
+  if(md<=0)return 0;
+  if(md<7)return md;
+  const curT=THEMES[themeName],tid=curT?curT.id:0;
+  if(tid>=1&&tid<=8)return 10+tid; // 11=Lugh, 12=Ra, 13=Woodland, 14=Hermes, 15=Zeus, 16=Athena, 17=Thor, 18=Anubis
+  if(tid>=9){
+    // Extended 12 Pantheon forms mapped to culturally tailored multi-species physics palettes!
+    // 9=Poseidon(tidal cyan), 10=Cernunnos(grove fireflies), 11=Amaterasu(solar dawn), 12=Shiva(Himalayan snow+bolt),
+    // 13=Freyja(gold-sapphire stardust), 14=Quetzalcoatl(emerald-gold serpent), 15=Ganesha(golden lotus+incense),
+    // 16=Isis(winged stardust), 17=Wukong(golden cloud+fire), 18=Odin(raven storm), 19=Inanna(lapis violet starlight), 20=Shango(thunder court)
+    const extMap=[14,13,12,17,16,18,11,16,12,15,10,15];
+    return extMap[tid-9]||16;
+  }
+  const au=CFG.fDivineAura|0;
+  if(au===1)return 1; // Sun God Solar Halo
+  if(au===2)return 3; // Seraph Celestial Wings
+  if(au===3||au===4)return 4; // Storm Crown / Raijin Taiko Drums
+  if(au===5)return 5; // Ram Horns Volcanic Ash
+  if(au===6)return 16; // Celestial Goddess Silk Sash Stardust
+  return 10; // Oni Shinto Torii Onibi & Incense
+}
+function fxObsBox(cx,cy,cz,hx,hy,hz){
+  const x0=Math.max(1,Math.floor((cx-hx-FX_MIN[0])*FX_INV[0])),x1=Math.min(FX_NX-2,Math.ceil((cx+hx-FX_MIN[0])*FX_INV[0]));
+  const y0=Math.max(1,Math.floor((cy-hy-FX_MIN[1])*FX_INV[1])),y1=Math.min(FX_NY-2,Math.ceil((cy+hy-FX_MIN[1])*FX_INV[1]));
+  const z0=Math.max(1,Math.floor((cz-hz-FX_MIN[2])*FX_INV[2])),z1=Math.min(FX_NZ-2,Math.ceil((cz+hz-FX_MIN[2])*FX_INV[2]));
+  if(x0>x1||y0>y1||z0>z1)return;
+  for(let k=z0;k<=z1;k++)for(let j=y0;j<=y1;j++){const base=k*FX_XY+j*FX_NX;
+    for(let i=x0;i<=x1;i++){const o=base+i;fxObs[o]=1;fxU[o]=0;fxV[o]=0;fxW[o]=0;}}
+}
+function fxObsCylY(cx,cz,y0w,y1w,r){
+  const x0=Math.max(1,Math.floor((cx-r-FX_MIN[0])*FX_INV[0])),x1=Math.min(FX_NX-2,Math.ceil((cx+r-FX_MIN[0])*FX_INV[0]));
+  const y0=Math.max(1,Math.floor((y0w-FX_MIN[1])*FX_INV[1])),y1=Math.min(FX_NY-2,Math.ceil((y1w-FX_MIN[1])*FX_INV[1]));
+  const z0=Math.max(1,Math.floor((cz-r-FX_MIN[2])*FX_INV[2])),z1=Math.min(FX_NZ-2,Math.ceil((cz+r-FX_MIN[2])*FX_INV[2]));
+  if(x0>x1||y0>y1||z0>z1)return;
+  const r2=r*r;
+  for(let k=z0;k<=z1;k++){const dz=(k/FX_INV[2]+FX_MIN[2])-cz,dz2=dz*dz;
+    for(let j=y0;j<=y1;j++){const base=k*FX_XY+j*FX_NX;
+      for(let i=x0;i<=x1;i++){const dx=(i/FX_INV[0]+FX_MIN[0])-cx;
+        if(dx*dx+dz2<=r2){const o=base+i;fxObs[o]=1;fxU[o]=0;fxV[o]=0;fxW[o]=0;}}}}
+}
+function fxHasGate(){return !!(SCENE.draw||SCENE.collide);}
+function fxRasterizeGate(){
+  if(!fxHasGate())return;
+  const gx=SCENE.x,gy=SCENE.y,gz=SCENE.z,curT=THEMES[themeName],tid=curT?curT.id:0;
+  if(tid===0){ // Vermilion Shinto Torii: twin posts + nuki + kasagi roof beam
+    fxObsCylY(gx-POSTX,gz,gy+FLOOR,gy+0.80,0.062);fxObsCylY(gx+POSTX,gz,gy+FLOOR,gy+0.80,0.062);
+    fxObsBox(gx,gy+0.575,gz,0.56,0.042,0.045);fxObsBox(gx,gy+0.815,gz,0.66,0.052,0.065);
+  }else if(tid===1){ // Celtic Megalithic Dolmen: thick standing stones + capstone
+    fxObsBox(gx-0.46,gy+0.02,gz,0.105,0.66,0.085);fxObsBox(gx+0.46,gy+0.02,gz,0.105,0.66,0.085);
+    fxObsBox(gx,gy+0.77,gz,0.64,0.075,0.11);
+  }else if(tid===2){ // Egyptian Sandstone Pylon: twin battered towers + gateway cornice
+    fxObsBox(gx-0.475,gy+0.12,gz,0.135,0.75,0.105);fxObsBox(gx+0.475,gy+0.12,gz,0.135,0.75,0.105);
+    fxObsBox(gx,gy+0.76,gz,0.34,0.075,0.085);
+  }else if(tid===3){ // Woodland Lashed Birch Arch (canopy left permeable so mist & fireflies weave through!)
+    fxObsCylY(gx-0.46,gz,gy+FLOOR,gy+0.42,0.052);fxObsCylY(gx+0.46,gz,gy+FLOOR,gy+0.42,0.052);
+    fxObsBox(gx,gy+0.86,gz,0.28,0.048,0.055);
+  }else if(tid===4){ // Greek Marble Herms (two square boundary pillars)
+    fxObsBox(gx-0.46,gy-0.02,gz,0.072,0.62,0.070);fxObsBox(gx+0.46,gy-0.02,gz,0.072,0.62,0.070);
+  }else if(tid===5){ // Zeus Doric Temple: fluted marble columns + entablature + pediment
+    fxObsCylY(gx-0.46,gz,gy+FLOOR,gy+0.60,0.072);fxObsCylY(gx+0.46,gz,gy+FLOOR,gy+0.60,0.072);
+    fxObsBox(gx,gy+0.695,gz,0.61,0.072,0.090);fxObsBox(gx,gy+0.815,gz,0.36,0.062,0.082);
+  }else if(tid===6){ // Athena Ionic Temple: slender columns + three-fascia architrave
+    fxObsCylY(gx-0.46,gz,gy+FLOOR,gy+0.62,0.062);fxObsCylY(gx+0.46,gz,gy+FLOOR,gy+0.62,0.062);
+    fxObsBox(gx,gy+0.695,gz,0.59,0.072,0.085);
+  }else if(tid===7){ // Thor Norse Timber Gate: carved posts + heavy lintel
+    fxObsBox(gx-0.46,gy+0.015,gz,0.070,0.66,0.068);fxObsBox(gx+0.46,gy+0.015,gz,0.070,0.66,0.068);
+    fxObsBox(gx,gy+0.70,gz,0.60,0.052,0.072);
+  }else{ // Anubis Black & Gold Necropolis Shrine: pillars + lintel + gilded chest
+    fxObsBox(gx-0.46,gy-0.035,gz,0.065,0.61,0.065);fxObsBox(gx+0.46,gy-0.035,gz,0.065,0.61,0.065);
+    fxObsBox(gx,gy+0.645,gz,0.55,0.075,0.085);
+  }
+}
+function fxGateAnchors(){
+  const gx=SCENE.x,gy=SCENE.y,gz=SCENE.z,curT=THEMES[themeName],tid=curT?curT.id:0;
+  if(!fxHasGate())return [];
+  if(tid===0)return [[[gx-POSTX,gy+0.36,gz+0.08],0.11,0.95],[[gx+POSTX,gy+0.36,gz+0.08],0.11,0.95],[[gx,gy+0.78,gz+0.06],0.12,0.85]];
+  if(tid===1)return [[[gx+0.56,gy+0.86,gz+0.12],0.11,1.05],[[gx,gy+0.76,gz+0.11],0.12,0.85],[[gx-0.64,gy+FLOOR+0.20,gz+0.14],0.12,0.75]];
+  if(tid===2)return [[[gx-0.475,gy+0.94,gz],0.13,1.15],[[gx+0.475,gy+0.94,gz],0.13,1.15],[[gx,gy+0.74,gz+0.09],0.12,0.90]];
+  if(tid===3)return [[[gx,gy+FLOOR+0.05,gz+0.07],0.22,0.95],[[gx-0.36,gy+0.68,gz+0.04],0.14,0.80],[[gx+0.36,gy+0.68,gz+0.04],0.14,0.80]];
+  if(tid===4)return [[[gx-0.46,gy+0.66,gz+0.04],0.11,0.90],[[gx+0.46,gy+0.66,gz+0.04],0.11,0.90],[[gx-0.64,gy+FLOOR+0.22,gz+0.15],0.11,0.85]];
+  if(tid===5)return [[[gx,gy+0.94,gz+0.02],0.14,1.10],[[gx-0.44,gy+0.74,gz+0.06],0.14,0.90],[[gx+0.44,gy+0.74,gz+0.06],0.14,0.90]];
+  if(tid===6)return [[[gx,gy+0.78,gz+0.05],0.12,0.95],[[gx+0.63,gy+FLOOR+0.18,gz+0.12],0.12,0.90],[[gx-0.64,gy+FLOOR+0.46,gz+0.03],0.13,0.80]];
+  if(tid===7)return [[[gx-0.16,gy+0.97,gz+0.02],0.13,1.05],[[gx+0.16,gy+0.97,gz+0.02],0.13,1.05],[[gx,gy+0.575,gz+0.05],0.11,0.90]];
+  return [[[gx-0.34,gy+0.67,gz+0.04],0.11,1.05],[[gx+0.34,gy+0.67,gz+0.04],0.11,1.05],[[gx,gy+0.80,gz+0.03],0.11,0.85]];
+}
+function fxAuraAnchors(ch,hd){
+  const au=CFG.fDivineAura|0;if(au<=0)return [];
+  const out=[],hs=headXform[3];
+  if(au===1){ // Sun God 12-beam rotating Solar Halo
+    for(let q=0;q<4;q++){const ang=simT*1.3+q*TAU/4,r=0.25*hs;
+      out.push([[hd[0]+Math.cos(ang)*r,hd[1]+0.06*hs+Math.sin(ang)*r,hd[2]-0.14*hs],0.095,0.90]);}
+  }else if(au===2){ // Seraphim Angel Wings arch & feathered tips
+    const wy=ch[1]+0.08*CFG.skHeight;
+    for(const s of [-1,1]){
+      out.push([[ch[0]+s*0.36,wy+0.18,ch[2]-0.18],0.11,0.85]);
+      out.push([[ch[0]+s*0.54,wy+0.06,ch[2]-0.24],0.10,0.80]);}
+  }else if(au===3){ // Storm Lightning Crown
+    for(let q=0;q<3;q++){const ang=simT*2.2+q*TAU/3,r=0.21*hs;
+      out.push([[hd[0]+Math.cos(ang)*r,hd[1]+0.20*hs,hd[2]+Math.sin(ang)*r],0.095,0.95]);}
+  }else if(au===4){ // Raijin 8-Drum Celestial Chakram (synced to exact shader rotation simT*0.55!)
+    const wy=ch[1]+0.12*CFG.skHeight;
+    for(let q=0;q<4;q++){const ang=simT*0.55+q*TAU/4,r=0.36;
+      out.push([[ch[0]+Math.cos(ang)*r,wy+Math.sin(ang)*r,ch[2]-0.15],0.10,0.88]);}
+  }else if(au===5){ // Sweeping Ram Horns + Floating Crown Ring
+    out.push([[hd[0]-0.26*hs,hd[1]+0.18*hs,hd[2]-0.04*hs],0.10,0.90],[[hd[0]+0.26*hs,hd[1]+0.18*hs,hd[2]-0.04*hs],0.10,0.90]);
+  }else if(au===6){ // Goddess Hagoromo Flowing Celestial Silk Sash
+    const wy=ch[1]+0.10*CFG.skHeight;
+    for(const s of [-1,1]){
+      out.push([[ch[0]+s*0.30,wy+0.22,ch[2]-0.16],0.10,0.82]);
+      out.push([[ch[0]+s*0.33,wy-0.16,ch[2]-0.10],0.095,0.75]);}
+  }
+  return out;
+}
+function fxStep(dt){
+  const t0=performance.now();
+  const md=CFG.fxMode|0,st=fxEffectiveStyle(),conOn=(CFG.fxConstruct|0)>0,gateOn=fxHasGate();
+  const modeKey=md*32+st+(gateOn?1024:0);
+  if(modeKey!==fxPrevMode){fxReset();fxPrevMode=modeKey;}
+  if((md<=0&&!conOn)||!BW||!BW.length){lastFxMs=0;return;}
+  const inten=CFG.fxIntensity,buoy=CFG.fxBuoyancy,vort=CFG.fxVorticity,turb=CFG.fxTurbulence,wx=CFG.fxWindX,pGain=CFG.fxParticles,em=CFG.fxEmitter|0;
+  const isSacred=(md===7),isFrost=(st===6||st===17),isStorm=(st===4||st===15),isAsh=(st===5||st===18),isPlasma=(st===3||st===14||st===16);
+  const isCombust=(st===1||st===2||st===5||st===10||st===11||st===12||st===18||conOn);
+  const effBuoy=isFrost?(buoy>0?-Math.abs(buoy)*0.78:buoy):(st===13?Math.min(0.45,buoy*0.38):buoy);
+  // 1. Live animated entity bone velocities + SDF obstacle rasterization + Shrine Gate Architecture Obstacles!
+  fxObs.fill(0);
+  fxRasterizeGate();
+  const bVel=new Float32Array(NB*3);
+  const bPosW=new Float32Array(NB*3);
+  for(let b=0;b<NB;b++){
+    const w=affApply(BW[b],H_CUR[b]);
+    bPosW[b*3]=w[0];bPosW[b*3+1]=w[1];bPosW[b*3+2]=w[2];
+    if(fxHasPrev){
+      bVel[b*3]=clamp((w[0]-FX_BP_PREV[b*3])/dt,-5.5,5.5);
+      bVel[b*3+1]=clamp((w[1]-FX_BP_PREV[b*3+1])/dt,-5.5,5.5);
+      bVel[b*3+2]=clamp((w[2]-FX_BP_PREV[b*3+2])/dt,-5.5,5.5);
+    }
+    FX_BP_PREV[b*3]=w[0];FX_BP_PREV[b*3+1]=w[1];FX_BP_PREV[b*3+2]=w[2];
+  }
+  fxHasPrev=true;
+  const obsDefs=[[BI.pelvis,0.14],[BI.chest,0.17],[BI.head,0.15],[BI.uarmL,0.10],[BI.uarmR,0.10],[BI.handL,0.09],[BI.handR,0.09],[BI.footL,0.09],[BI.footR,0.09]];
+  for(let q=0;q<obsDefs.length;q++){
+    const b=obsDefs[q][0],R=obsDefs[q][1]*CFG.skHeight;
+    const cx=bPosW[b*3],cy=bPosW[b*3+1],cz=bPosW[b*3+2],vxB=bVel[b*3],vyB=bVel[b*3+1],vzB=bVel[b*3+2];
+    const gx=(cx-FX_MIN[0])*FX_INV[0],gy=(cy-FX_MIN[1])*FX_INV[1],gz=(cz-FX_MIN[2])*FX_INV[2];
+    const Rout=R+0.09,rx=Rout*FX_INV[0],ry=Rout*FX_INV[1],rz=Rout*FX_INV[2];
+    const x0=Math.max(1,Math.floor(gx-rx)),x1=Math.min(FX_NX-2,Math.ceil(gx+rx));
+    const y0=Math.max(1,Math.floor(gy-ry)),y1=Math.min(FX_NY-2,Math.ceil(gy+ry));
+    const z0=Math.max(1,Math.floor(gz-rz)),z1=Math.min(FX_NZ-2,Math.ceil(gz+rz));
+    for(let k=z0;k<=z1;k++){const dz=(k/FX_INV[2]+FX_MIN[2])-cz;
+      for(let j=y0;j<=y1;j++){const dy=(j/FX_INV[1]+FX_MIN[1])-cy;const base=k*FX_XY+j*FX_NX;
+        for(let i=x0;i<=x1;i++){const dx=(i/FX_INV[0]+FX_MIN[0])-cx;const d=Math.hypot(dx,dy,dz);
+          if(d<R){const o=base+i;fxObs[o]=1;fxU[o]=vxB;fxV[o]=vyB;fxW[o]=vzB;}
+          else if(d<Rout){const o=base+i,sh=(1-(d-R)/0.09)*0.45;
+            fxU[o]+=vxB*sh;fxV[o]+=vyB*sh;fxW[o]+=vzB*sh;}}}}
+  }
+  // Two-way SPH <-> Eulerian coupling (splashing/free SPH droplets stir air & release steam/sparks, air drags droplets!)
+  for(let i=0;i<N;i+=2){
+    if(SE[i]>0.96&&OW[i]<0.01)continue;
+    const gx=(px[i]-FX_MIN[0])*FX_INV[0],gy=(py[i]-FX_MIN[1])*FX_INV[1],gz=(pz[i]-FX_MIN[2])*FX_INV[2];
+    const ix=gx|0,iy=gy|0,iz=gz|0;
+    if(ix<1||ix>=FX_NX-1||iy<1||iy>=FX_NY-1||iz<1||iz>=FX_NZ-1)continue;
+    const o=iz*FX_XY+iy*FX_NX+ix;
+    fxU[o]+=vx[i]*0.04;fxV[o]+=vy[i]*0.04;fxW[o]+=vz[i]*0.04;
+    fxD[o]=Math.min(2.5,fxD[o]+0.03*inten);
+    if(!isFrost)fxT[o]=Math.min(3.0,fxT[o]+0.04*inten);
+    vx[i]+=(fxU[o]-vx[i])*0.18*dt;vy[i]+=(fxV[o]-vy[i])*0.18*dt;vz[i]+=(fxW[o]-vz[i])*0.18*dt;
+  }
+  // 2. Architectural, Relic, Cultural & Body Emitters
+  const hL=bonePt('handL',[EXT2[2],EXT2[3]-0.06,EXT3[0]+0.02]);
+  const hR=bonePt('handR',[-EXT2[2],EXT2[3]-0.06,EXT3[0]+0.02]);
+  const fL=bonePt('footL',[EXT1[2],FLOOR+0.04,0.04]);
+  const fR=bonePt('footR',[-EXT1[2],FLOOR+0.04,0.04]);
+  const ch=bonePt('chest',[0,LAND1[2]+0.06,0.04]);
+  const hd=bonePt('head',[headXform[0],headXform[1]+0.16*headXform[3],headXform[2]-0.06*headXform[3]]);
+  const pc=bonePt('pelvis',[0,FLOOR+0.05,0]);
+  const gxS=SCENE.x,gyS=SCENE.y,gzS=SCENE.z;
+  let extraWindX=0;
+  // Helper to spawn a localized multi-species source (smoke d, thermal t, relic/fuel f, velocity, and particles)
+  const emitNode=(x,y,z,rad,dAmt,tAmt,fAmt,vx0,vy0,vz0,pCnt,pKind,pSz0,pSz1,pLife,pSpread)=>{
+    fxInjectSphere(x,y,z,rad,dAmt*inten,tAmt*inten,fAmt*inten,vx0,vy0,vz0,0.24);
+    const nSp=Math.round(pCnt*pGain*(0.4+0.6*inten));
+    for(let s=0;s<nSp;s++){
+      if(fxRng()>0.64)continue;
+      const spR=pSpread||rad*1.5;
+      const sx=x+(fxRng()-0.5)*spR,sy=Math.max(FLOOR+0.015,y+(fxRng()-0.5)*spR*0.85),sz=z+(fxRng()-0.5)*spR;
+      const szP=pSz0+fxRng()*(pSz1-pSz0);
+      fxSpawnPart(sx,sy,sz,vx0*0.55+(fxRng()-0.5)*0.55,vy0*0.55+(fxRng()-0.25)*0.55,vz0*0.55+(fxRng()-0.5)*0.55,(pLife||0.95)*(0.65+fxRng()*0.75),0.72+fxRng()*0.28,szP,pKind);
+    }
+  };
+  if(conOn)conStep(dt,hL,ch);
+  else{CON.r=0;CON.shockR=0;CON.shockT=0;}
+  if(md>0&&isSacred&&(em===0||em===5||em===6)){
+    // ── BESPOKE CULTURAL + ARCHITECTURAL MULTIPHYSICS PER PANTHEON CULTURE & DIVINE AURA ──
+    const bodyOn=(em!==5);
+    if(st===10){ // 0 · ONI SHINTO TORII: Twin orbiting Onibi foxfire around Torii pillars + stone-base shrine incense!
+      if(gateOn){
+        for(const s of [-1,1]){
+          const ang=simT*2.2+(s>0?0:Math.PI),py=gyS+0.32+0.24*Math.sin(simT*1.6+s);
+          const ox=gxS+s*POSTX+Math.cos(ang)*0.115,oz=gzS+Math.sin(ang)*0.115;
+          emitNode(ox,py,oz,0.10,0.28,0.68,0.62,-Math.sin(ang)*0.8,0.75,Math.cos(ang)*0.8,3.2,1,0.0055,0.010,1.05,0.12);
+          // Stone pillar-base cedar incense smoke drifting upward through the Torii arch
+          emitNode(gxS+s*POSTX,gyS+FLOOR+0.11,gzS+0.08,0.11,0.62,0.08,0.0,wx*0.4-s*0.12,0.48,0.06,0.9,0,0.004,0.006,1.3,0.12);
+        }
+      }
+      if(bodyOn){
+        emitNode(hL[0],hL[1],hL[2],0.095,0.22,0.58,0.52,0,0.75,0,2.2,1,0.005,0.009,0.95,0.12);
+        emitNode(hR[0],hR[1],hR[2],0.095,0.22,0.58,0.52,0,0.75,0,2.2,1,0.005,0.009,0.95,0.12);
+      }
+    }else if(st===11){ // 1 · LUGH CELTIC DOLMEN: Burning bronze spearhead + capstone triskele motes + wheat pollen + peat mist!
+      extraWindX=0.35;
+      if(gateOn){
+        // Fiery bronze spearhead resting on right standing stone
+        emitNode(gxS+0.562,gyS+0.88,gzS+0.12,0.115,0.42,0.95,0.85,0.25,1.05,0.05,4.2,1,0.0055,0.0105,1.0,0.14);
+        // Carved capstone triskele radiating golden solar motes
+        emitNode(gxS,gyS+0.76,gzS+0.12,0.11,0.12,0.34,0.20,0.18,0.35,0.12,2.4,4,0.0055,0.0095,1.35,0.24);
+        // Lughnasadh harvest wheat sheaf releasing warm golden chaff/pollen in highland breeze
+        emitNode(gxS-0.64,gyS+FLOOR+0.24,gzS+0.14,0.11,0.18,0.14,0.0,0.65,0.38,0.08,2.8,4,0.0045,0.008,1.5,0.22);
+        // Low-lying Celtic highland granite mist curling around both standing-stone bases
+        for(const s of [-1,1])emitNode(gxS+s*0.44,gyS+FLOOR+0.07,gzS+0.06,0.16,0.78,0.0,0.0,0.28,0.10,0.04,0.6,0,0.004,0.006,1.2,0.20);
+      }
+      if(bodyOn){ // Sun-god torc & hands warm golden sparks
+        emitNode(ch[0],ch[1]+0.10,ch[2]+0.06,0.095,0.10,0.36,0.22,0.15,0.55,0.05,1.8,4,0.005,0.0085,1.0,0.16);
+      }
+    }else if(st===12){ // 2 · RA EGYPTIAN PYLON: Twin rooftop temple braziers + Winged Sun Disk + Sahara Khamsin sand wind!
+      extraWindX=0.85;
+      if(gateOn){
+        // Twin roaring Heliopolis solar braziers atop both battered pylon towers!
+        for(const s of [-1,1])emitNode(gxS+s*0.475,gyS+0.935,gzS+0.01,0.125,0.55,0.92,0.88,0.45,1.15,0.0,4.0,1,0.006,0.011,1.05,0.16);
+        // Winged Sun Disk corona over central gateway
+        emitNode(gxS,gyS+0.74,gzS+0.09,0.115,0.12,0.46,0.26,0.30,0.30,0.14,2.6,4,0.005,0.009,1.2,0.26);
+        // Sahara Khamsin desert sand sweeping diagonally across pylon base!
+        for(let q=0;q<2;q++){
+          const sx=gxS-0.70+q*0.45,sz=gzS+(q-0.5)*0.22;
+          emitNode(sx,gyS+FLOOR+0.09,sz,0.17,0.72,0.0,0.0,1.65,0.22,0.10,3.2,0,0.004,0.0065,1.15,0.28);
+        }
+      }
+      if(bodyOn){ // Ra's solar crown disk flare
+        const cPt=bonePt('head',[headXform[0],headXform[1]+0.27*headXform[3],headXform[2]-0.04*headXform[3]]);
+        emitNode(cPt[0],cPt[1],cPt[2],0.095,0.14,0.52,0.38,0.25,0.65,0,2.2,1,0.005,0.009,0.95,0.14);
+      }
+    }else if(st===13){ // 3 · WOODLAND BIRCH ARCH & LAKE: Dawn lake mist + twilight fireflies + drifting birch leaves!
+      extraWindX=0.22;
+      if(gateOn){
+        // Cool dawn fog rising softly off the still sacred lake surface & weaving around wild rice
+        for(let q=-1;q<=1;q++)emitNode(gxS+q*0.20,gyS+FLOOR+0.04,gzS+0.08,0.17,0.72,0.08,0.0,0.18,0.26,0.04,0.5,0,0.004,0.006,1.4,0.24);
+        // Warm golden-emerald twilight fireflies bobbing around the lashed birch arch & rice stalks
+        for(let q=0;q<3;q++){
+          const ang=0.35+q*1.2+0.35*Math.sin(simT*0.9+q*2.1);
+          const fx=gxS+0.47*Math.cos(ang),fy=gyS+0.40+0.47*Math.sin(ang);
+          emitNode(fx,fy,gzS+0.06,0.10,0.06,0.05,0.42,0.10*Math.cos(simT+q),0.15,0.08,2.6,4,0.006,0.011,1.65,0.26);
+        }
+        // Golden-green birch leaves detaching from overhead birch canopy & fluttering down!
+        const la=0.5+2.14*(0.5+0.5*Math.sin(simT*1.7));
+        emitNode(gxS+0.50*Math.cos(la),gyS+0.42+0.50*Math.sin(la),gzS+0.05,0.10,0.0,0.0,0.0,0.32,-0.32,0.06,2.8,5,0.0085,0.0135,1.8,0.28);
+      }
+      if(bodyOn){ // Gentle forest firefly aura near hands
+        emitNode(hL[0],hL[1],hL[2],0.09,0.12,0.04,0.28,0.1,0.25,0,1.6,4,0.0055,0.0095,1.4,0.18);
+      }
+    }else if(st===14){ // 4 · HERMES MARBLE HERMS & LYRE: Zephyr slipstream vortex + winged ankles + Caduceus + lyre harmonics!
+      extraWindX=0.65;
+      if(gateOn){
+        // Fast silver-azure Zephyr wind streams whipping between the two marble Herms & laurel festoon
+        const wy=gyS+0.35+0.25*Math.sin(simT*3.2);
+        emitNode(gxS-0.46,wy,gzS+0.06,0.12,0.52,0.18,0.55,1.95,0.28,0.22,3.4,3,0.0045,0.0085,0.75,0.18);
+        emitNode(gxS+0.46,gyS+0.48,gzS+0.05,0.11,0.42,0.14,0.45,-1.25,0.42,-0.25,2.6,3,0.0045,0.0085,0.75,0.16);
+        // Tortoise-shell lyre strings shimmering with golden harmonic dust
+        emitNode(gxS-0.64,gyS+FLOOR+0.22,gzS+0.16,0.10,0.08,0.25,0.35,0.22,0.52,0.08,2.6,4,0.005,0.009,1.3,0.16);
+      }
+      if(bodyOn){ // Winged ankles + Caduceus tip speed trails!
+        const cad=bonePt('handL',[EXT2[2]+0.02,EXT2[3]+0.06,EXT3[0]+0.22]);
+        emitNode(cad[0],cad[1],cad[2],0.095,0.14,0.28,0.62,0.55,0.55,0.25,2.8,4,0.005,0.009,0.9,0.14);
+        emitNode(fL[0],fL[1]+0.06,fL[2]-0.05,0.10,0.36,0.12,0.45,0.95,0.35,-0.55,2.4,3,0.0045,0.008,0.65,0.14);
+        emitNode(fR[0],fR[1]+0.06,fR[2]-0.05,0.10,0.36,0.12,0.45,-0.95,0.35,-0.55,2.4,3,0.0045,0.008,0.65,0.14);
+      }
+    }else if(st===15){ // 5 · ZEUS DORIC TEMPLE: Olympian cumulonimbus pediment + Eagle apex -> Thunderbolt lightning arcs!
+      if(gateOn){
+        // Rolling self-shadowed Olympus thunderclouds banking across Doric frieze & pediment!
+        for(let q=-1;q<=1;q++){
+          const sw=Math.sin(simT*2.8+q*2.1);
+          emitNode(gxS+q*0.36,gyS+0.78+0.06*(1-Math.abs(q)),gzS+0.06,0.16,0.95,0.22,0.48+0.35*(sw>0.4?1:0),sw*0.85,0.32,0.15,2.4,3,0.005,0.009,0.65,0.26);
+        }
+        // Golden Eagle apex crackling down toward the temple!
+        emitNode(gxS,gyS+0.96,gzS+0.02,0.11,0.38,0.32,0.88,0,-0.45,0.15,3.2,3,0.005,0.0095,0.65,0.16);
+        // Column-base storm vortex mist
+        for(const s of [-1,1])emitNode(gxS+s*0.44,gyS+FLOOR+0.08,gzS+0.06,0.14,0.62,0.08,0.18,-s*0.55,0.35,0.25,1.2,0,0.004,0.006,0.9,0.20);
+      }
+      if(bodyOn){ // Zeus's held Thunderbolt tip blazing with sharp high-voltage lightning arcs (keeps forearm crisp!)
+        const tb=bonePt('handR',[-EXT2[2]-0.02,EXT2[3]+0.02,EXT3[0]+0.21]);
+        emitNode(tb[0],tb[1],tb[2],0.088,0.22,0.32,0.82,(fxRng()-0.5)*1.4,0.60,0.38,4.0,3,0.005,0.0095,0.58,0.14);
+      }
+    }else if(st===16){ // 6 · ATHENA IONIC TEMPLE (or Celestial Goddess): Perched Owl + Volutes + Aegis Shield + Olive Tree leaves!
+      extraWindX=0.28;
+      if(gateOn&&(THEMES[themeName]&&THEMES[themeName].id===6)){
+        // Perched Owl & Ionic volutes radiating sapphire-gold wisdom motes
+        emitNode(gxS,gyS+0.79,gzS+0.05,0.11,0.16,0.24,0.62,0.15,0.38,0.10,3.0,4,0.005,0.0095,1.35,0.22);
+        for(const s of [-1,1])emitNode(gxS+s*0.46,gyS+0.61,gzS+0.05,0.10,0.14,0.18,0.42,0.18,0.32,0.08,1.8,4,0.0045,0.008,1.2,0.16);
+        // Aegis shield & bronze spear shimmering with protective sapphire-silver plasma aura
+        emitNode(gxS+0.635,gyS+FLOOR+0.19,gzS+0.13,0.12,0.22,0.26,0.75,0.12,0.45,0.10,2.8,3,0.0045,0.0085,0.85,0.18);
+        // Sacred Olive Tree shedding silvery-green drifting olive leaves!
+        emitNode(gxS-0.65,gyS+FLOOR+0.46,gzS+0.03,0.12,0.05,0.0,0.0,0.42,-0.28,0.08,3.2,5,0.008,0.013,1.85,0.26);
+      }else if(gateOn){
+        for(const a of fxGateAnchors())emitNode(a[0][0],a[0][1],a[0][2],a[1],0.22,0.20,0.52,0.15,0.42,0.05,2.2,4,0.005,0.009,1.25,0.20);
+      }
+      if(bodyOn){
+        const aPts=fxAuraAnchors(ch,hd);
+        if(aPts.length)for(const a of aPts)emitNode(a[0][0],a[0][1],a[0][2],a[1],0.20,0.22,0.55,0.10,0.38,0.05,2.2,4,0.005,0.009,1.25,0.18);
+        else emitNode(hd[0],hd[1]+0.10,hd[2],0.11,0.16,0.22,0.50,0.12,0.38,0.06,2.2,4,0.005,0.009,1.2,0.20);
+      }
+    }else if(st===17){ // 7 · THOR NORSE TIMBER GATE: Fimbulwinter dragon-gable blizzard + pooling frost + Mjolnir thunder-sparks!
+      if(gateOn){
+        // Twin crossed dragon-head gables pouring sinking Fimbulwinter blizzard mist & 6-point snowflakes!
+        for(const s of [-1,1]){
+          emitNode(gxS+s*0.16,gyS+0.96,gzS+0.03,0.14,0.78,0.68,0.0,s*0.35,-0.82,0.12,4.4,2,0.006,0.0135,1.6,0.24);
+          // Cold Nordic mist pooling around timber posts & painted Viking shields
+          emitNode(gxS+s*0.44,gyS+FLOOR+0.08,gzS+0.08,0.15,0.72,0.52,0.0,s*0.35,-0.25,0.10,2.2,2,0.0055,0.012,1.4,0.22);
+        }
+        // Hanging iron hammer under lintel crackling with subtle Norse lightning
+        emitNode(gxS,gyS+0.575,gzS+0.05,0.09,0.08,0.0,0.62,0,-0.15,0.12,2.0,3,0.0045,0.0085,0.55,0.12);
+      }
+      if(bodyOn){ // Thor's held Mjolnir crackling with vivid blue-white thunder arcs right through the snow!
+        const mj=bonePt('handR',[-EXT2[2],EXT2[3]-0.18,EXT3[0]-0.04]);
+        emitNode(mj[0],mj[1],mj[2],0.11,0.16,0.0,1.05,(fxRng()-0.5)*1.2,0.35,0.25,4.2,3,0.005,0.010,0.60,0.16);
+      }
+    }else if(st===18){ // 8 · ANUBIS NECROPOLIS SHRINE: Flanking Duat emerald-gold soul-braziers + Jackal watch + Ankh Ka-embers!
+      if(gateOn){
+        // Twin flanking emerald-gold Duat braziers on shrine lintel beside the watchful Jackal
+        for(const s of [-1,1])emitNode(gxS+s*0.34,gyS+0.675,gzS+0.04,0.115,0.72,0.85,0.78,-s*0.12,0.92,0.04,3.8,1,0.0055,0.010,1.1,0.15);
+        // Dark underworld Duat fog creeping across the shrine threshold floor
+        for(const s of [-1,1])emitNode(gxS+s*0.38,gyS+FLOOR+0.06,gzS+0.08,0.16,0.88,0.12,0.0,s*0.18,0.12,0.08,1.2,0,0.004,0.0065,1.25,0.22);
+      }
+      if(bodyOn){ // Held Golden Ankh radiating ascending golden Ka-soul embers!
+        const ak=bonePt('handR',[-EXT2[2],EXT2[3]-0.09,EXT3[0]+0.03]);
+        emitNode(ak[0],ak[1],ak[2],0.10,0.20,0.45,0.58,0,0.72,0.06,3.4,4,0.005,0.0095,1.25,0.14);
+      }
+    }else{ // God Morph on default Oni theme (Sun God=1, Seraph=3, Raijin=4, RamHorns=5): couple to divine aura + gate!
+      const pts=fxAuraAnchors(ch,hd);
+      if(gateOn)for(const a of fxGateAnchors())pts.push(a);
+      if(!pts.length)pts.push([hL,0.10,0.9],[hR,0.10,0.9]);
+      for(let q=0;q<pts.length;q++){
+        const pt=pts[q][0],rad=pts[q][1],sc=pts[q][2];
+        const pKind=st===3||st===4?3:1;
+        emitNode(pt[0],pt[1],pt[2],rad,(st===4||st===5?0.78:0.35)*sc,(st===4?0.22:0.62)*sc,(st===4?0.42:0.55)*sc,-(pt[2]-pc[2])*turb*1.4+wx*0.5,0.78,(pt[0]-pc[0])*turb*1.4,3.0*sc,pKind,0.0055,0.010,1.0,rad*1.6);
+      }
+    }
+  }else if(md>0){
+    // ── MANUAL ELEMENTAL MODES (1..6) OR SPECIFIC BODY EMITTER ZONES (1..4) ──
+    const emPts=[];
+    if(em===1){emPts.push([hL,0.105,1.10],[hR,0.105,1.10]);}
+    else if(em===2){
+      for(let q=0;q<6;q++){const ang=simT*1.6+q*TAU/6,rr=0.33*CFG.skHeight;
+        emPts.push([[pc[0]+Math.cos(ang)*rr,FLOOR+0.055,pc[2]+Math.sin(ang)*rr],0.125,0.88]);}
+      emPts.push([fL,0.105,0.75],[fR,0.105,0.75]);
+    }else if(em===3){
+      const aPts=fxAuraAnchors(ch,hd);
+      if(aPts.length)for(const a of aPts)emPts.push(a);
+      else for(let q=0;q<5;q++){const ang=simT*1.2+q*TAU/5,rr=0.24*headXform[3];
+        emPts.push([[hd[0]+Math.cos(ang)*rr,hd[1]+Math.sin(ang)*rr*0.58,hd[2]-0.09],0.10,0.88]);}
+    }else if(em===4){emPts.push([ch,0.15,1.15]);}
+    else if(em===5){ // Pure Shrine Gate & Architectural Relics!
+      for(const a of fxGateAnchors())emPts.push(a);
+      if(!emPts.length)emPts.push([hL,0.105,0.95],[hR,0.105,0.95]);
+    }else{ // 0: Full Body Aura, or 6: God + Shrine Coupled!
+      const shL=bonePt('uarmL',[LAND3[0]+0.03,LAND2[3]+0.05,-0.09]),shR=bonePt('uarmR',[-LAND3[0]-0.03,LAND2[3]+0.05,-0.09]);
+      const hdBack=bonePt('head',[headXform[0],headXform[1]+0.17*headXform[3],headXform[2]-0.13*headXform[3]]);
+      emPts.push([hL,0.10,0.88],[hR,0.10,0.88],[shL,0.115,0.70],[shR,0.115,0.70],[hdBack,0.105,isStorm?0.45:0.72]);
+      for(const a of fxAuraAnchors(ch,hd))emPts.push(a);
+      if(em===6)for(const a of fxGateAnchors())emPts.push(a);
+      else{
+        const a1=simT*2.1,a2=a1+Math.PI,rr=0.39*CFG.skHeight;
+        emPts.push([[pc[0]+Math.cos(a1)*rr,FLOOR+0.06,pc[2]+Math.sin(a1)*rr],0.125,0.72]);
+        emPts.push([[pc[0]+Math.cos(a2)*rr,FLOOR+0.06,pc[2]+Math.sin(a2)*rr],0.125,0.72]);
+      }
+    }
+    const fRate=(isFrost?0.0:(isStorm?0.04:isAsh?0.68:0.86))*inten;
+    const tRate=(isFrost?0.85:(isStorm?0.34:isAsh?0.96:1.12))*inten;
+    const dRate=(isFrost?1.25:(isStorm?1.65:isAsh?1.75:0.82))*inten;
+    for(let q=0;q<emPts.length;q++){
+      const pt=emPts[q][0],rad=emPts[q][1],sc=emPts[q][2];
+      const pulse=0.80+0.36*Math.sin(simT*7.5+q*2.1);
+      const swirlX=-(pt[2]-pc[2])*turb*1.8+wx*0.6;
+      const swirlZ=(pt[0]-pc[0])*turb*1.8;
+      const vy0=isFrost?-0.52:(isStorm?0.50:0.82)*Math.sign(effBuoy||1);
+      fxInjectSphere(pt[0],pt[1],pt[2],rad,dRate*sc*pulse*0.42,tRate*sc*pulse*0.48,fRate*sc*pulse*0.48,swirlX,vy0,swirlZ,0.22);
+      const nSp=Math.round((isFrost?3.6:isStorm?3.2:2.8)*pGain*sc*(0.4+0.6*inten));
+      for(let s=0;s<nSp;s++){
+        if(fxRng()>0.62)continue;
+        const ox=(fxRng()-0.5)*rad*1.7,oy=(fxRng()-0.5)*rad*1.3,oz=(fxRng()-0.5)*rad*1.7;
+        const sx=pt[0]+ox,sy=Math.max(FLOOR+0.02,pt[1]+oy),sz=pt[2]+oz;
+        let kind=1;
+        if(isFrost)kind=2;
+        else if(isPlasma)kind=3;
+        else if(isStorm)kind=fxRng()<0.55?3:0;
+        else kind=fxRng()<0.10?0:1;
+        const szP=kind===2?(0.0065+fxRng()*0.0085):(kind===0?(0.0040+fxRng()*0.0055):(0.0055+fxRng()*0.0095));
+        const yOff=kind===0&&!isStorm?0.18:0;
+        fxSpawnPart(sx,sy+yOff,sz,swirlX*0.55+(fxRng()-0.5)*0.65,vy0*0.65+(fxRng()-0.15)*0.75,swirlZ*0.55+(fxRng()-0.5)*0.65,0.60+fxRng()*1.25,0.68+fxRng()*0.32,szP,kind);
+      }
+    }
+  }
+  // Kinetic footstep dust shockwaves near FLOOR
+  for(const [fb,fp] of [[BI.footL,fL],[BI.footR,fR]]){
+    const fSpd=Math.hypot(bVel[fb*3],bVel[fb*3+1],bVel[fb*3+2]);
+    if(fSpd>0.45&&fp[1]<FLOOR+0.14){
+      const k=Math.min(1.5,fSpd*0.5);
+      fxInjectSphere(fp[0],FLOOR+0.05,fp[2],0.16,0.55*k,isFrost?0.4*k:0.25*k,0,bVel[fb*3]*0.6,0.45*k,bVel[fb*3+2]*0.6,0.35);
+    }
+  }
+  // 3. Multi-species Combustion / Relic Decay + Buoyancy + Vortex Swirl + Cultural Wind + Open-top Sponge
+  const cxW=pc[0],czW=pc[2],burnK=2.8*dt,coolK=(isFrost?0.68:st===13?0.75:isPlasma?1.75:1.52)*dt;
+  const vortSwirl=turb*(st===14?1.95:st===13?0.45:1.25)*dt,windF=(wx+extraWindX)*1.6*dt;
+  const dGrav=(isFrost?0.78:(st===11||st===18?0.42:st===13?0.24:0.16));
+  for(let k=1;k<FX_NZ-1;k++){const wz=k/FX_INV[2]+FX_MIN[2]-czW;
+    for(let j=1;j<FX_NY-1;j++){const wy=j/FX_INV[1]+FX_MIN[1];const base=k*FX_XY+j*FX_NX;
+      const topSponge=j>FX_NY-9?(j-(FX_NY-9))/8:0;
+      const jCool=coolK*(1+topSponge*4.2),jDamp=1-(0.42+topSponge*2.4)*dt;
+      for(let i=1;i<FX_NX-1;i++){const o=base+i;if(fxObs[o])continue;
+        let f=fxF[o],t=fxT[o],d=fxD[o];
+        if(isCombust){
+          if(f>0.004){const burn=Math.min(f,f*burnK+0.04*dt);f-=burn;t=Math.min(2.8,t+burn*2.2);d=Math.min(2.8,d+burn*(isAsh?1.65:0.95));fxF[o]=f;}
+        }else if(f>0.002){
+          fxF[o]=Math.max(0,f*(1-2.1*dt)); // Non-combustion secondary channel (Mjolnir arcs, fireflies, Zephyr, Aegis)
+        }
+        t=Math.max(0,t-t*jCool*(0.55+0.48*Math.sqrt(t)));
+        d=Math.max(0,d*jDamp);
+        fxT[o]=t;fxD[o]=d;
+        // Two-phase buoyancy: hot thermal rises while heavy mist/frost/ash pools downward!
+        fxV[o]+=(effBuoy*t*1.55-dGrav*d)*dt;
+        const wx0=i/FX_INV[0]+FX_MIN[0]-cxW,r2=wx0*wx0+wz*wz+0.08;
+        const sw=vortSwirl/(r2+0.12);
+        fxU[o]+=(-wz*sw+windF+Math.sin(wy*5.6+simT*2.8)*0.36*turb*dt);
+        fxW[o]+=(wx0*sw+Math.cos(wy*5.1-simT*2.3)*0.36*turb*dt);
+      }}}
+  // 4. Vorticity Confinement (curl omega = nabla x u -> f_conf = eps * (N x omega))
+  if(vort>0.05){
+    for(let k=1;k<FX_NZ-1;k++)for(let j=1;j<FX_NY-1;j++){const base=k*FX_XY+j*FX_NX;
+      for(let i=1;i<FX_NX-1;i++){const o=base+i;
+        const cx=(fxW[o+FX_NX]-fxW[o-FX_NX])-(fxV[o+FX_XY]-fxV[o-FX_XY]);
+        const cy=(fxU[o+FX_XY]-fxU[o-FX_XY])-(fxW[o+1]-fxW[o-1]);
+        const cz=(fxV[o+1]-fxV[o-1])-(fxU[o+FX_NX]-fxU[o-FX_NX]);
+        fxCx[o]=cx;fxCy[o]=cy;fxCz[o]=cz;fxCm[o]=Math.hypot(cx,cy,cz);}}
+    const eps=vort*0.28*dt;
+    for(let k=2;k<FX_NZ-2;k++)for(let j=2;j<FX_NY-2;j++){const base=k*FX_XY+j*FX_NX;
+      for(let i=2;i<FX_NX-2;i++){const o=base+i;if(fxObs[o])continue;
+        let nx=fxCm[o+1]-fxCm[o-1],ny=fxCm[o+FX_NX]-fxCm[o-FX_NX],nz=fxCm[o+FX_XY]-fxCm[o-FX_XY];
+        const m=Math.hypot(nx,ny,nz)+1e-5;nx/=m;ny/=m;nz/=m;
+        const cx=fxCx[o],cy=fxCy[o],cz=fxCz[o];
+        fxU[o]+=(ny*cz-nz*cy)*eps;fxV[o]+=(nz*cx-nx*cz)*eps;fxW[o]+=(nx*cy-ny*cx)*eps;}}
+  }
+  // 5. Incompressible Pressure Projection (divergence + 4 Red-Black Gauss-Seidel passes!)
+  for(let k=1;k<FX_NZ-1;k++)for(let j=1;j<FX_NY-1;j++){const base=k*FX_XY+j*FX_NX;
+    for(let i=1;i<FX_NX-1;i++){const o=base+i;
+      // Add subtle combustion expansion divergence where fuel is actively burning!
+      fxDiv[o]=-0.5*((fxU[o+1]-fxU[o-1])+(fxV[o+FX_NX]-fxV[o-FX_NX])+(fxW[o+FX_XY]-fxW[o-FX_XY]))+fxF[o]*0.12;
+      fxP[o]*=0.65;}}
+  for(let it=0;it<4;it++){
+    for(let col=0;col<2;col++)for(let k=1;k<FX_NZ-1;k++)for(let j=1;j<FX_NY-1;j++){
+      const base=k*FX_XY+j*FX_NX;let i=1+((j+k+col)&1);
+      for(;i<FX_NX-1;i+=2){const o=base+i;if(fxObs[o]){fxP[o]=0;continue;}
+        fxP[o]=(fxDiv[o]+fxP[o-1]+fxP[o+1]+fxP[o-FX_NX]+fxP[o+FX_NX]+fxP[o-FX_XY]+fxP[o+FX_XY])/6;}}
+  }
+  for(let k=1;k<FX_NZ-1;k++)for(let j=1;j<FX_NY-1;j++){const base=k*FX_XY+j*FX_NX;
+    for(let i=1;i<FX_NX-1;i++){const o=base+i;if(fxObs[o])continue;
+      fxU[o]=clamp(fxU[o]-0.5*(fxP[o+1]-fxP[o-1]),-6.5,6.5);
+      fxV[o]=clamp(fxV[o]-0.5*(fxP[o+FX_NX]-fxP[o-FX_NX]),-6.5,6.5);
+      fxW[o]=clamp(fxW[o]-0.5*(fxP[o+FX_XY]-fxP[o-FX_XY]),-6.5,6.5);}}
+  // Zero-flux floor boundary (smoke & frost mist slide radially across the floor!)
+  for(let k=0;k<FX_NZ;k++)for(let i=0;i<FX_NX;i++){const o=k*FX_XY+FX_NX+i;if(fxV[o]<0)fxV[o]=0;}
+  // 6. Semi-Lagrangian Trilinear Advection of Velocity + Density + Temperature + Fuel
+  fxU0.set(fxU);fxV0.set(fxV);fxW0.set(fxW);fxD0.set(fxD);fxT0.set(fxT);fxF0.set(fxF);
+  const sX=dt*FX_INV[0],sY=dt*FX_INV[1],sZ=dt*FX_INV[2],vDamp=1-0.35*dt;
+  for(let k=1;k<FX_NZ-1;k++)for(let j=1;j<FX_NY-1;j++){const base=k*FX_XY+j*FX_NX;
+    for(let i=1;i<FX_NX-1;i++){const o=base+i;if(fxObs[o]){fxD[o]=0;fxT[o]=0;fxF[o]=0;continue;}
+      const x=clamp(i-fxU0[o]*sX,0.5,FX_NX-1.501),y=clamp(j-fxV0[o]*sY,0.5,FX_NY-1.501),z=clamp(k-fxW0[o]*sZ,0.5,FX_NZ-1.501);
+      const i0=x|0,j0=y|0,k0=z|0,tx=x-i0,ty=y-j0,tz=z-k0,tx1=1-tx,ty1=1-ty,tz1=1-tz;
+      const p0=k0*FX_XY+j0*FX_NX+i0,p1=p0+FX_NX,p2=p0+FX_XY,p3=p2+FX_NX;
+      const w000=tx1*ty1*tz1,w100=tx*ty1*tz1,w010=tx1*ty*tz1,w110=tx*ty*tz1;
+      const w001=tx1*ty1*tz,w101=tx*ty1*tz,w011=tx1*ty*tz,w111=tx*ty*tz;
+      fxU[o]=(fxU0[p0]*w000+fxU0[p0+1]*w100+fxU0[p1]*w010+fxU0[p1+1]*w110+fxU0[p2]*w001+fxU0[p2+1]*w101+fxU0[p3]*w011+fxU0[p3+1]*w111)*vDamp;
+      fxV[o]=(fxV0[p0]*w000+fxV0[p0+1]*w100+fxV0[p1]*w010+fxV0[p1+1]*w110+fxV0[p2]*w001+fxV0[p2+1]*w101+fxV0[p3]*w011+fxV0[p3+1]*w111)*vDamp;
+      fxW[o]=(fxW0[p0]*w000+fxW0[p0+1]*w100+fxW0[p1]*w010+fxW0[p1+1]*w110+fxW0[p2]*w001+fxW0[p2+1]*w101+fxW0[p3]*w011+fxW0[p3+1]*w111)*vDamp;
+      fxD[o]=fxD0[p0]*w000+fxD0[p0+1]*w100+fxD0[p1]*w010+fxD0[p1+1]*w110+fxD0[p2]*w001+fxD0[p2+1]*w101+fxD0[p3]*w011+fxD0[p3+1]*w111;
+      fxT[o]=fxT0[p0]*w000+fxT0[p0+1]*w100+fxT0[p1]*w010+fxT0[p1+1]*w110+fxT0[p2]*w001+fxT0[p2+1]*w101+fxT0[p3]*w011+fxT0[p3+1]*w111;
+      fxF[o]=fxF0[p0]*w000+fxF0[p0+1]*w100+fxF0[p1]*w010+fxF0[p1+1]*w110+fxF0[p2]*w001+fxF0[p2+1]*w101+fxF0[p3]*w011+fxF0[p3+1]*w111;
+    }}
+  // 7. Advect 900 Coupled 3D Lagrangian Particles through the exact Navier-Stokes velocity field + floor/body collisions!
+  fxDust.fill(0);
+  let act=0;
+  for(let i=0;i<FX_NP;i++){
+    let lf=epL[i];if(lf<=0)continue;
+    lf-=dt;epL[i]=lf;if(lf<=0)continue;
+    let x=epX[i],y=epY[i],z=epZ[i],ux=epVX[i],uy=epVY[i],uz=epVZ[i];
+    fxSampleVel(x,y,z,fxTmpV);
+    const kind=epKnd[i];
+    const drag=kind===2||kind===5?3.0:(kind===3?2.2:(kind===4?2.6:4.0));
+    ux+=(fxTmpV[0]-ux)*drag*dt;
+    const pGrav=(kind===2?-0.52:(kind===5?-0.38:(kind===0?-0.22:(kind===4?0.10:0.28))));
+    uy+=(fxTmpV[1]-uy)*drag*dt+pGrav*dt;
+    uz+=(fxTmpV[2]-uz)*drag*dt;
+    // Flutter for snowflakes/leaves/ash, organic hover for fireflies/motes, crisp jitter for electric sparks
+    if(kind===2||kind===0){ux+=Math.sin(simT*5.0+i*1.7)*0.45*dt;uz+=Math.cos(simT*4.3+i*2.3)*0.45*dt;}
+    else if(kind===5){ux+=Math.sin(simT*3.8+i*2.1)*0.95*dt;uy+=Math.cos(simT*4.6+i*1.4)*0.30*dt;uz+=Math.cos(simT*3.2+i*1.9)*0.85*dt;}
+    else if(kind===4){ux+=Math.sin(simT*2.6+i*3.1)*0.55*dt;uy+=Math.cos(simT*2.9+i*2.7)*0.35*dt;uz+=Math.cos(simT*2.4+i*1.9)*0.55*dt;}
+    else if(kind===3&&fxRng()<0.15){ux+=(fxRng()-0.5)*2.4;uy+=(fxRng()-0.5)*2.4;uz+=(fxRng()-0.5)*2.4;}
+    x+=ux*dt;y+=uy*dt;z+=uz*dt;
+    if(y<FLOOR+0.012){y=FLOOR+0.012;uy=Math.abs(uy)*0.25;ux*=0.72;uz*=0.72;}
+    // Softly push embers/snow outside the character's core chest sphere so they flow cleanly around muscles
+    const dcx=x-ch[0],dcy=y-ch[1],dcz=z-ch[2],dc=Math.hypot(dcx,dcy,dcz);
+    if(dc<0.16&&dc>1e-4){const m=0.16/dc;x=ch[0]+dcx*m;y=ch[1]+dcy*m;z=ch[2]+dcz*m;ux+=dcx/dc*0.6;uz+=dcz/dc*0.6;}
+    epX[i]=x;epY[i]=y;epZ[i]=z;epVX[i]=ux;epVY[i]=uy;epVZ[i]=uz;
+    const lFrac=clamp(lf/epLM[i],0,1);
+    const o10=act*10;
+    fxInstData[o10]=x;fxInstData[o10+1]=y;fxInstData[o10+2]=z;
+    fxInstData[o10+3]=ux;fxInstData[o10+4]=uy;fxInstData[o10+5]=uz;
+    const pulse4=(kind===4)?(0.55+0.45*Math.sin(simT*5.5+i*2.3)):1.0;
+    fxInstData[o10+6]=lFrac*pulse4;fxInstData[o10+7]=epTmp[i]*lFrac;fxInstData[o10+8]=epSz[i]*Math.min(1,lFrac*3);fxInstData[o10+9]=kind;
+    act++;
+    // Splat subtle micro-dust / ember glow into channel A of 3D volume texture
+    const gx=(x-FX_MIN[0])*FX_INV[0],gy=(y-FX_MIN[1])*FX_INV[1],gz=(z-FX_MIN[2])*FX_INV[2];
+    const ix=gx|0,iy=gy|0,iz=gz|0;
+    if(ix>=1&&ix<FX_NX-1&&iy>=1&&iy<FX_NY-1&&iz>=1&&iz<FX_NZ-1){const vo=iz*FX_XY+iy*FX_NX+ix;fxDust[vo]=Math.min(1,fxDust[vo]+0.18*lFrac);}
+  }
+  // 7b. Step 18 Rigid-Body Fracture Debris chunks (Flo-Dynamics two-way rigid-to-smoke + Floor & Shrine Gate collisions!)
+  for(let i=0;i<FX_ND;i++){
+    let lf=dbL[i];if(lf<=0)continue;
+    lf-=dt;dbL[i]=lf;if(lf<=0)continue;
+    let x=dbX[i],y=dbY[i],z=dbZ[i],ux=dbVX[i],uy=dbVY[i],uz=dbVZ[i];
+    const sz=dbSz[i],lFrac=clamp(lf/dbLM[i],0,1);
+    fxSampleVel(x,y,z,fxTmpV);
+    ux+=(fxTmpV[0]-ux)*0.55*dt;uy+=(-7.2+(fxTmpV[1]-uy)*0.35)*dt;uz+=(fxTmpV[2]-uz)*0.55*dt;
+    x+=ux*dt;y+=uy*dt;z+=uz*dt;
+    // Floor bounce with dust-impact puff into 3D Navier-Stokes smoke field!
+    if(y<FLOOR+sz){
+      y=FLOOR+sz;
+      if(Math.abs(uy)>0.55)fxInjectSphere(x,FLOOR+0.03,z,0.09,0.55*lFrac,0.25*lFrac,0,ux*0.25,0.45,uz*0.25,0.28);
+      uy=Math.abs(uy)*0.42;ux*=0.72;uz*=0.72;dbSp[i]*=0.78;
+    }
+    // Shrine Gate pillar collision bounce!
+    if(fxHasGate()&&y<SCENE.y+0.82){
+      for(const sx of [SCENE.x-POSTX,SCENE.x+POSTX]){
+        const dx=x-sx,dz=z-SCENE.z,d=Math.hypot(dx,dz);
+        if(d<0.075+sz&&d>1e-4){const nx=dx/d,nz=dz/d,vn=ux*nx+uz*nz;
+          x=sx+nx*(0.075+sz);z=SCENE.z+nz*(0.075+sz);
+          if(vn<0){ux-=1.55*vn*nx;uz-=1.55*vn*nz;}}
+      }
+    }
+    dbX[i]=x;dbY[i]=y;dbZ[i]=z;dbVX[i]=ux;dbVY[i]=uy;dbVZ[i]=uz;
+    // Flying hot debris leaves a trailing smoke & spark wake in the 3D fluid grid!
+    const spd=Math.hypot(ux,uy,uz);
+    if(spd>0.35&&lFrac>0.15){
+      fxInjectSphere(x,y,z,sz*2.6,0.34*lFrac,dbK[i]===7?0.18*lFrac:0.48*lFrac,0,ux*0.35,uy*0.35+0.25,uz*0.35,0.22);
+    }
+    const o10=act*10;
+    fxInstData[o10]=x;fxInstData[o10+1]=y;fxInstData[o10+2]=z;
+    fxInstData[o10+3]=ux;fxInstData[o10+4]=uy;fxInstData[o10+5]=uz;
+    fxInstData[o10+6]=simT*dbSp[i]+i*1.9; // Spin angle for 3D faceted rotation!
+    fxInstData[o10+7]=lFrac;              // Heat & fade!
+    fxInstData[o10+8]=sz*Math.min(1,lFrac*4);
+    fxInstData[o10+9]=dbK[i];             // 6=molten rock, 7=crystal shard, 8=plasma fragment
+    act++;
+  }
+  fxActiveParts=act;
+  // 8. Pack RGBA8 volume [R=smoke/dust, G=temp, B=fuel, A=micro-particle halo]
+  for(let i=0,q=0;i<FX_N;i++){
+    const r=fxD[i]*135,g=fxT[i]*105,b=fxF[i]*165,a=fxDust[i]*255;
+    fxPack[q++]=r>255?255:r;fxPack[q++]=g>255?255:g;fxPack[q++]=b>255?255:b;fxPack[q++]=a>255?255:a;
+  }
+  fxDirty=true;
+  lastFxMs=performance.now()-t0;
 }
 // ═════════════════════════════════ shader ═════════════════════════════════
 const VS=`#version 300 es
@@ -2918,6 +3745,8 @@ function buildTunedFS(src,god){
     'uniform vec4 uShade1,uShade2,uShade3,uFluidP;\n'+
     'uniform vec4 uHeadXform,uLand1,uLand2,uLand3,uMorph1,uMorph2,uMorph3;\n'+
     'uniform vec4 uExt1,uExt2,uExt3;\n'+
+    'uniform highp sampler3D uFxVol;uniform vec3 uFxMin,uFxSz;uniform vec4 uFxP1,uFxP2;\n'+
+    'uniform vec4 uCon1,uCon2,uCon3;\n'+
     'uniform float uThemeCustom;uniform int uDebug;\n'+
     'uniform vec3 uThemeIA[${NB}],uThemeIB[${NB}];uniform float uThemeMetric;\n'.replaceAll('${NB}',NB)+
     'float gExtPart=0.0;\n'+
@@ -3512,6 +4341,327 @@ float deco(vec3 p,out float m){float c=uBX[HEADB].w;m=1.0;if(c<0.3)return 1.0;ve
   const tunedMain=`vec3 heatMap(float t){t=clamp(t,0.0,1.0);
   vec3 c0=vec3(0.06,0.12,0.34),c1=vec3(0.06,0.62,0.72),c2=vec3(0.95,0.82,0.18),c3=vec3(0.96,0.16,0.14);
   return t<0.33?mix(c0,c1,t*3.0):t<0.66?mix(c1,c2,(t-0.33)*3.0):mix(c2,c3,(t-0.66)*3.0);}
+float fxN3(vec3 p){
+  vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+  float n000=hash3(i),n100=hash3(i+vec3(1,0,0)),n010=hash3(i+vec3(0,1,0)),n110=hash3(i+vec3(1,1,0));
+  float n001=hash3(i+vec3(0,0,1)),n101=hash3(i+vec3(1,0,1)),n011=hash3(i+vec3(0,1,1)),n111=hash3(i+vec3(1,1,1));
+  return mix(mix(mix(n000,n100,f.x),mix(n010,n110,f.x),f.y),mix(mix(n001,n101,f.x),mix(n011,n111,f.x),f.y),f.z);
+}
+float fxFbm3(vec3 p){
+  float v=0.56*fxN3(p);p=p*2.03+vec3(13.7,7.1,19.3);
+  v+=0.29*fxN3(p);p=p*2.05+vec3(5.3,17.9,11.1);
+  return v+0.15*fxN3(p);
+}
+vec3 fxEmitCol(float temp,float fuel,float dust,int md){
+  float e=clamp(temp*1.18+fuel*0.62,0.0,1.6);
+  if(md==1||md==11||md==12){ // Solar Fire: Blackbody (1=Solar, 11=Lugh Celtic Spear, 12=Ra Heliopolis Braziers)
+    vec3 c=mix(vec3(0.68,0.05,0.01),vec3(1.52,0.34,0.02),smoothstep(0.14,0.52,e));
+    c=mix(c,vec3(2.25,1.18,0.16),smoothstep(0.50,0.92,e));
+    c=mix(c,vec3(2.65,2.35,1.65),smoothstep(0.95,1.42,e));
+    return c*smoothstep(0.12,0.44,e)+vec3(1.45,0.72,0.16)*dust*0.58;
+  }
+  if(md==2||md==10){ // Violet Oni Spirit / Kitsunebi Foxfire (2=Spirit, 10=Oni Torii Shinto)
+    vec3 c=mix(vec3(0.24,0.03,0.62),vec3(0.92,0.14,1.48),smoothstep(0.14,0.56,e));
+    c=mix(c,vec3(1.75,0.68,2.35),smoothstep(0.56,1.02,e));
+    c=mix(c,vec3(2.35,1.85,2.65),smoothstep(1.02,1.48,e));
+    return c*smoothstep(0.12,0.42,e)+vec3(0.95,0.32,1.55)*dust*0.55;
+  }
+  if(md==3){ // Celestial Ionized Plasma
+    vec3 c=mix(vec3(0.06,0.28,1.05),vec3(0.18,1.18,1.98),smoothstep(0.14,0.58,e));
+    c=mix(c,vec3(1.15,2.05,2.45),smoothstep(0.58,1.04,e));
+    c=mix(c,vec3(2.35,2.48,2.55),smoothstep(1.04,1.48,e));
+    return c*smoothstep(0.12,0.42,e)+vec3(0.45,1.25,1.95)*dust*0.55;
+  }
+  if(md==4||md==15){ // Storm Lightning Arcs (4=Storm Vortex, 15=Zeus Olympus Pediment & Thunderbolt)
+    float fl=smoothstep(0.38,0.98,fuel*1.25+temp*0.75);
+    vec3 c=mix(vec3(0.28,0.64,1.45),vec3(2.15,2.28,2.65),fl);
+    return c*fl*1.35+vec3(0.85,1.15,1.65)*dust*0.48;
+  }
+  if(md==5){ // Volcanic Molten Magma Core inside Pyroclastic Ash
+    vec3 c=mix(vec3(0.58,0.03,0.01),vec3(1.68,0.26,0.02),smoothstep(0.28,0.82,e));
+    c=mix(c,vec3(2.35,0.98,0.14),smoothstep(0.82,1.32,e));
+    return c*smoothstep(0.26,0.65,e)+vec3(1.35,0.30,0.04)*dust*0.65;
+  }
+  if(md==13){ // 13 = Woodland Anishinaabe Dawn Lake Mist + Warm Golden-Emerald Fireflies!
+    vec3 ff=vec3(0.85,1.55,0.36)*smoothstep(0.12,0.72,fuel)*1.35;
+    vec3 mist=vec3(0.32,0.72,0.78)*smoothstep(0.10,0.75,temp)*0.32;
+    return ff+mist+vec3(0.95,1.45,0.42)*dust*0.65;
+  }
+  if(md==14){ // 14 = Hermes Zephyr Silver-Cyan Slipstream + Golden Lyre/Caduceus Harmonics!
+    vec3 wind=vec3(0.36,0.95,1.55)*smoothstep(0.14,0.82,fuel)*1.15;
+    vec3 gold=vec3(1.55,1.18,0.36)*smoothstep(0.14,0.78,temp)*0.95;
+    return wind+gold+vec3(0.85,1.25,1.55)*dust*0.52;
+  }
+  if(md==16){ // 16 = Athena Parthenon / Celestial Goddess: Sapphire Aegis + Warm Gold Wisdom Motes!
+    vec3 aeg=mix(vec3(0.16,0.52,1.42),vec3(0.75,1.45,2.25),smoothstep(0.15,0.85,fuel))*smoothstep(0.10,0.48,fuel);
+    vec3 wis=vec3(1.65,1.25,0.38)*smoothstep(0.12,0.72,temp)*0.90;
+    return aeg+wis+vec3(0.85,1.20,1.75)*dust*0.58;
+  }
+  if(md==17){ // 17 = Thor Fimbulwinter Dual-Species: Sinking Nordic Frost (temp) + Crackling Mjolnir Thunder (fuel)!
+    vec3 frost=vec3(0.34,0.76,1.28)*smoothstep(0.14,0.88,temp)*0.48;
+    vec3 bolt=mix(vec3(0.28,0.82,1.85),vec3(2.25,2.42,2.75),smoothstep(0.35,0.95,fuel))*smoothstep(0.18,0.58,fuel)*1.85;
+    return frost+bolt+vec3(0.72,0.98,1.38)*dust*0.58;
+  }
+  if(md==18){ // 18 = Anubis Duat Necropolis: Eerie Deep Emerald-Turquoise & Gold Underworld Soul-Fire!
+    vec3 c=mix(vec3(0.02,0.38,0.32),vec3(0.08,1.35,0.88),smoothstep(0.12,0.65,e));
+    c=mix(c,vec3(1.55,1.42,0.36),smoothstep(0.75,1.35,e));
+    return c*smoothstep(0.10,0.42,e)+vec3(1.15,1.02,0.28)*dust*0.58;
+  }
+  // md == 6: Blizzard Cryogenic Frost Shimmer
+  return vec3(0.36,0.78,1.28)*smoothstep(0.14,0.88,temp)*0.48+vec3(0.78,0.92,1.12)*dust*0.52;
+}
+vec3 fxSmokeAlb(int md){
+  if(md==1)return vec3(0.24,0.21,0.20);
+  if(md==2)return vec3(0.20,0.14,0.32);
+  if(md==3)return vec3(0.36,0.58,0.82);
+  if(md==4||md==15)return vec3(0.46,0.48,0.54); // Rolling slate-blue Olympus storm clouds
+  if(md==5)return vec3(0.14,0.13,0.14);
+  if(md==10)return vec3(0.64,0.60,0.72); // Pale fragrant Shinto cedar shrine incense
+  if(md==11)return vec3(0.62,0.68,0.64); // Cool Celtic highland granite mist
+  if(md==12)return vec3(0.78,0.62,0.38); // Warm golden Sahara Khamsin desert sand
+  if(md==13)return vec3(0.72,0.86,0.84); // Luminous Ojibwe dawn lake fog
+  if(md==14)return vec3(0.74,0.86,0.96); // Silver-azure Zephyr wind mist
+  if(md==16)return vec3(0.76,0.80,0.88); // Sunlit Parthenon marble mist
+  if(md==18)return vec3(0.12,0.14,0.16); // Dark obsidian Duat underworld myrrh smoke
+  return vec3(0.80,0.91,1.00); // Blizzard / Fimbulwinter snow mist (md==6, 17)
+}
+vec3 fxSurfaceLight(vec3 p,vec3 n,vec3 v){
+  if(uFxP1.w<0.5||uFxP1.z<0.01)return vec3(0.0);
+  int md=int(uFxP1.x+0.5);
+  vec3 u1=(p+n*0.09-uFxMin)/uFxSz,u2=(p+n*0.24-uFxMin)/uFxSz;
+  vec4 s1=all(greaterThan(u1,vec3(0.0)))&&all(lessThan(u1,vec3(1.0)))?texture(uFxVol,u1):vec4(0.0);
+  vec4 s2=all(greaterThan(u2,vec3(0.0)))&&all(lessThan(u2,vec3(1.0)))?texture(uFxVol,u2):vec4(0.0);
+  vec3 e1=fxEmitCol(s1.g,s1.b,s1.a,md),e2=fxEmitCol(s2.g,s2.b,s2.a,md);
+  float rim=0.45+0.55*pow(1.0-max(dot(n,v),0.0),2.0);
+  return (e1*0.65+e2*0.45)*rim*uFxP1.z*0.38;
+}
+vec3 conLightTint(int ck,float instab){
+  if(ck==1)return mix(vec3(0.28,0.85,1.85),vec3(1.35,1.85,2.45),instab);
+  if(ck==2)return mix(vec3(0.32,0.72,1.18),vec3(2.15,0.68,0.14),instab);
+  if(ck==3)return vec3(1.75,1.02,0.34);
+  if(ck==4)return mix(vec3(0.78,0.52,1.75),vec3(1.45,1.85,2.25),instab);
+  return mix(vec3(2.05,1.12,0.28),vec3(2.45,1.85,0.95),instab);
+}
+vec3 conSurfaceLight(vec3 p,vec3 n,vec3 v){
+  int ck=int(uCon2.x+0.5);
+  if(ck<=0||uFxP1.z<0.01)return vec3(0.0);
+  vec3 outL=vec3(0.0);
+  if(uCon1.w>0.005){
+    vec3 ld=uCon1.xyz-p;float d2=dot(ld,ld)+0.015;float d=sqrt(d2);vec3 L=ld/d;
+    float ndl=clamp((dot(n,L)+0.25)/1.25,0.0,1.0);
+    float att=(0.048+0.075*uCon2.z)/(d2+0.018);
+    outL+=conLightTint(ck,uCon2.z)*ndl*att*uFxP1.z;
+  }
+  if(uCon3.w>0.01){
+    vec3 ld=uCon3.xyz-p;float d2=dot(ld,ld)+0.025;float d=sqrt(d2);vec3 L=ld/d;
+    float fade=max(0.0,1.0-uCon3.w*1.12);
+    outL+=conLightTint(ck,1.0)*max(dot(n,L),0.0)*fade*0.26/(d2+0.04)*uFxP1.z;
+  }
+  return outL;
+}
+mat2 conR2(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float conSDF(vec3 q,float R,int ck,float age,float spin,out float part){
+  part=1.0;
+  if(ck==1){ // Plasma Singularity Orb + 2 tilted spinning golden gyroscopic containment rings
+    float d=length(q)-R;part=1.0;
+    vec3 q1=q;q1.yz=conR2(0.48+spin*0.65)*q1.yz;q1.xz=conR2(spin*1.3)*q1.xz;
+    float r1=length(vec2(length(q1.xz)-R*1.46,q1.y))-R*0.090;
+    vec3 q2=q;q2.xy=conR2(-0.62-spin*0.85)*q2.xy;q2.yz=conR2(spin*1.1)*q2.yz;
+    float r2=length(vec2(length(q2.xy)-R*1.76,q2.z))-R*0.072;
+    float rg=min(r1,r2);
+    if(rg<d){d=rg;part=2.0;}
+    return d;
+  }
+  if(ck==2){ // Evolving Micro-Planet + tilted Saturn ring + orbiting cratered Moon!
+    float d=length(q)-R;part=1.0;
+    if(age>0.22){
+      vec3 rq=q;rq.yz=conR2(0.42)*rq.yz;rq.xy=conR2(-0.26)*rq.xy;
+      float rr=length(rq.xz);
+      float ring=max(abs(rq.y)-R*0.024,max(R*1.32-rr,rr-R*2.04));
+      if(ring<d){d=ring;part=3.0;}
+    }
+    if(age>0.26){
+      vec3 mq=q;mq.yz=conR2(0.32)*mq.yz;
+      float ma=spin*0.85;
+      vec3 mPos=vec3(cos(ma)*R*2.18,sin(ma)*R*0.18,sin(ma)*R*2.18);
+      float mn=length(mq-mPos)-R*0.23;
+      if(mn<d){d=mn;part=4.0;}
+    }
+    return d;
+  }
+  if(ck==3){ // Black Hole Event Horizon + tilted Doppler-shifted Relativistic Accretion Disk
+    float d=length(q)-R*0.68;part=5.0;
+    vec3 rq=q;rq.yz=conR2(0.38)*rq.yz;rq.xy=conR2(-0.22)*rq.xy;
+    float rr=length(rq.xz);
+    float dsk=max(abs(rq.y)-R*0.036,max(R*0.92-rr,rr-R*2.48));
+    if(dsk<d){d=dsk;part=6.0;}
+    return d;
+  }
+  if(ck==4){ // Sacred Crystal Tesseract (beveled rotating octahedron-cube polyhedron + 4 orbiting prisms!)
+    vec3 cq=q;cq.xz=conR2(spin*0.75)*cq.xz;cq.yz=conR2(spin*0.52)*cq.yz;
+    float oct=(abs(cq.x)+abs(cq.y)+abs(cq.z))*0.57735-R*0.88;
+    float bx=sdBox(cq,vec3(R*0.70))-R*0.04;
+    float d=max(oct,bx);part=7.0;
+    vec3 sq=q;sq.xz=conR2(-spin*1.1)*sq.xz;
+    float ang=atan(sq.z,sq.x);float sec=1.570796;
+    float fa=mod(ang+sec*0.5,sec)-sec*0.5;
+    vec3 op=vec3(length(sq.xz)*cos(fa)-R*1.62,sq.y-sin(spin*2.0)*R*0.14,length(sq.xz)*sin(fa));
+    float sat=(abs(op.x)+abs(op.y)+abs(op.z))*0.57735-R*0.22;
+    if(sat<d){d=sat;part=8.0;}
+    return d;
+  }
+  // ck == 5: Living Solar Star + 2 arching coronal prominence loops!
+  float d=length(q)-R;part=9.0;
+  vec3 pq=q;pq.xz=conR2(spin*0.45)*pq.xz;
+  vec3 l1=pq-vec3(R*0.88,R*0.26,0.0);
+  float pr1=length(vec2(length(l1.xy)-R*0.42,l1.z))-R*0.055;
+  vec3 l2=pq-vec3(-R*0.72,-R*0.44,R*0.36);l2.xz=conR2(0.7)*l2.xz;
+  float pr2=length(vec2(length(l2.xy)-R*0.38,l2.z))-R*0.048;
+  float pr=min(pr1,pr2);
+  if(pr<d){d=pr;part=10.0;}
+  return d;
+}
+float conSDFN(vec3 q,float R,int ck,float age,float spin){float pp;return conSDF(q,R,ck,age,spin,pp);}
+void evalConstruct(vec3 ro,vec3 rd,float tMax,vec3 L1,vec3 L2,inout float tHit,inout vec3 col,inout float a,out vec3 conAura){
+  conAura=vec3(0.0);
+  int ck=int(uCon2.x+0.5);if(ck<=0)return;
+  float R=uCon1.w,age=uCon2.y,instab=uCon2.z,spin=uCon2.w;
+  // 1. Raymarch 3D Construct SDF inside tight bounding sphere (zero cost for 95% of pixels!)
+  if(R>0.004){
+    vec3 oc=ro-uCon1.xyz;float bR=R*2.95;
+    float b=dot(oc,rd),c=dot(oc,oc)-bR*bR,disc=b*b-c;
+    if(disc>0.0){
+      float sD=sqrt(disc),t0=max(0.12,-b-sD),t1=min(tMax,-b+sD);
+      if(t0<t1){
+        // Closest approach soft corona halo + Black Hole relativistic polar jets
+        float tCl=clamp(-b,t0,t1);
+        vec3 qCl=(ro+rd*tCl)-uCon1.xyz;float rCl=length(qCl);
+        float halo=exp(-pow(max(0.0,rCl-R*0.85)/(R*0.85),2.0))*(0.32+0.55*instab);
+        conAura+=conLightTint(ck,instab)*halo*(ck==3?0.65:0.45);
+        if(ck==3){ // Black Hole twin glowing polar jets!
+          vec3 jq=qCl;jq.yz=conR2(0.38)*jq.yz;jq.xy=conR2(-0.22)*jq.xy;
+          float jRad=length(jq.xz)/(R*0.18+abs(jq.y)*0.16);
+          float jMask=exp(-jRad*jRad*2.2)*smoothstep(R*0.45,R*1.0,abs(jq.y))*smoothstep(R*2.9,R*1.2,abs(jq.y));
+          conAura+=vec3(0.55,1.15,2.35)*jMask*(0.85+0.65*instab);
+        }
+        float t=t0,part=1.0,hit=-1.0;
+        for(int i=0;i<54;i++){
+          vec3 p=ro+rd*t;
+          float d=conSDF(p-uCon1.xyz,R,ck,age,spin,part);
+          if(d<0.0007){hit=t;break;}
+          t+=max(d*0.78,0.0014);if(t>t1)break;
+        }
+        if(hit>0.0&&hit<tHit){
+          vec3 p=ro+rd*hit,q=p-uCon1.xyz;vec2 e=vec2(0.0010,0.0);
+          vec3 n=normalize(vec3(
+            conSDFN(q+e.xyy,R,ck,age,spin)-conSDFN(q-e.xyy,R,ck,age,spin),
+            conSDFN(q+e.yxy,R,ck,age,spin)-conSDFN(q-e.yxy,R,ck,age,spin),
+            conSDFN(q+e.yyx,R,ck,age,spin)-conSDFN(q-e.yyx,R,ck,age,spin)));
+          vec3 v=-rd,h1=normalize(L1+v);
+          float nl=max(dot(n,L1),0.0),nv=max(dot(n,v),0.0),fr=pow(1.0-nv,3.0);
+          vec3 cCol=vec3(1.0);
+          if(part<1.5){
+            if(ck==1){ // Boiling Plasma Singularity Core
+              vec3 sq=q/R;sq.xz=conR2(spin)*sq.xz;
+              float f1=fxFbm3(sq*3.2+vec3(0.0,-uTime*1.8,uTime*0.9));
+              float arc=pow(1.0-abs(2.0*fxN3(sq*5.8-vec3(uTime*2.4,0.0,0.0))-1.0),4.0);
+              cCol=mix(vec3(0.10,0.22,0.88),vec3(0.32,1.35,2.25),smoothstep(0.25,0.75,f1));
+              cCol+=vec3(1.95,2.25,2.65)*(arc*(0.75+1.1*instab)+fr*(0.65+0.7*instab));
+            }else{ // Evolving Micro-Planet (molten -> continents/oceans/clouds -> glowing lava cracks!)
+              vec3 sq=q/R;sq.xz=conR2(spin*0.55)*sq.xz;
+              float elev=fxFbm3(sq*3.0+vec3(2.1,1.3,0.7));
+              float cld=smoothstep(0.56,0.78,fxFbm3(sq*4.2+vec3(uTime*0.35,0.0,0.0)));
+              float pol=smoothstep(0.66,0.86,abs(sq.y)+elev*0.18);
+              float land=smoothstep(0.49,0.54,elev);
+              vec3 sea=mix(vec3(0.04,0.16,0.48),vec3(0.08,0.38,0.74),smoothstep(0.25,0.50,elev));
+              vec3 ter=mix(vec3(0.14,0.46,0.20),vec3(0.56,0.48,0.32),smoothstep(0.56,0.74,elev));
+              ter=mix(ter,vec3(0.92,0.95,0.99),pol);
+              vec3 bio=mix(sea,ter,land);
+              float spc=(1.0-land)*(1.0-cld)*pow(max(dot(n,h1),0.0),52.0)*1.35;
+              bio=mix(bio,vec3(0.96,0.98,1.0),cld*0.62);
+              // Early molten proto-planet stage (age < 0.28)
+              float proto=1.0-smoothstep(0.08,0.30,age);
+              float crk=pow(1.0-abs(2.0*fxN3(sq*5.2+vec3(0.4))-1.0),3.5);
+              vec3 mol=mix(vec3(0.18,0.07,0.05),vec3(2.45,0.92,0.12),smoothstep(0.22,0.72,crk+0.25*elev));
+              vec3 base=mix(bio*(0.24+0.86*nl)+vec3(0.95,0.98,1.0)*spc+vec3(0.26,0.68,1.35)*fr*0.85,mol,proto);
+              // Stage 3 Tectonic Cataclysm: razor-sharp glowing molten magma canyons cracking across charred continents & oceans!
+              if(instab>0.01){
+                float ridge=1.0-abs(2.0*fxN3(sq*4.4+vec3(0.45*fxN3(sq*8.8)))-1.0);
+                float rift=smoothstep(0.89-instab*0.24,0.985-instab*0.10,ridge);
+                vec3 scorched=mix(base,base*vec3(0.55,0.42,0.38),instab*0.52);
+                vec3 lava=mix(vec3(1.85,0.28,0.02),vec3(2.65,2.10,0.85),pow(rift,1.6));
+                base=mix(scorched,lava,clamp(rift*(0.55+0.95*instab),0.0,1.0));
+              }
+              cCol=base;
+            }
+          }else if(part<2.5){ // Spinning Golden Gyro Containment Rings
+            cCol=vec3(0.98,0.76,0.28)*(0.25+0.85*nl)+vec3(1.0,0.95,0.82)*pow(max(dot(n,h1),0.0),72.0)*1.5+sky(reflect(rd,n))*vec3(0.95,0.78,0.42)*0.55;
+            cCol+=vec3(0.35,0.95,1.85)*fr*(0.45+0.8*instab);
+          }else if(part<3.5){ // Micro-Planet Tilted Saturn Ring (multi-banded ice & dust!)
+            vec3 rq=q;rq.yz=conR2(0.42)*rq.yz;rq.xy=conR2(-0.26)*rq.xy;
+            float rr=(length(rq.xz)/R-1.32)/0.72;
+            float bands=0.58+0.42*sin(rr*28.0)*cos(rr*11.0);
+            vec3 rc=mix(vec3(0.76,0.68,0.56),vec3(0.94,0.88,0.76),bands);
+            cCol=rc*(0.42+0.70*nl)+vec3(1.8,0.55,0.12)*instab*0.45;
+          }else if(part<4.5){ // Orbiting 3D Cratered Moon
+            float cr=fxN3(q/R*22.0);
+            cCol=mix(vec3(0.52,0.52,0.55),vec3(0.84,0.83,0.80),cr)*(0.20+0.88*nl);
+          }else if(part<5.5){ // Black Hole Pitch-Black Event Horizon + Einstein Photon Ring!
+            float phot=pow(1.0-nv,4.2);
+            cCol=vec3(0.01,0.008,0.015)+mix(vec3(1.95,0.85,0.18),vec3(2.6,2.3,1.75),phot)*phot*(1.85+1.1*instab);
+          }else if(part<6.5){ // Relativistic Swirling Accretion Disk (Doppler-brightened!)
+            vec3 rq=q;rq.yz=conR2(0.38)*rq.yz;rq.xy=conR2(-0.22)*rq.xy;
+            float rr=length(rq.xz)/R,ang=atan(rq.z,rq.x)-spin*2.4+3.6/max(0.5,rr);
+            float sw=fxFbm3(vec3(cos(ang)*rr*1.8,sin(ang)*rr*1.8,rr*2.2));
+            float hot=smoothstep(2.45,0.92,rr);
+            float dop=0.72+0.45*clamp(-rq.x/(R*2.0),-1.0,1.0); // Relativistic beaming!
+            vec3 dc=mix(vec3(0.95,0.22,0.03),vec3(2.25,1.25,0.32),hot);
+            dc=mix(dc,vec3(2.55,2.45,2.15),smoothstep(0.62,0.98,hot*sw+instab*0.35));
+            cCol=dc*(0.55+0.95*sw)*dop;
+          }else if(part<8.5){ // Sacred Crystal Tesseract & Orbiting Prisms (faceted refractive jewel!)
+            vec3 base=mix(vec3(0.36,0.18,0.88),vec3(0.24,0.88,1.15),0.5+0.5*sin(n.x*3.0+n.y*3.0+spin));
+            cCol=base*(0.30+0.78*nl)+sky(reflect(rd,n))*(0.35+0.85*fr)+vec3(1.0)*pow(max(dot(n,h1),0.0),90.0)*1.8;
+            cCol+=mix(vec3(0.55,0.95,1.85),vec3(2.25,1.75,0.95),instab)*(0.25+0.75*fr)*(0.6+instab);
+          }else{ // Living Solar Star Photosphere + Arching Magnetic Prominences!
+            vec3 sq=q/R;sq.xz=conR2(spin*0.45)*sq.xz;
+            float gr=fxFbm3(sq*5.2+vec3(0.0,uTime*0.85,0.0));
+            cCol=mix(vec3(1.35,0.22,0.02),vec3(2.35,1.28,0.18),smoothstep(0.25,0.70,gr));
+            cCol=mix(cCol,vec3(2.65,2.48,1.85),smoothstep(0.68,0.95,gr+fr*0.45+instab*0.35));
+            if(part>9.5)cCol*=1.15;
+          }
+          tHit=hit;col=cCol;a=1.0;
+        }
+      }
+    }
+  }
+  // 2. Expanding 3D Detonation Shockwave Sphere + Tilted Supernova Shock-Ring!
+  if(uCon3.w>0.01){
+    float sR=uCon3.w,fade=clamp(1.0-sR*1.08,0.0,1.0);
+    if(fade>0.01){
+      vec3 oc=ro-uCon3.xyz;
+      float b=dot(oc,rd),c=dot(oc,oc)-sR*sR,disc=b*b-c;
+      if(disc>0.0){
+        float sD=sqrt(disc),tS=max(0.12,-b-sD);
+        if(tS<tMax){
+          vec3 sp=ro+rd*tS;vec3 sn=normalize(sp-uCon3.xyz);
+          float rim=pow(1.0-abs(dot(sn,rd)),2.4);
+          conAura+=conLightTint(ck,1.0)*rim*fade*2.25;
+        }
+      }
+      // Tilted glowing equatorial shockwave ring!
+      vec3 nRing=normalize(vec3(0.20,0.94,0.26));
+      float den=dot(rd,nRing);
+      if(abs(den)>0.02){
+        float tP=dot(uCon3.xyz-ro,nRing)/den;
+        if(tP>0.12&&tP<tMax){
+          float rp=length((ro+rd*tP)-uCon3.xyz);
+          float ring=exp(-pow((rp-sR)/(0.032+sR*0.08),2.0));
+          conAura+=conLightTint(ck,1.0)*ring*fade*2.1;
+        }
+      }
+    }
+  }
+}
 vec3 celBodybuilderSkin(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,vec3 lq,int pi,int bb,float ao,float hy){
   // Clean warm painterly Cel-SSS look (satin studio finish — NO greasy plastic glare or muddy dark rings!)
   vec3 v=-rd,h=normalize(L1+v);float nl=dot(n,L1),nv=max(dot(n,v),0.0);
@@ -4321,6 +5471,7 @@ void main(){
         }
       }
     }
+    col+=fxSurfaceLight(p,n,v)+conSurfaceLight(p,n,v);
     a=1.0;
   }else if(tG<1e8){
     vec3 p=ro+rd*tG;vec2 e=vec2(0.0015,0.0);float mm;
@@ -4333,6 +5484,7 @@ void main(){
     vec3 base=custOni?(gm>1.5?uGateTrim:uGateBase):(gm>1.5?vec3(0.06,0.05,0.07):vec3(0.80,0.17,0.08));
     if(uTheme!=0)col=gateGodCol(p-uGate.xyz,n,rd,gm,L1,L2);
     else col=base*(0.28+0.80*nl)+vec3(1.0,0.9,0.85)*pow(max(dot(n,h1),0.0),40.0)*(gm>1.5?0.35:0.55)*uShade2.x+vec3(0.6,0.4,0.9)*pow(1.0-max(dot(n,v),0.0),3.0)*0.25*uShade2.y;
+    col+=(fxSurfaceLight(p,n,v)+conSurfaceLight(p,n,v))*0.85;
     a=1.0;tHit=tG;
   }
   if(uDebug==3){
@@ -4363,16 +5515,88 @@ void main(){
              float w=0.0065+0.090*y,d=length(q.xz-c);sm+=exp(-d*d/(w*w))*smoothstep(0.0,0.012,y)*(1.0-smoothstep(0.05,0.22,y))*(0.004/w);}
            sm*=st*uProp.z*70.0;}
     smA=clamp(sm,0.0,0.62);}
+  // 3D Raymarched Evolving Cosmic Construct (Micro-Planet, Plasma Orb, Black Hole, Crystal Tesseract, Solar Star + Shockwave!)
+  vec3 conAura=vec3(0.0);
+  if(uOnly<0.5&&uDebug==0)evalConstruct(ro,rd,tHit,L1,L2,tHit,col,a,conAura);
+  // Write exact hardware depth matching PART_PROG so 3D embers, sparks, snowflakes & shattered debris occlude pixel-perfectly!
+  {float zn=0.1,zf=16.0;
+   if(tHit<1e8){float zc=max(zn,tHit*dot(rd,fw));float nz=(zf+zn)/(zf-zn)-(2.0*zf*zn)/((zf-zn)*zc);gl_FragDepth=clamp(nz*0.5+0.5,0.0,1.0);}
+   else gl_FragDepth=1.0;}
+  // Coupled 3D Volumetric Blackbody Fire + Self-Shadowing Smoke/Dust/Frost Raymarch (in front of SDF surface up to tHit!)
+  vec3 fxCol=conAura;float fxTrans=1.0;
+  if(uFxP1.w>0.5&&uOnly<0.5){
+    vec3 fxB1=(uFxMin-ro)/safeRd,fxB2=(uFxMin+uFxSz-ro)/safeRd;
+    vec3 fxLo=min(fxB1,fxB2),fxHi=max(fxB1,fxB2);
+    float f0=max(max(fxLo.x,fxLo.y),max(fxLo.z,0.12));
+    float f1=min(min(fxHi.x,fxHi.y),min(fxHi.z,tHit));
+    if(f0<f1){
+      int md=int(uFxP1.x+0.5);float smkG=uFxP1.y;
+      vec3 sAlb=fxSmokeAlb(md);
+      // Henyey-Greenstein forward scattering phase toward key light L1
+      float cosT=dot(rd,L1),hg=0.42+0.58*(1.0-0.16)/pow(1.16-0.8*cosT,1.5);
+      float st=(f1-f0)/48.0;
+      float jt=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+uTime*17.3)*43758.5453);
+      vec3 advV=vec3(uFxP2.z*1.1,(md==6||md==17)?-0.85:(md==13?0.65:2.35),0.35);
+      for(int i=0;i<48;i++){
+        float tt=f0+st*(float(i)+jt);
+        vec3 sp=ro+rd*tt;
+        vec3 uv3=(sp-uFxMin)/uFxSz;
+        vec4 s=texture(uFxVol,uv3);
+        if(s.r+s.g+s.b+s.a>0.014){
+          // Smooth domain boundary fade so rising plumes NEVER show box edges!
+          vec3 e3=min(uv3,1.0-uv3);
+          float edgeF=smoothstep(0.0,0.10,min(e3.x,min(e3.z,1.0-uv3.y)));
+          // Multi-scale advected 3D FBM curl-turbulence carving razor-sharp licking flames & rolling smoke tendrils!
+          float nF=fxFbm3(sp*5.4-advV*uTime);
+          float nD=fxN3(sp*11.8-advV*uTime*1.45);
+          float wispF=clamp(0.32+1.22*nF-0.28*(1.0-nD),0.0,1.55);
+          float wispS=clamp(0.35+1.15*nF,0.0,1.45);
+          float dens=s.r*smkG*wispS*edgeF;
+          float temp=max(0.0,s.g*wispF-0.06*(1.0-nD))*edgeF;
+          float fuel=s.b*wispF*edgeF,dust=s.a*edgeF;
+          // Crisp electric lightning filament surge inside Storm / Olympus / Mjolnir clouds (md==4, 15, 17)
+          float bolt=(md==4||md==15)?pow(clamp(nD*nF*2.15,0.0,1.0),5.0)*smoothstep(0.08,0.40,s.r+s.b)*edgeF*2.9:((md==17)?pow(clamp(nD*nF*2.2,0.0,1.0),4.5)*smoothstep(0.10,0.45,s.b)*edgeF*3.2:0.0);
+          if(dens+temp+fuel+dust+bolt>0.012){
+            // Single-tap volumetric self-shadowing toward key light L1
+            vec3 shU=(sp+L1*0.14-uFxMin)/uFxSz;
+            float shD=all(greaterThan(shU,vec3(0.0)))&&all(lessThan(shU,vec3(1.0)))?texture(uFxVol,shU).r:0.0;
+            float litT=exp(-shD*3.2*smkG);
+            vec3 eCol=fxEmitCol(temp,fuel,dust,md)+vec3(0.75,1.45,2.45)*bolt;
+            vec3 emit=eCol*st*(md==4||md==15?2.55:3.40);
+            // Smoke scatters key light + cool sky fill + warm internal glow from nearby flames!
+            vec3 scatt=sAlb*(0.20+0.92*litT*hg*vec3(1.0,0.95,0.88)+0.24*vec3(0.72,0.82,1.0));
+            scatt+=eCol*(md==5||md==18?0.48:0.26);
+            float sig=dens*(md==5||md==18?4.6:3.8)*st;
+            float stepT=exp(-sig);
+            fxCol+=fxTrans*(emit+scatt*(1.0-stepT));
+            fxTrans*=stepT;
+            if(fxTrans<0.025)break;
+          }
+        }
+      }
+    }
+  }
   const vec3 SMK=vec3(0.88,0.86,0.97);
-  if(a>0.5){col+=gc*0.5;col=mix(col,SMK,smA);}
-  else{col=col*a+gc;a=max(a,min(1.0,glow*0.9));col=col*(1.0-smA)+SMK*smA;a=a+smA*(1.0-a);O=vec4(col,a);return;}
-  col=col/(1.0+col*uShade3.z);
-  O=vec4(col*a,a);
+  // Hue-preserving filmic fire compression so crimson/orange/violet/cyan stay deeply fiery instead of bleaching white!
+  float fxMax=max(fxCol.r,max(fxCol.g,fxCol.b));
+  vec3 fxTone=fxCol/(1.0+fxMax*0.62);
+  if(a>0.5){
+    col+=gc*0.5;col=mix(col,SMK,smA);
+    col=col/(1.0+col*uShade3.z);
+    vec3 outPremul=col*a*fxTrans+fxTone;
+    float outA=clamp(a+(1.0-a)*(1.0-fxTrans)+clamp(dot(fxTone,vec3(0.28,0.48,0.24)),0.0,0.92)*(1.0-a),0.0,1.0);
+    O=vec4(outPremul,outA);
+    return;
+  }
+  col=col*a+gc;a=max(a,min(1.0,glow*0.9));col=col*(1.0-smA)+SMK*smA;a=a+smA*(1.0-a);
+  vec3 bgPremul=col*fxTrans+fxTone;
+  float bgA=clamp(a+(1.0-a)*(1.0-fxTrans)+clamp(dot(fxTone,vec3(0.32,0.52,0.26)),0.0,0.95)*(1.0-a),0.0,1.0);
+  O=vec4(bgPremul,bgA);
 }`;
   return s.slice(0,mainIdx)+tunedMain;
 }
-// Physical finish: one post-build shader layer, isolated from simulation and effect passes.
-// Keep the stock and enhanced-sculpt paths intact; a uniform enables the finish for every existing form.
+// Codex physical finish: one post-build shader layer, isolated from simulation and effect passes.
+// Keep the stock and Gemini-only paths intact; a uniform enables the finish for every existing form.
 function buildPhysicalFS(src){
   const put=(a,b)=>{if(!src.includes(a))throw new Error('physical shader patch miss: '+a.slice(0,64));src=src.replace(a,b);};
   put('uniform int uTheme;', 'uniform float uPhysical;uniform vec4 uContact[2];\nuniform int uTheme;');
@@ -4471,14 +5695,155 @@ gl.texStorage3D(gl.TEXTURE_3D,1,gl.RG8,NX,NY,NZ);
 for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_3D,p,gl.LINEAR);
 for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_3D,p,gl.CLAMP_TO_EDGE);
 {const z=new Uint8Array(NX*NY*2);for(let k=0;k<NZ;k++)gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,k,NX,NY,1,gl.RG,gl.UNSIGNED_BYTE,z);}
+// Coupled 3D Multiphysics Volume Texture (RGBA8: R=smoke/dust, G=temp, B=fuel, A=micro-particle halo)
+const fxTex=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_3D,fxTex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+gl.texStorage3D(gl.TEXTURE_3D,1,gl.RGBA8,FX_NX,FX_NY,FX_NZ);
+for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_3D,p,gl.LINEAR);
+for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_3D,p,gl.CLAMP_TO_EDGE);
+gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,0,FX_NX,FX_NY,FX_NZ,gl.RGBA,gl.UNSIGNED_BYTE,fxPack);
+gl.activeTexture(gl.TEXTURE0);
+// Lazy GPU Instanced Depth-Occluded 3D Particle Renderer (velocity-stretched embers, sparks, ash & snowflakes!)
+let PART=null;
+function initPartProg(){
+  if(PART)return PART;
+  const pVS=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aVel;
+layout(location=2) in vec4 aMeta; // x=lifeFrac, y=temp, z=size, w=kind
+uniform vec4 uCam;uniform vec3 uCamTgt;uniform vec2 R;
+out vec2 vUV;out vec4 vMeta;
+void main(){
+  vec2 q=vec2((gl_VertexID&1)*2-1,(gl_VertexID>>1)*2-1);
+  vUV=q;vMeta=aMeta;
+  float yaw=uCam.x,el=uCam.y,F=uCam.w;
+  vec3 ro=uCamTgt+vec3(sin(yaw)*cos(el),sin(el),cos(yaw)*cos(el))*uCam.z;
+  vec3 fw=normalize(uCamTgt-ro),rt=normalize(cross(fw,vec3(0.0,1.0,0.0))),up=cross(rt,fw);
+  vec3 d=aPos-ro;
+  float zc=dot(d,fw);
+  if(zc<0.12){gl_Position=vec4(2.0,2.0,2.0,1.0);return;}
+  float xc=dot(d,rt),yc=dot(d,up);
+  // Screen-space velocity streak for glowing embers (1) & electric sparks (3), gentle elongation for tumbling leaves (5)
+  vec2 sv=vec2(dot(aVel,rt),dot(aVel,up));
+  float sp=length(sv),str=(aMeta.w==1.0||aMeta.w==3.0)?clamp(sp*1.6,1.0,4.2):(aMeta.w==5.0?1.65:1.0);
+  vec2 dir=sp>0.02?sv/sp:vec2(0.0,1.0);
+  vec2 perp=vec2(-dir.y,dir.x);
+  float sz=aMeta.z*(aMeta.w==2.0?1.15:1.0);
+  vec2 off=(dir*(q.y*str)+perp*q.x)*sz;
+  float asp=R.y/max(1.0,R.x);
+  vec2 ndc=vec2((xc+off.x)/zc*F*asp,(yc+off.y)/zc*F);
+  float zn=0.1,zf=16.0;
+  float ndcZ=(zf+zn)/(zf-zn)-(2.0*zf*zn)/((zf-zn)*zc);
+  gl_Position=vec4(ndc,ndcZ,1.0);
+}`;
+  const pFS=`#version 300 es
+precision highp float;
+in vec2 vUV;in vec4 vMeta;
+uniform int uFxMode;uniform float uTone;
+out vec4 O;
+void main(){
+  float r2=dot(vUV,vUV);if(r2>1.0)discard;
+  float lf=vMeta.x,tp=vMeta.y,kd=vMeta.w;
+  float core=exp(-r2*5.5),halo=pow(1.0-r2,2.0);
+  vec3 col=vec3(1.0);float alpha=halo*lf;
+  if(kd<0.5){ // Subtle kinetic dust / Sahara sand / granite mist / soot mote
+    if(uFxMode==12)col=vec3(0.92,0.74,0.44);
+    else if(uFxMode==4||uFxMode==11)col=vec3(0.84,0.78,0.66);
+    else if(uFxMode==10||uFxMode==13)col=vec3(0.76,0.82,0.88);
+    else col=vec3(0.34,0.30,0.28);
+    alpha=halo*0.40*lf;
+    O=vec4(col*alpha,alpha);
+    return;
+  }else if(kd<1.5){ // Purely additive incandescent thermal ember (never darkens flames behind it!)
+    if(uFxMode==2||uFxMode==10)col=mix(vec3(0.75,0.18,1.55),vec3(1.85,1.15,2.45),core*tp);
+    else if(uFxMode==3)col=mix(vec3(0.20,0.95,1.75),vec3(1.65,2.25,2.55),core*tp);
+    else if(uFxMode==18)col=mix(vec3(0.10,1.35,0.95),vec3(2.15,1.85,0.62),core*tp); // Anubis Duat emerald-gold
+    else col=mix(vec3(1.35,0.26,0.02),vec3(2.45,1.75,0.55),core*tp);
+    alpha=(core*0.95+halo*0.40)*lf;
+    col=col/(1.0+col*uTone*0.75);
+    O=vec4(col*alpha,0.0);
+    return;
+  }else if(kd<2.5){ // Delicate 6-point crystalline snowflake
+    float ang=atan(vUV.y,vUV.x);
+    float star=smoothstep(0.62,0.14,length(vUV)*(0.80+0.32*cos(ang*6.0)));
+    col=vec3(0.88,0.96,1.08)*(0.75+0.55*star);
+    alpha=(star*0.82+halo*0.26)*lf;
+    col=col/(1.0+col*uTone);
+    O=vec4(col*alpha,alpha*0.62);
+    return;
+  }else if(kd<3.5){ // Purely additive electric / plasma / Zephyr spark streak
+    if(uFxMode==4||uFxMode==15||uFxMode==17)col=mix(vec3(0.40,0.84,1.85),vec3(2.35,2.45,2.75),core);
+    else if(uFxMode==14)col=mix(vec3(0.45,1.25,1.95),vec3(2.15,2.30,2.45),core);
+    else col=mix(vec3(0.24,1.15,2.05),vec3(2.05,2.38,2.58),core);
+    alpha=(core*1.0+halo*0.42)*lf;
+    col=col/(1.0+col*uTone*0.75);
+    O=vec4(col*alpha,0.0);
+    return;
+  }else if(kd<4.5){ // Bioluminescent firefly / sacred harvest pollen / golden Ka-soul / wisdom stardust orb!
+    if(uFxMode==13)col=mix(vec3(0.55,1.35,0.24),vec3(1.85,2.35,0.95),core); // Woodland golden-emerald firefly
+    else if(uFxMode==16)col=mix(vec3(0.42,0.98,1.95),vec3(2.35,2.05,1.05),core); // Athena/Goddess sapphire-gold stardust
+    else col=mix(vec3(1.35,0.88,0.18),vec3(2.45,2.15,1.15),core); // Lugh/Ra/Hermes/Anubis golden solar/Ka mote
+    alpha=(core*0.95+halo*0.52)*lf;
+    col=col/(1.0+col*uTone*0.70);
+    O=vec4(col*alpha,0.0);
+    return;
+  }else if(kd<5.5){ // Tumbling botanical leaf SDF (golden-green birch leaf for Woodland, silvery-sage olive leaf for Athena!)
+    float leaf=1.0-smoothstep(0.32,0.72,abs(vUV.x)*1.45+vUV.y*vUV.y*0.85);
+    if(leaf<0.02)discard;
+    float vein=1.0-0.25*smoothstep(0.12,0.0,abs(vUV.x));
+    col=(uFxMode==16?vec3(0.52,0.64,0.44):vec3(0.62,0.78,0.24))*vein*(0.78+0.28*vUV.y);
+    alpha=leaf*0.86*lf;
+    O=vec4(col*alpha,alpha);
+    return;
+  }else{ // 3D Shaded Tumbling Rigid-Body Fracture Debris Chunk (6=jagged molten asteroid, 7=crystal shard, 8=plasma fragment!)
+    float cA=cos(lf),sA=sin(lf);
+    vec2 rv=mat2(cA,-sA,sA,cA)*vUV;
+    float ang=atan(rv.y,rv.x),rr=length(rv);
+    float polyR=(kd>6.5&&kd<7.5)?(0.68+0.18*cos(ang*4.0)):(0.72+0.13*sin(ang*3.0+1.1)+0.09*cos(ang*5.0-0.6)+0.04*sin(ang*7.0));
+    if(rr>polyR)discard;
+    float rNorm=rr/max(0.05,polyR);
+    float nz=sqrt(max(0.04,1.0-rNorm*rNorm*0.88));
+    vec3 n=normalize(vec3(rv.x*1.35+0.22*sin(ang*3.0),rv.y*1.35+0.22*cos(ang*5.0),nz));
+    float nl=max(dot(n,normalize(vec3(-0.5,0.75,0.5))),0.0);
+    float sp=pow(max(dot(n,normalize(vec3(-0.3,0.6,0.8))),0.0),36.0);
+    if(kd<6.5){ // Shattered Micro-Planet jagged 3D basalt asteroid with glowing interior magma cracks!
+      float crk=smoothstep(0.62,0.92,1.0-abs(sin(rv.x*6.5+rv.y*4.5)));
+      vec3 rock=mix(vec3(0.16,0.14,0.13),vec3(0.36,0.30,0.26),nl);
+      col=rock+vec3(2.35,0.62,0.06)*crk*tp*1.25+vec3(1.85,0.45,0.04)*smoothstep(0.65,1.0,rNorm)*tp*0.55;
+    }else if(kd<7.5){ // Shattered Crystal Tesseract shimmering faceted prism shard!
+      col=mix(vec3(0.42,0.28,0.95),vec3(0.35,0.95,1.25),0.5+0.5*n.x)*(0.35+0.85*nl)+vec3(1.4)*sp*1.2;
+    }else{ // Shattered Plasma Singularity glowing golden-cyan containment fragment!
+      col=vec3(0.95,0.75,0.32)*(0.30+0.85*nl)+vec3(0.35,1.45,2.25)*tp*0.85+vec3(1.0)*sp;
+    }
+    col=col/(1.0+col*uTone);
+    float aD=smoothstep(polyR,polyR-0.08,rr)*min(1.0,tp*3.5);
+    O=vec4(col*aD,aD);
+    return;
+  }
+}`;
+  const pr=gl.createProgram();
+  gl.attachShader(pr,sh(gl.VERTEX_SHADER,pVS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,pFS));gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));
+  const vao=gl.createVertexArray(),vbo=gl.createBuffer();
+  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+  gl.bufferData(gl.ARRAY_BUFFER,fxInstData.byteLength,gl.DYNAMIC_DRAW);
+  const stride=10*4;
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,stride,0);gl.vertexAttribDivisor(0,1);
+  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,stride,12);gl.vertexAttribDivisor(1,1);
+  gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,4,gl.FLOAT,false,stride,24);gl.vertexAttribDivisor(2,1);
+  gl.bindVertexArray(null);
+  PART={pr,vao,vbo,uCam:gl.getUniformLocation(pr,'uCam'),uCamTgt:gl.getUniformLocation(pr,'uCamTgt'),R:gl.getUniformLocation(pr,'R'),uFxMode:gl.getUniformLocation(pr,'uFxMode'),uTone:gl.getUniformLocation(pr,'uTone')};
+  return PART;
+}
 function useProg(god,tuned){const k=(tuned?2:0)+(god?1:0);if(!PROG[k])PROG[k]=mkProg(god,tuned);if(CUR!==PROG[k]){CUR=PROG[k];gl.useProgram(CUR.pr);}
-  if(!CUR.ready){CUR.ready=true;gl.uniform1i(U('uVol'),0);gl.uniform3fv(U('uVMin'),VMIN);gl.uniform3fv(U('uVSz'),VSZ);}}
+  if(!CUR.ready){CUR.ready=true;gl.uniform1i(U('uVol'),0);gl.uniform3fv(U('uVMin'),VMIN);gl.uniform3fv(U('uVSz'),VSZ);
+    if(tuned){gl.uniform1i(U('uFxVol'),1);gl.uniform3fv(U('uFxMin'),FX_MIN);gl.uniform3fv(U('uFxSz'),FX_SZ);}}}
 useProg(false,false);
 function uploadPrims(){const PA=new Float32Array(NP*4),PB=new Float32Array(NP*4),PI=new Float32Array(NP*4);
   PRIMS.forEach((P,i)=>{PA.set([P.a[0],P.a[1],P.a[2],P.r1],i*4);PB.set([P.b[0],P.b[1],P.b[2],P.r2],i*4);PI.set([P.t,P.bone,P.k,P.m],i*4);});
   gl.uniform4fv(U('uPA'),PA);gl.uniform4fv(U('uPB'),PB);gl.uniform4fv(U('uPI'),PI);}
 uploadPrims();PROG[0].body='oni';PROG[0].morphRev=morphRev;
-const SHADER_KEYS=['fluidIso','fluidScale','fluidBlend','skinBlend','pumpGain','aoStrength','specGain','fresnelGain','sssGain','envGain','glitterGain','glowGain','toneMap','keyAz','keyEl','fillAz','fillEl','fillGain','camYaw','camEl','camDist','camFocal','camTx','camTy','camTz','debugMode'];
+const SHADER_KEYS=['fluidIso','fluidScale','fluidBlend','skinBlend','pumpGain','aoStrength','specGain','fresnelGain','sssGain','envGain','glitterGain','glowGain','toneMap','keyAz','keyEl','fillAz','fillEl','fillGain','camYaw','camEl','camDist','camFocal','camTx','camTy','camTz','debugMode','fxMode','fxEmitter','fxIntensity','fxBuoyancy','fxVorticity','fxSmoke','fxTurbulence','fxWindX','fxParticles','fxLight','fxConstruct','fxConstructRate','fxConstructScale'];
 function isThemeCustomized(k){const T=THEMES[k],D=THEMES_DEF[k];if(!T||!D)return false;
   for(const c of THEME_COLS)for(let j=0;j<3;j++)if(Math.abs(T[c][j]-D[c][j])>1e-5)return true;return false;}
 function needsTuned(){
@@ -4583,6 +5948,13 @@ function draw(gateOnly){
       {const w=bonePt(b,(T.id>=15||CFG.fPhysical)?themeBindPt(b,q):q);D.push(w[0]+LAG[BI[b]*3],w[1]+LAG[BI[b]*3+1],w[2]+LAG[BI[b]*3+2]);}
     gl.uniform3fv(U('uDrs'),D);}
   if(tuned){
+    const conKind=conEffectiveKind();
+    const fxOn=((CFG.fxMode>0||conKind>0)&&!drawOnly)?1:0;
+    if(fxOn){
+      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_3D,fxTex);
+      if(fxDirty){gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,0,FX_NX,FX_NY,FX_NZ,gl.RGBA,gl.UNSIGNED_BYTE,fxPack);fxDirty=false;}
+      gl.activeTexture(gl.TEXTURE0);
+    }
     gl.uniform1f(U('uThemeCustom'),isThemeCustomized(themeName)?1:0);
     gl.uniform4f(U('uCam'),CFG.camYaw,CFG.camEl,CFG.camDist,CFG.camFocal);gl.uniform3f(U('uCamTgt'),CFG.camTx,CFG.camTy,CFG.camTz);
     gl.uniform3fv(U('uL1'),lightL1);gl.uniform3fv(U('uL2'),lightL2);
@@ -4601,12 +5973,42 @@ function draw(gateOnly){
     gl.uniform4f(U('uMorph2'),CFG.fSkinMat,CFG.fOutfit,CFG.mTendon,CFG.mPillBlend);
     gl.uniform4f(U('uMorph3'),CFG.fDivineAura,CFG.fInkOutline,CFG.mVascular,CFG.mChestShape);
     gl.uniform4fv(U('uExt1'),EXT1);gl.uniform4fv(U('uExt2'),EXT2);gl.uniform4fv(U('uExt3'),EXT3);
+    const fxStyle=fxEffectiveStyle()||(conKind===1?3:(conKind===2||conKind===5?1:(conKind===4?16:5)));
+    gl.uniform4f(U('uFxP1'),fxStyle,CFG.fxSmoke,CFG.fxLight,fxOn);
+    gl.uniform4f(U('uFxP2'),CFG.fxIntensity,CFG.fxParticles,CFG.fxWindX,CFG.fxTurbulence);
+    gl.uniform4f(U('uCon1'),CON.pos[0],CON.pos[1],CON.pos[2],CON.r);
+    gl.uniform4f(U('uCon2'),conKind,CON.age,CON.instab,CON.spin);
+    gl.uniform4f(U('uCon3'),CON.shockPos[0],CON.shockPos[1],CON.shockPos[2],CON.shockR);
     gl.uniform1i(U('uDebug'),CFG.debugMode|0);
   }
   gl.uniform4f(U('uGate'),SCENE.x,SCENE.y,SCENE.z,SCENE.draw?1:0);gl.uniform1f(U('uOnly'),drawOnly?1:0);
   gl.uniform2f(U('R'),cv.width,cv.height);gl.uniform1f(U('uTime'),simT);
-  gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.BLEND);
+  gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);
+  const drawParts=(tuned&&(CFG.fxMode>0||CFG.fxConstruct>0)&&CFG.fxParticles>0.01&&fxActiveParts>0&&!drawOnly&&CFG.debugMode===0);
+  if(drawParts){
+    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.ALWAYS);gl.depthMask(true);
+    gl.clearDepth(1.0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  }else{
+    gl.disable(gl.DEPTH_TEST);gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+  gl.disable(gl.BLEND);
   gl.drawArrays(gl.TRIANGLES,0,3);
+  if(drawParts){
+    const P=initPartProg();
+    gl.useProgram(P.pr);gl.bindVertexArray(P.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER,P.vbo);
+    gl.bufferSubData(gl.ARRAY_BUFFER,0,fxInstData.subarray(0,fxActiveParts*10));
+    gl.uniform4f(P.uCam,CFG.camYaw,CFG.camEl,CFG.camDist,CFG.camFocal);
+    gl.uniform3f(P.uCamTgt,CFG.camTx,CFG.camTy,CFG.camTz);
+    gl.uniform2f(P.R,cv.width,cv.height);
+    gl.uniform1i(P.uFxMode,fxEffectiveStyle()||(conEffectiveKind()===1?3:1));
+    gl.uniform1f(P.uTone,CFG.toneMap);
+    gl.depthFunc(gl.LEQUAL);gl.depthMask(false);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,fxActiveParts);
+    gl.bindVertexArray(null);gl.disable(gl.BLEND);gl.depthMask(true);gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(CUR.pr);
+  }
   lastDrawMs=performance.now()-t0;
 }
 // ═════════════════════════════════ ROWS ═════════════════════════════════
@@ -4889,16 +6291,18 @@ resetSim();
 // explode!: throw every particle outward from the chest (the reaction row then lets them fly, gathers and reforms them)
 function burst(speed){const c=bonePt('chest',[0,0.08,0.02]);
   for(let i=0;i<N;i++){let dx=px[i]-c[0],dy=py[i]-c[1],dz=pz[i]-c[2];const L=Math.hypot(dx,dy,dz)+1e-4,k=speed*(0.55+0.9*SPARK[i]);
-    vx[i]+=dx/L*k;vy[i]+=dy/L*k*0.8+0.35*speed;vz[i]+=dz/L*k;}}
+    vx[i]+=dx/L*k;vy[i]+=dy/L*k*0.8+0.35*speed;vz[i]+=dz/L*k;}
+  fxShockBurst(c[0],c[1],c[2],1.45);}
 function poke(s){s=s||1;WOB.v-=3.4*s;const c=bonePt('chest',[0,0.10,0]);
-  for(let i=0;i<N;i++){if(SE[i]<0.5)continue;const dx=px[i]-c[0],dy=py[i]-c[1],dz=pz[i]-c[2],d=Math.hypot(dx,dy,dz)+1e-3,k=0.5*s/d;vx[i]+=dx*k;vy[i]+=dy*k;vz[i]+=dz*k;}}
+  for(let i=0;i<N;i++){if(SE[i]<0.5)continue;const dx=px[i]-c[0],dy=py[i]-c[1],dz=pz[i]-c[2],d=Math.hypot(dx,dy,dz)+1e-3,k=0.5*s/d;vx[i]+=dx*k;vy[i]+=dy*k;vz[i]+=dz*k;}
+  fxShockBurst(c[0],c[1],c[2],0.85*s);}
 return {setTheme,themeState,THEMES,getThemeColors,setThemeColors,resetThemeColors,
   getParams,getDefaultParams,setParams,resetParams,getParamSchema,setCamera,resetCamera,setFaceOverride,clearFaceOverride,getFaceOverride,
   _dev:{neutral,addR,computeBones,affApply,BI,BDEF,clonePose},N,NP,NB,G,ROWS,LOOP,STEPS,COLS,DT,step,stepBlend,draw,resetSim,setSize,canvas:cv,gl,poke,burst,REACT_DUR,FIDGET_DUR,LOOK,FX,
-  rowPose,simulate:physics,mixPose,clonePose,setFrameAccel:(ax,ay)=>{FAX=ax;FAY=ay;},drawGate,SCENE,GX,GZ,POSTX,FLOOR,CAMR,CAMU,
+  rowPose,simulate:physics,mixPose,clonePose,setFrameAccel:(ax,ay)=>{FAX=ax;FAY=ay;},drawGate,SCENE,GX,GZ,POSTX,FLOOR,CAMR,CAMU,fxReset,fxShockBurst,conDetonate,conSetAge,conState,
   setScene:o=>{Object.assign(SCENE,o);},
   setHook:f=>{HOOK=f;},
-  stats:()=>({nAct,simT:+simT.toFixed(2),fluidBox,simMs:+lastSimMs.toFixed(2),drawMs:+lastDrawMs.toFixed(2),uploadBytes:lastUploadBytes,theme:themeName,rho0:+RHO0.toFixed(2)}),
+  stats:()=>({nAct,simT:+simT.toFixed(2),fluidBox,simMs:+lastSimMs.toFixed(2),drawMs:+lastDrawMs.toFixed(2),fxMs:+lastFxMs.toFixed(2),fxParts:fxActiveParts,uploadBytes:lastUploadBytes,theme:themeName,rho0:+RHO0.toFixed(2)}),
   _dbg:{px,py,pz,TX,TY,TZ,S,SE,COH,LAG,FX,PRIMS,BDEF,RHO0:()=>RHO0,CFG}};
 }
 if(typeof window!=='undefined')window.createPetEngine=createPetEngine;
