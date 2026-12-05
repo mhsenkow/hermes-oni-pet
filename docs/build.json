@@ -1,0 +1,11 @@
+{
+  "installedSourceCommit": "74e6a1db71064239b22c44d58f9d67ec1c739350",
+  "forms": 21,
+  "notes": "Engine and live adapter match the installed build except release-neutral comments. The public workbench enables the sculpted finish at startup.",
+  "sha256": {
+    "live/engine14.js": "0d0f9ddf43651b59f964b3342241fa89be93a16468258309fb98982f3e6e506b",
+    "live/live14.js": "0021ef2336de52b5b76b2556c0b16cae2e653805c7222a8a92007f47ed6b659a",
+    "explore.html": "515acce37780904e5789941285a508bde97fcdd563998fecd86f7f0e15f11fdd",
+    "tuner.html": "c76b811538c6c17fe9e047503624968017b7a1eee51ec3f4fff9c9ebb2838bde"
+  }
+}

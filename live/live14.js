@@ -155,14 +155,19 @@ function petWorkerMain(){
       if(m.t==='init'){
         cv=new OffscreenCanvas(m.w||192,m.h||208);
         cv.addEventListener&&cv.addEventListener('webglcontextlost',()=>self.postMessage({t:'err',err:'webgl context lost'}));
-        E=createPetEngine(cv,{live:true});D=createPetDirector(E);self.postMessage({t:'ready'});return;}
+        E=createPetEngine(cv,{live:true});if(m.physical)E.setParams({fEnhance:true,fPhysical:true});D=createPetDirector(E);self.postMessage({t:'ready'});return;}
       if(m.t==='frame'){
         const t0=performance.now();D.input(m);const n=D.advance(m.dt);E.setSize(m.w,m.h);E.draw();
         const bmp=cv.transferToImageBitmap();
-        self.postMessage({t:'bmp',bmp,ms:performance.now()-t0,steps:n,st:D.state(),ev:D.drain()},[bmp]);return;}
+        self.postMessage({t:'bmp',bmp,ms:performance.now()-t0,steps:n,st:D.state(),physical:E.getParams().fPhysical,ev:D.drain()},[bmp]);return;}
       if(m.t==='gate'){
         if(m.theme&&E.setTheme)E.setTheme(m.theme);const keep=Object.assign({},E.SCENE);E.setScene({draw:true,x:E.GX,y:0,z:E.GZ});E.setSize(m.w,m.h);E.drawGate();
-        const bmp=cv.transferToImageBitmap();E.setScene(keep);self.postMessage({t:'gatebmp',bmp,theme:m.theme||'oni'},[bmp]);return;}
+        const bmp=cv.transferToImageBitmap();E.setScene(keep);self.postMessage({t:'gatebmp',bmp,theme:m.theme||'oni',physical:m.physical},[bmp]);return;}
+      if(m.t==='params'){
+        if(m.reset){E.resetParams&&E.resetParams();if(m.resetColors&&E.resetThemeColors)E.resetThemeColors();}
+        if(m.patch&&E.setParams)E.setParams(m.patch);
+        if(m.themeColors&&E.setThemeColors)for(const k in m.themeColors)E.setThemeColors(k,m.themeColors[k]);
+        return;}
     }catch(err){self.postMessage({t:'err',err:String(err&&err.stack||err)});}
   };
 }
@@ -177,6 +182,9 @@ function petWorkerMain(){
   const PRIMARY=!new URLSearchParams(location.search).get('win');
   const known=new WeakMap(),ctrls=new Map();api.ctrls=ctrls;
   let deaths=0,workerURL=null;
+  const FINISH_KEY='dyad.petPhysical.v1';let physical=true;
+  try{physical=localStorage.getItem(FINISH_KEY)!=='0';}catch(e){}
+  const saveFinish=value=>{physical=!!value;try{localStorage.setItem(FINISH_KEY,physical?'1':'0');}catch(e){}};
   // camera of the engine (yaw −0.5, elevation 0.15, focal 3.04 at distance 3): screen axes in world space
   const CAMR=[Math.cos(-0.5),0,-Math.sin(-0.5)];
   const CAMU=(()=>{const y=-0.5,e=0.15,d=[Math.sin(y)*Math.cos(e),Math.sin(e),Math.cos(y)*Math.cos(e)],f=[-d[0],-d[1],-d[2]],r=CAMR;
@@ -215,13 +223,15 @@ function petWorkerMain(){
   // ════════════════ the gate: a separate, draggable object in the main window ════════════════
   const GATE_KEY='dyad.petGate.v1';
   const gate={cv:null,ctx:null,pos:null,w:0,h:0,mask:null,maskW:0,maskH:0,shown:false,drag:null,wantImg:true,busy:false,lastLive:0,fx:null,theme:null};
-  // Themes (oni = his default look; the rest is a pantheon of gods). Chosen from the pet menu, saved
+  // Themes (Oni is the default look). Chosen from the pet menu, saved
   // across launches. The menu shows them as a compact grid of short names; the full name is the tooltip.
-  const THEME_KEY='dyad.petTheme.v1',THEME_LABELS={oni:'Oni',lugh:'Lugh',ra:'Ra',woodland:'Woodland',hermes:'Hermes',zeus:'Zeus',athena:'Athena',thor:'Thor',anubis:'Anubis',poseidon:'Poseidon',cernunnos:'Cernunnos',amaterasu:'Amaterasu',shiva:'Shiva',freyja:'Freyja',quetzalcoatl:'Quetzalcoatl'};
+  const THEME_KEY='dyad.petTheme.v1',THEME_LABELS={oni:'Oni',lugh:'Lugh',ra:'Ra',woodland:'Woodland',hermes:'Hermes',zeus:'Zeus',athena:'Athena',thor:'Thor',anubis:'Anubis',poseidon:'Poseidon',cernunnos:'Cernunnos',amaterasu:'Amaterasu',shiva:'Shiva',freyja:'Freyja',quetzalcoatl:'Quetzalcoatl',ganesha:'Ganesha',isis:'Isis',wukong:'Sun Wukong',odin:'Odin',inanna:'Inanna',shango:'Shango'};
   const THEME_TITLES={oni:'Oni · vermilion shrine',lugh:'Lugh Lámhfhada · standing stones',ra:'Ra · pylon of the sun',woodland:'Anishinaabe-inspired woodland guardian',
     hermes:'Hermes · herms at the crossroads',zeus:'Zeus · temple of Olympia',athena:'Athena · Ionic porch, owl and olive',thor:'Thor · timber gate',anubis:'Anubis · shrine of the jackal',
     poseidon:'Greek · Poseidon · tidal colonnade',cernunnos:'Celtic · Cernunnos · antlered grove',amaterasu:'Japanese · Amaterasu · dawn and mirror',
-    shiva:'Hindu · Shiva · Himalayan stone arch',freyja:'Norse · Freyja · falcon hall and cats',quetzalcoatl:'Mesoamerican · Quetzalcoatl · feathered serpent portal'};
+    shiva:'Hindu · Shiva · Himalayan stone arch',freyja:'Norse · Freyja · falcon hall and cats',quetzalcoatl:'Mesoamerican · Quetzalcoatl · feathered serpent portal',
+    ganesha:'Hindu · Ganesha · lotus doorway',isis:'Egyptian · Isis · winged papyrus portal',wukong:'Chinese · Sun Wukong · cloud mountain',
+    odin:'Norse · Odin · raven hall',inanna:'Mesopotamian · Inanna · lapis lion gate',shango:'Yoruba · Shango · thunder court'};
   let theme='oni';try{const t=localStorage.getItem(THEME_KEY);if(t&&Object.prototype.hasOwnProperty.call(THEME_LABELS,t))theme=t;}catch(e){}
   try{const s=JSON.parse(localStorage.getItem(GATE_KEY)||'null');if(s&&isFinite(s.x)&&isFinite(s.y))gate.pos={x:s.x,y:s.y};}catch(e){}
   function gateEnsure(rect){
@@ -318,7 +328,7 @@ function petWorkerMain(){
         const w=this.worker=new Worker(workerURL);
         w.onmessage=e=>this.onMsg(e.data);
         w.onerror=e=>{e.preventDefault&&e.preventDefault();this.fail('worker: '+(e.message||'error'));};
-        w.postMessage({t:'init',w:192,h:208});
+        w.postMessage({t:'init',w:192,h:208,physical});
         this.mode='worker';
         this.readyTimer=setTimeout(()=>{if(!this.ready)this.fail('worker timeout');},5000);
       }catch(err){this.inline(String(err));}
@@ -326,7 +336,7 @@ function petWorkerMain(){
     inline(why){
       if(this.worker){try{this.worker.terminate();}catch(e){}this.worker=null;}
       api.errors.push('fallback to main thread: '+why);
-      try{this.E=createPetEngine(document.createElement('canvas'),{live:true});this.D=createPetDirector(this.E);
+      try{this.E=createPetEngine(document.createElement('canvas'),{live:true});if(physical)this.E.setParams({fEnhance:true,fPhysical:true});this.D=createPetDirector(this.E);
         this.mode='inline';this.ready=true;this.pending=false;this.gatePending=false;}
       catch(err){this.kill('engine failed: '+err);}
     }
@@ -345,8 +355,8 @@ function petWorkerMain(){
     onMsg(m){
       if(m.t==='ready'){this.ready=true;clearTimeout(this.readyTimer);return;}
       if(m.t==='err'){this.fail(m.err);return;}
-      if(m.t==='gatebmp'){this.gatePending=false;if((m.theme||'oni')===theme){gateSetImage(m.bmp);gate.theme=theme;}m.bmp.close&&m.bmp.close();return;}
-      if(m.t==='bmp'){this.pending=false;this.ms=this.ms?this.ms*0.9+m.ms*0.1:m.ms;this.st=m.st;
+      if(m.t==='gatebmp'){this.gatePending=false;if((m.theme||'oni')===theme&&m.physical===physical){gateSetImage(m.bmp);gate.theme=theme;}m.bmp.close&&m.bmp.close();return;}
+      if(m.t==='bmp'){this.pending=false;this.ms=this.ms?this.ms*0.9+m.ms*0.1:m.ms;this.st=m.st;this.finish=m.physical;
         if(!this.dead&&this.cv.isConnected)this.blit(m.bmp);
         m.bmp.close&&m.bmp.close();this.events(m.ev);}
     }
@@ -377,7 +387,7 @@ function petWorkerMain(){
       // the gate image (rendered by the same engine, same camera) — once per size
       if(PRIMARY&&this.live){gateEnsure(r);
         if((gate.wantImg||gate.theme!==theme)&&!this.gatePending){
-          if(this.mode==='worker'){this.gatePending=true;this.worker.postMessage({t:'gate',w:rw,h:rh,theme});}
+          if(this.mode==='worker'){this.gatePending=true;this.worker.postMessage({t:'gate',w:rw,h:rh,theme,physical});}
           else{try{if(this.E.setTheme)this.E.setTheme(theme);const keep=Object.assign({},this.E.SCENE);this.E.setScene({draw:true,x:GX,y:0,z:GZ});this.E.setSize(rw,rh);this.E.drawGate();gateSetImage(this.E.canvas);gate.theme=theme;this.E.setScene(keep);}catch(e){}}
           return;}
         if(!gate.pos&&!gate.wantImg&&now-this.liveSince>1500&&!this.askedFirst){this.askedFirst=true;this.summon=1;}}
@@ -401,7 +411,7 @@ function petWorkerMain(){
       this.poke=0;this.summon=0;this.act=null;this.react=null;this.fidget=null;
       if(this.mode==='worker'){this.pending=true;this.pendingAt=now;this.worker.postMessage(msg);}
       else{const t0=performance.now();
-        try{this.D.input(msg);this.D.advance(dt);this.E.setSize(msg.w,msg.h);this.E.draw();this.blit(this.E.canvas);this.st=this.D.state();this.events(this.D.drain());}
+        try{this.D.input(msg);this.D.advance(dt);this.E.setSize(msg.w,msg.h);this.E.draw();this.blit(this.E.canvas);this.st=this.D.state();this.finish=this.E.getParams().fPhysical;this.events(this.D.drain());}
         catch(err){this.kill('frame: '+err);}
         this.ms=this.ms?this.ms*0.9+(performance.now()-t0)*0.1:performance.now()-t0;}
     }
@@ -438,6 +448,7 @@ function petWorkerMain(){
     const w=function(el,done){if(liveIn(el)||(performance.now()-menuAt<600&&anyLive())){if(done)setTimeout(done,0);return;}return fx.apply(this,arguments);};
     w.__live=true;window.__dyadFx=w;};
   const onMenu=e=>{const b=e.target&&e.target.closest&&e.target.closest('#__shrineMenu button');if(!b||!anyLive())return;
+    if(b.dataset.liveExtra==='finish'){e.stopPropagation();api.finish(!physical);if(window.__shrineClose)window.__shrineClose();return;}
     if(b.dataset.theme){e.stopPropagation();api.theme(b.dataset.theme);if(window.__shrineClose)window.__shrineClose();else{const m=b.closest('#__shrineMenu');if(m)m.remove();}return;}
     const k=(b.textContent||'').replace(/[^a-z]/gi,'').toLowerCase();wrapFx();menuAt=performance.now();
     for(const c of ctrls.values()){if(!c||!c.live||c.dead)continue;if(k==='poke')c.poke=1;else if(k)c.react=k;}
@@ -446,7 +457,7 @@ function petWorkerMain(){
       P.animate=function(){if(liveIn(this))return {cancel(){},finish(){},onfinish:null};return oa.apply(this,arguments);};
       setTimeout(()=>{P.animate=oa;},0);}};
   addEventListener('click',onMenu,true);
-  // Keep the shrine menu on screen and next to him (placed spatially relative to the pet). The menu places itself once at creation with a guessed 140 px width;
+  // Keep the shrine menu on screen and next to the pet. Its initial width is estimated;
   // its real size settles later (web fonts). Like a context menu, open from the click point on him and flip left/up
   // when there's no room, then re-place as the size settles. Scrolls if taller than the window.
   let ctxAt={x:0,y:0,t:-1e9};
@@ -473,7 +484,9 @@ function petWorkerMain(){
     grid.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;';m.appendChild(grid);
     for(const [k,l] of Object.entries(THEME_LABELS)){const b=add((theme===k?'✓ ':'')+l,'theme',grid);b.dataset.theme=k;b.title=THEME_TITLES[k]||l;
       b.style.padding='3px 7px';b.style.textAlign='center';b.style.whiteSpace='nowrap';b.style.overflow='hidden';b.style.textOverflow='ellipsis';b.setAttribute('aria-pressed',String(theme===k));
-      if(theme===k){b.dataset.cur='1';b.style.background='rgba(255,255,255,0.07)';}}};
+      if(theme===k){b.dataset.cur='1';b.style.background='rgba(255,255,255,0.07)';}}
+    const finish=add((physical?'✓ ':'')+'Sculpted finish','finish');finish.setAttribute('aria-pressed',String(physical));
+    finish.title='Cohesive anatomy, satin skin, responsive eyes and grounded feet';};
   const onMenuAdded=recs=>{for(const r of recs)for(const n of r.addedNodes)if(n&&n.id==='__shrineMenu'){const m=n;
     addLiveButtons(m);placeMenu(m);requestAnimationFrame(()=>requestAnimationFrame(()=>placeMenu(m)));
     if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>placeMenu(m)).catch(()=>{});
@@ -490,5 +503,19 @@ function petWorkerMain(){
   // Discovery for Hermes: do not guess theme names or mutate the internal menu catalogue.
   api.themes=()=>Object.entries(THEME_LABELS).map(([name,label])=>({name,label,title:THEME_TITLES[name]}));
   api.fidget=v=>{for(const c of ctrls.values())if(c&&c.live)c.fidget=v;};   // 0 stretch, 1 look around, 2 shadow-box, 3 head scratch (next idle moment)
-  api.status=()=>[...ctrls.values()].filter(Boolean).map(c=>({mode:c.mode,live:c.live,dead:c.dead,row:c.row,st:c.st,ms:+c.ms.toFixed(2),blitMs:+(c.blitMs||0).toFixed(2),frames:c.frames}));
+  const sendParams=msg=>{for(const c of ctrls.values()){if(!c||c.dead)continue;
+    if(c.mode==='worker'&&c.worker)c.worker.postMessage(msg);
+    else if(c.E){if(msg.reset){c.E.resetParams&&c.E.resetParams();if(msg.resetColors&&c.E.resetThemeColors)c.E.resetThemeColors();}
+      if(msg.patch&&c.E.setParams)c.E.setParams(msg.patch);
+      if(msg.themeColors&&c.E.setThemeColors)for(const k in msg.themeColors)c.E.setThemeColors(k,msg.themeColors[k]);}}};
+  api.finish=value=>{if(value===undefined)return physical;if(typeof value!=='boolean')return false;
+    saveFinish(value);sendParams({t:'params',patch:{fEnhance:value,fPhysical:value}});gate.wantImg=true;return true;};
+  const onFinishStorage=e=>{if(e.key===FINISH_KEY){physical=e.newValue!=='0';sendParams({t:'params',patch:{fEnhance:physical,fPhysical:physical}});gate.wantImg=true;}};
+  addEventListener('storage',onFinishStorage);
+  const teardownFinish=api.teardown;api.teardown=()=>{removeEventListener('storage',onFinishStorage);teardownFinish();};
+  api.params=patch=>{if(!patch||typeof patch!=='object')return false;if(Object.prototype.hasOwnProperty.call(patch,'fPhysical'))saveFinish(patch.fPhysical);
+    sendParams({t:'params',patch});gate.wantImg=true;return true;};
+  api.themeColors=(name,colors)=>{if(!name||!colors)return false;sendParams({t:'params',themeColors:{[name]:colors}});gate.wantImg=true;return true;};
+  api.resetParams=()=>{saveFinish(false);sendParams({t:'params',reset:true,resetColors:true});gate.wantImg=true;return true;};
+  api.status=()=>[...ctrls.values()].filter(Boolean).map(c=>({mode:c.mode,live:c.live,dead:c.dead,row:c.row,st:c.st,physical:c.finish,ms:+c.ms.toFixed(2),blitMs:+(c.blitMs||0).toFixed(2),frames:c.frames}));
 })();

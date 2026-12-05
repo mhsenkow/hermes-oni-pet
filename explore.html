@@ -23,13 +23,13 @@
   h1 small{color:#9b93b5;font-weight:400;font-size:14px;margin-left:10px}
   p.sub{color:#9b93b5;margin:6px 0 0;max-width:72ch}
   main{display:flex;gap:26px;flex-wrap:wrap;max-width:1080px;margin:14px auto 40px;padding:0 26px}
-  #stage{flex:1 1 420px;min-width:340px}
+  #stage{flex:1 1 420px;min-width:0;width:100%}
   canvas{width:100%;aspect-ratio:1/1.02;border-radius:14px;
     background:radial-gradient(60% 55% at 50% 38%,#241d38 0%,#120e1e 75%);
     box-shadow:0 12px 40px #000a, inset 0 0 0 1px #ffffff12;cursor:pointer;display:block;
     touch-action:none;user-select:none;-webkit-user-select:none}
   #hud{display:flex;justify-content:space-between;color:#9b93b5;font-size:13px;padding:8px 4px 0}
-  #panel{flex:1 1 300px;max-width:420px}
+  #panel{flex:1 1 300px;min-width:0;max-width:420px}
   h2{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:#7d7499;margin:20px 0 8px}
   h2:first-child{margin-top:0}
   .grid{display:flex;flex-wrap:wrap;gap:6px}
@@ -65,24 +65,37 @@
     <div class="grid" style="margin-top:16px">
       <button class="dice" id="auto">🎲 explore — surprise me</button>
       <button id="gateBtn" class="on">⛩ gate</button>
+      <button id="finishBtn" class="on" aria-pressed="true">Sculpted finish</button>
       <button id="shot">📸 save frame</button>
     </div>
+    <p class="hint"><a href="tuner.html">Open the sculpting workbench</a> to experiment with anatomy, skeleton proportions, materials and morph presets.</p>
     <p class="hint">Click him to poke · double-click = summon the gate · hold <kbd>⇧ shift</kbd> and
     drag to move the torii. Your URL is always <code>#god/state</code> — copy it to share what you see.</p>
   </div>
 </main>
 <footer>Engine: <code>live/engine14.js</code> (MIT) · art CC BY 4.0 · <a href="https://github.com/mhsenkow/hermes-oni-pet">github.com/mhsenkow/hermes-oni-pet</a></footer>
-<script src="live/engine14.js"></script>
+<script src="live/engine14.js?v=74e6a1d"></script>
 <script>
 (() => {
 if (!window.createPetEngine) { document.getElementById('what').textContent = 'live/engine14.js failed to load'; return; }
 const cv = document.getElementById('pet');
 const E = createPetEngine(cv);
 E.setSize(720, 734);
+const FINISH_KEY = 'oni.explore.sculpted.v1';
+let physical = true;
+try { physical = localStorage.getItem(FINISH_KEY) !== '0'; } catch (err) {}
+function setFinish(value){
+  physical = value;
+  E.setParams({fEnhance:value, fPhysical:value});
+  const b = document.getElementById('finishBtn');
+  b.classList.toggle('on', value); b.setAttribute('aria-pressed', String(value));
+  try { localStorage.setItem(FINISH_KEY, value ? '1' : '0'); } catch (err) {}
+}
+setFinish(physical);
+document.getElementById('finishBtn').onclick = () => setFinish(!physical);
 
-const THEME_LABELS = {oni:'Oni',lugh:'Lugh',ra:'Ra',woodland:'Woodland',hermes:'Hermes',zeus:'Zeus',athena:'Athena',
-  thor:'Thor',anubis:'Anubis',poseidon:'Poseidon',cernunnos:'Cernunnos',amaterasu:'Amaterasu',shiva:'Shiva',
-  freyja:'Freyja',quetzalcoatl:'Quetzalcoatl'};
+const THEME_LABELS = Object.fromEntries(Object.entries(E.THEMES).map(([name, t]) =>
+  [name, name === 'woodland' ? 'Woodland guardian' : t.label.split(' · ')[0]]));
 const ROW_LABELS = [[0,'idle'],[1,'run →'],[2,'← run'],[3,'wave'],[4,'jump'],[5,'fail'],[6,'wait'],[7,'work'],[8,'review']];
 const REACTS = ['poke','explode','rice','sake','bell','incense','bow','dance'];
 const FIDGETS = ['stretch','look around','shadow-box','head scratch'];
@@ -182,13 +195,14 @@ function mk(parent, label, cls, fn){
 }
 const themeBtns = {}, rowBtns = {};
 for (const name of Object.keys(THEME_LABELS))
-  themeBtns[name] = mk('themes', THEME_LABELS[name], '', () => { setTheme(name); mark('themes', themeBtns[name]); });
+  { const b = themeBtns[name] = mk('themes', THEME_LABELS[name], '', () => { setTheme(name); mark('themes', themeBtns[name]); });
+    b.dataset.theme = name; b.title = E.THEMES[name].label; b.setAttribute('aria-pressed', 'false'); }
 for (const [i, label] of ROW_LABELS)
   rowBtns[i] = mk('rows', label, '', () => { goal = null; act = null; enter(i, 0); });
 for (const r of REACTS)
   mk('reacts', r, '', () => { doReact(r); });
 FIDGETS.forEach((f, i) => mk('fidgets', f, '', () => oneShot('fidget', i)));
-function mark(group, btn){ for (const b of groups[group]) b.classList.remove('on'); if (btn) btn.classList.add('on'); }
+function mark(group, btn){ for (const b of groups[group]) { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', String(b === btn)); } }
 for (const g in groups) for (const b of document.getElementById(g).children) groups[g].push(b);
 function markRow(r){ for (const [i] of ROW_LABELS) rowBtns[i].classList.toggle('on', cur.r === i); }
 mark('themes', themeBtns.oni); markRow(0);
@@ -213,7 +227,7 @@ function readHash(){
   const m = (location.hash || '').match(/^#([a-z]+)(?:\/([a-z_-]+))?/i);
   if (!m) return;
   const th = m[1], st = m[2];
-  if (THEME_LABELS[th]) { setTheme(th); mark('themes', themeBtns[th]); }
+  if (Object.prototype.hasOwnProperty.call(THEME_LABELS, th)) { setTheme(th); mark('themes', themeBtns[th]); }
   if (!st) return;
   const row = ROW_LABELS.find(([i]) => NAME[i] === st);
   if (row) enter(row[0], 0);

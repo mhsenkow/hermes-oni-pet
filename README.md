@@ -23,26 +23,39 @@ Or by hand: copy `skills/oni-particles/assets/pet/` to `<HERMES_HOME>/pets/oni-p
 
 ## The Pantheon 🏛️
 
-In the live-rendered build he morphs through **15 themes** — one SPH body, fifteen pantheons:
+In the live-rendered build he morphs through **21 forms**, each with its own body, attributes and gateway:
 
-![The pantheon: fifteen themes of the same SPH body](docs/pantheon.png)
+![The pantheon: 21 forms with the sculpted finish](docs/pantheon.png)
 
-Each god gets his or her own build (lean, hero, elder, goddess, jackal, robed), skin, face,
+Each god gets his or her own build (lean, hero, elder, goddess, jackal, robed, elephant and monkey), skin, face,
 attributes and gate: Oni, Lugh, Ra, Woodland guardian, Hermes, Zeus, Athena, Thor, Anubis,
-Poseidon, Cernunnos, Amaterasu, Shiva, Freyja, Quetzalcoatl.
+Poseidon, Cernunnos, Amaterasu, Shiva, Freyja, Quetzalcoatl, Ganesha, Isis, Sun Wukong,
+Odin, Inanna and Shango.
+
+**Sculpted finish** connects the muscle volumes, reduces independent jiggle, softens skin
+highlights, improves eyes and materials, and adds individual foot contact shadows. It starts
+enabled in Explore and the live desktop hook; switch it off to compare with the stock look.
+The baked sprite remains unchanged. These are stylized procedural figures, not anatomical scans.
+
+![Sculpted finish: actual engine renders before and after](docs/sculpted-finish.png)
 
 ## Just want to play? 🎲
 
 **▶ [Play right now in your browser](https://mhsenkow.github.io/hermes-oni-pet/explore.html)** —
 no Hermes install, no download. It runs the exact same live engine (WebGL2):
 
-- switch gods, states and shrine reactions; poke him; he follows your mouse
+- switch among all 21 forms, states and shrine reactions; poke him; he follows your mouse
+- toggle **Sculpted finish**; the choice survives reloads
 - **drag his torii gate** (<kbd>⇧</kbd>+drag): park it next to him and he walks over to do
   pull-ups, lean, sit, or pray at the shrine; fling it away and he snaps — it poofs back
 - your URL is always `#god/state` — copy it to share exactly what you're seeing
 - 📸 saves the current frame as a PNG
 
-Or from a checkout: `open explore.html` (any WebGL2 browser).
+**[Open the sculpting workbench](https://mhsenkow.github.io/hermes-oni-pet/tuner.html)** for skeleton
+proportions, musculature, materials, lighting, morph presets, saved views and exportable settings.
+The workbench starts with the refined finish; its Style panel exposes both finish controls.
+
+Or from a checkout: `open explore.html` or `open tuner.html` (any WebGL2 browser).
 
 ## Live renderer (`live/`) — optional, advanced
 

@@ -1,0 +1,2375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oni Particles · Sculpting workbench</title>
+<link rel="icon" href="favicon.ico">
+<style>
+:root{
+  --bg:#09090c;
+  --panel:#0d0e12;
+  --card:#12141a;
+  --card2:#161820;
+  --hover:#1c1f29;
+  --border:#22242e;
+  --border2:#2f3342;
+  --text:#e8eaf0;
+  --muted:#878c9e;
+  --dim:#565a6b;
+  --accent:#7b6bf6;
+  --accent-bg:rgba(123,107,246,0.14);
+  --accent-bd:rgba(123,107,246,0.62);
+  --amber:#f0b44c;
+  --amber-bg:rgba(240,180,76,0.11);
+  --amber-bd:rgba(240,180,76,0.42);
+  --ok:#34d399;
+  --danger:#f05d6c;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:12.5px/1.35 var(--sans);overflow:hidden;user-select:none;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+
+.app{display:grid;grid-template-rows:46px 1fr;grid-template-columns:1fr 412px;height:100vh;width:100vw}
+
+/* ═══════════════ TOP HEADER REGION (Morph Spectrum Presets) ═══════════════ */
+.topbar{
+  grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:0 14px;background:var(--panel);border-bottom:1px solid var(--border);z-index:20;
+}
+.brand-wrap{display:flex;align-items:center;gap:9px;flex-shrink:0}
+.brand-mark{
+  width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#7b6bf6,#4b38c9);
+  display:flex;align-items:center;justify-content:center;color:#fff;font:700 11px/1 var(--mono);
+  box-shadow:0 2px 10px rgba(123,107,246,0.35);
+}
+.brand-title{font:600 12.5px/1 var(--sans);color:var(--text);letter-spacing:-0.01em}
+.brand-sub{font:500 10.5px/1 var(--mono);color:var(--dim);padding:3px 6px;border-radius:5px;background:var(--card);border:1px solid var(--border)}
+
+.morph-bar{
+  display:flex;align-items:center;gap:3px;overflow-x:auto;padding:3px 4px;
+  background:var(--bg);border:1px solid var(--border);border-radius:10px;
+}
+.morph-bar::-webkit-scrollbar{display:none}
+.morph-axis-lbl{
+  font:600 9px/1 var(--mono);text-transform:uppercase;letter-spacing:0.06em;
+  color:var(--dim);padding:0 4px;white-space:nowrap;flex-shrink:0;
+}
+.morph-pill{
+  display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px;
+  border-radius:7px;border:1px solid transparent;background:transparent;
+  color:var(--muted);font:500 11.5px/1 var(--sans);cursor:pointer;
+  transition:all 130ms;white-space:nowrap;flex-shrink:0;
+}
+.morph-pill:hover{color:var(--text);background:var(--card2);border-color:var(--border)}
+.morph-pill.active{
+  color:#fff;background:var(--accent-bg);border-color:var(--accent-bd);
+  box-shadow:0 0 0 1px rgba(123,107,246,0.18);
+}
+.morph-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;box-shadow:0 0 0 1px rgba(255,255,255,0.22)}
+.morph-sep{width:1px;height:16px;background:var(--border);margin:0 2px;flex-shrink:0}
+.morph-rnd{
+  display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;
+  border-radius:7px;border:1px solid rgba(123,107,246,0.35);background:rgba(123,107,246,0.10);
+  color:#cfc7ff;font:500 11.5px/1 var(--sans);cursor:pointer;transition:all 120ms;white-space:nowrap;flex-shrink:0;
+}
+.morph-rnd:hover{background:rgba(123,107,246,0.22);border-color:var(--accent-bd);color:#fff}
+.morph-rnd svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2}
+
+.topbar-right{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.top-pill-btn{
+  display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;
+  border-radius:7px;border:1px solid var(--border);background:var(--card);
+  color:var(--muted);font:500 11px/1 var(--sans);cursor:pointer;transition:all 120ms;white-space:nowrap;
+}
+.top-pill-btn:hover{color:var(--text);border-color:var(--border2);background:var(--hover)}
+.top-pill-btn.active{color:#d7d0ff;border-color:var(--accent-bd);background:var(--accent-bg)}
+.top-pill-btn svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.9}
+
+/* ═══════════════ VIEWPORT STAGE (Loom dot-grid workspace) ═══════════════ */
+.stage{
+  position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:grab;
+  background-color:#090a0d;
+  background-image:radial-gradient(rgba(255,255,255,0.065) 1px,transparent 1px);
+  background-size:20px 20px;
+}
+.stage.dragging{cursor:grabbing}
+.stage.bg-studio{background:radial-gradient(circle at 50% 42%,#1a1d2a 0%,#0d0e14 60%,#07080b 100%)}
+.stage.bg-light{background-color:#e5e7ef;background-image:radial-gradient(rgba(0,0,0,0.09) 1px,transparent 1px);background-size:20px 20px}
+.stage.bg-checker{
+  background-color:#171921;
+  background-image:linear-gradient(45deg,#212430 25%,transparent 25%),linear-gradient(-45deg,#212430 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#212430 75%),linear-gradient(-45deg,transparent 75%,#212430 75%);
+  background-size:22px 22px;background-position:0 0,0 11px,11px -11px,-11px 0;
+}
+#cv{display:block;max-width:92%;max-height:82%;filter:drop-shadow(0 24px 52px rgba(0,0,0,0.55))}
+
+/* Minimal top-left title pill */
+.stage-top-left{position:absolute;top:12px;left:14px;display:flex;align-items:center;gap:8px;z-index:10;pointer-events:none}
+.status-pill{
+  pointer-events:auto;display:inline-flex;align-items:center;gap:7px;
+  background:rgba(14,15,19,0.86);backdrop-filter:blur(10px);
+  border:1px solid var(--border);border-radius:8px;padding:6px 10px;
+  font:500 12px/1 var(--sans);color:var(--text);
+}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px rgba(52,211,153,0.6)}
+.status-dot.tuned{background:var(--accent);box-shadow:0 0 8px rgba(123,107,246,0.7)}
+.status-dot.cmp{background:var(--amber);box-shadow:0 0 8px rgba(240,180,76,0.7)}
+.status-sub{color:var(--muted);font:11px/1 var(--mono)}
+
+/* Floating vertical action rail (Loom style, pinned next to right sidebar) */
+.rail{
+  position:absolute;top:14px;right:12px;z-index:12;
+  display:flex;flex-direction:column;gap:8px;
+}
+.rail-group{
+  display:flex;flex-direction:column;gap:2px;padding:4px;
+  background:rgba(13,14,18,0.92);backdrop-filter:blur(10px);
+  border:1px solid var(--border);border-radius:10px;
+}
+.rail-btn{
+  width:32px;height:32px;display:flex;align-items:center;justify-content:center;
+  border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);
+  cursor:pointer;transition:all 120ms;position:relative;
+}
+.rail-btn:hover{background:var(--hover);color:var(--text);border-color:var(--border)}
+.rail-btn.active{background:var(--accent-bg);color:#d7d0ff;border-color:var(--accent-bd)}
+.rail-btn.warn.active{background:var(--amber-bg);color:var(--amber);border-color:var(--amber-bd)}
+.rail-btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.compare-banner{
+  position:absolute;top:14px;left:50%;transform:translateX(-50%);
+  background:rgba(240,180,76,0.95);color:#141006;font:700 11px/1 var(--mono);
+  padding:6px 12px;border-radius:99px;letter-spacing:0.05em;display:none;z-index:15;
+  box-shadow:0 6px 20px rgba(0,0,0,0.45);
+}
+.compare-banner.show{display:block}
+
+/* Compact bottom playback & status bar */
+.stage-bottom{
+  position:absolute;bottom:0;left:0;right:0;z-index:10;
+  display:flex;flex-direction:column;gap:0;
+}
+.playbar{
+  margin:0 14px 10px;
+  background:rgba(13,14,18,0.88);backdrop-filter:blur(12px);
+  border:1px solid var(--border);border-radius:10px;padding:6px 10px;
+  display:flex;align-items:center;gap:8px;
+}
+.playbar select{
+  background:var(--card);border:1px solid var(--border);border-radius:7px;
+  padding:5px 8px;font-size:12px;color:var(--text);outline:none;cursor:pointer;max-width:210px;
+}
+.playbar select:hover{border-color:var(--border2)}
+.play-toggle{
+  width:28px;height:28px;border-radius:7px;border:1px solid var(--border2);
+  background:var(--card2);color:var(--text);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:all 120ms;flex-shrink:0;
+}
+.play-toggle:hover{border-color:var(--accent-bd);background:var(--accent-bg)}
+.play-toggle svg{width:13px;height:13px;fill:currentColor}
+.scrub-wrap{display:flex;align-items:center;gap:7px;flex:1;min-width:100px}
+.scrub-val{font:11px/1 var(--mono);color:var(--muted);min-width:32px;text-align:right}
+.seg-inline{display:inline-flex;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:2px;gap:1px}
+.seg-inline button{
+  border:0;background:transparent;color:var(--muted);font:500 11px/1 var(--mono);
+  padding:4px 7px;border-radius:5px;cursor:pointer;transition:all 110ms;
+}
+.seg-inline button:hover{color:var(--text)}
+.seg-inline button.active{background:var(--card2);color:var(--text);box-shadow:inset 0 0 0 1px var(--accent-bd)}
+
+.statusbar{
+  height:24px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;
+  background:rgba(9,9,12,0.92);border-top:1px solid var(--border);
+  font:11px/1 var(--mono);color:var(--dim);
+}
+.statusbar .sb-right{display:flex;align-items:center;gap:12px}
+.statusbar b{color:var(--muted);font-weight:500}
+
+/* ═══════════════ RIGHT INSPECTOR PANEL (Loom aesthetic) ═══════════════ */
+.sidebar{
+  display:flex;flex-direction:column;height:calc(100vh - 46px);
+  background:var(--panel);border-left:1px solid var(--border);overflow:hidden;
+}
+
+/* Level 1: Top underline tabs (Stats | Tune | Snapshots | Export) */
+.top-tabs{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 14px;height:42px;border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.top-tab-list{display:flex;gap:18px;height:100%}
+.top-tab{
+  position:relative;height:100%;display:inline-flex;align-items:center;gap:5px;
+  border:0;background:transparent;color:var(--muted);font:500 12.5px/1 var(--sans);
+  cursor:pointer;padding:0 2px;transition:color 120ms;
+}
+.top-tab:hover{color:var(--text)}
+.top-tab.active{color:var(--text)}
+.top-tab.active::after{
+  content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--accent);border-radius:2px 2px 0 0;
+}
+.top-tab .count-pill{
+  font:600 10px/1 var(--mono);padding:2px 5px;border-radius:99px;
+  background:var(--card2);color:var(--muted);border:1px solid var(--border);
+}
+.top-tab.active .count-pill{background:var(--accent-bg);color:#cfc7ff;border-color:var(--accent-bd)}
+.top-icon-btn{
+  width:28px;height:28px;border-radius:7px;border:1px solid transparent;background:transparent;
+  color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.top-icon-btn:hover{background:var(--card2);color:var(--text);border-color:var(--border)}
+.top-icon-btn.active{background:var(--accent-bg);color:#d7d0ff;border-color:var(--accent-bd)}
+.top-icon-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* "Experiment freely  ↶ Undo  ↷ Redo" bar */
+.exp-bar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:8px 14px;border-bottom:1px solid var(--border);flex-shrink:0;
+  font-size:12px;color:var(--muted);
+}
+.exp-actions{display:flex;align-items:center;gap:12px}
+.exp-btn{
+  display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;
+  color:var(--muted);font-size:12px;cursor:pointer;padding:2px 4px;border-radius:5px;
+  transition:color 120ms,background 120ms;
+}
+.exp-btn:hover:not(:disabled){color:var(--text);background:var(--card2)}
+.exp-btn:disabled{opacity:0.32;cursor:default}
+.exp-btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* Search bar (toggled cleanly) */
+.search-wrap{padding:8px 14px;border-bottom:1px solid var(--border);display:none;flex-shrink:0}
+.search-wrap.show{display:block}
+.search-input{
+  width:100%;background:var(--bg);border:1px solid var(--border);border-radius:7px;
+  padding:6px 10px;font-size:12px;color:var(--text);outline:none;user-select:text;
+}
+.search-input:focus{border-color:var(--accent-bd)}
+
+/* Level 2: 5 Icon+Label segmented sub-tabs (Body | Look | Fluid | Stage | Face) */
+.sub-tabs{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:4px;
+  padding:8px 14px;border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.chan-sel{
+  display:grid;grid-template-columns:112px 1fr;align-items:center;
+  min-height:32px;border-radius:8px;border:1px solid var(--border);background:var(--bg);
+  overflow:hidden;transition:border-color 120ms;
+}
+.chan-sel:hover{border-color:var(--border2)}
+.chan-sel.modified{border-color:var(--amber-bd)}
+.chan-sel select{
+  width:100%;height:30px;border:0;background:transparent;color:var(--text);
+  font:500 11.5px/1 var(--sans);padding:0 10px;outline:none;cursor:pointer;
+}
+.chan-sel select option{background:var(--panel);color:var(--text)}
+.sub-tab{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  padding:7px 4px;border-radius:8px;border:1px solid transparent;background:transparent;
+  color:var(--muted);font:500 11.5px/1 var(--sans);cursor:pointer;transition:all 120ms;
+}
+.sub-tab:hover{color:var(--text);background:var(--card)}
+.sub-tab.active{color:var(--text);background:var(--card2);border-color:var(--border2)}
+.sub-tab svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.sub-tab .dot{display:none;width:5px;height:5px;border-radius:50%;background:var(--amber);position:absolute;top:6px;right:7px}
+.sub-tab.dirty .dot{display:block}
+
+/* Main scrollable inspector body */
+.body-scroll{flex:1;overflow-y:auto;padding:12px 14px 18px}
+.body-scroll::-webkit-scrollbar{width:6px}
+.body-scroll::-webkit-scrollbar-thumb{background:#232632;border-radius:4px}
+
+/* Loom-style main container card */
+.loom-card{
+  background:var(--card);border:1px solid var(--border);border-radius:11px;padding:11px;
+  display:flex;flex-direction:column;gap:10px;margin-bottom:10px;
+}
+
+/* Hero theme + randomize + lock bar (direct Loom Bubble-map inspiration!) */
+.hero-row{display:flex;align-items:center;gap:6px}
+.hero-select-wrap{
+  flex:1;position:relative;display:flex;align-items:center;
+  background:var(--bg);border:1px solid var(--border2);border-radius:8px;padding:0 8px;height:34px;
+}
+.hero-select-wrap:hover{border-color:#41465c}
+.hero-select{
+  width:100%;height:100%;background:transparent;border:0;color:var(--text);
+  font:500 12.5px/1 var(--sans);outline:none;cursor:pointer;appearance:none;padding-right:18px;
+}
+.hero-select option{background:var(--panel);color:var(--text)}
+.hero-chev{position:absolute;right:8px;pointer-events:none;color:var(--muted);font-size:10px}
+
+.sq-btn{
+  width:34px;height:34px;flex-shrink:0;border-radius:8px;border:1px solid var(--border);
+  background:var(--card2);color:var(--muted);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:all 120ms;
+}
+.sq-btn:hover{background:var(--hover);color:var(--text);border-color:var(--border2)}
+.sq-btn.spark{color:#cfc7ff;border-color:rgba(123,107,246,0.34);background:rgba(123,107,246,0.10)}
+.sq-btn.spark:hover{background:rgba(123,107,246,0.22);border-color:var(--accent-bd);color:#fff;transform:translateY(-0.5px)}
+.sq-btn.spark:active{transform:scale(0.95)}
+.sq-btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* Lock strip right under Hero selector (like Loom's 🔒 Type Lon Lat Color Size) */
+.lock-strip{
+  display:flex;align-items:center;flex-wrap:nowrap;gap:2px 3px;
+  padding:2px 0 0;font-size:11px;color:var(--muted);overflow-x:auto;
+}
+.lock-icon-lead{display:inline-flex;align-items:center;color:var(--dim);margin-right:2px;flex-shrink:0}
+.lock-icon-lead svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.8}
+.lock-tok{
+  display:inline-flex;align-items:center;gap:2.5px;border:0;background:transparent;
+  color:var(--muted);font:500 11px/1 var(--sans);padding:3px 5px;border-radius:5px;
+  cursor:pointer;transition:all 110ms;white-space:nowrap;flex-shrink:0;
+}
+.lock-tok:hover{color:var(--text);background:rgba(255,255,255,0.04)}
+.lock-tok.locked{color:var(--amber);background:var(--amber-bg);box-shadow:inset 0 0 0 1px var(--amber-bd)}
+.lock-tok svg{width:9.5px;height:9.5px;stroke:currentColor;fill:none;stroke-width:2}
+
+/* Section headers with contextual randomizer right beside complex areas */
+.sec-row{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  margin-top:4px;
+}
+.sec-row:first-child{margin-top:0}
+.sec-label{
+  font:600 10.5px/1 var(--mono);text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);
+  display:inline-flex;align-items:center;gap:6px;
+}
+.sec-tools{display:inline-flex;align-items:center;gap:4px}
+.chip-btn{
+  display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;
+  border-radius:6px;border:1px solid var(--border);background:var(--bg);
+  color:var(--muted);font:500 11px/1 var(--sans);cursor:pointer;transition:all 120ms;
+}
+.chip-btn:hover{color:var(--text);border-color:var(--border2);background:var(--hover)}
+.chip-btn.spark{color:#cfc7ff;border-color:rgba(123,107,246,0.32);background:rgba(123,107,246,0.09)}
+.chip-btn.spark:hover{color:#fff;border-color:var(--accent-bd);background:rgba(123,107,246,0.2)}
+.chip-btn.active{color:#fff;border-color:var(--accent-bd);background:var(--accent-bg)}
+.chip-btn svg{width:11.5px;height:11.5px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+/* Loom-style split-box channel rows */
+.chan-list{display:flex;flex-direction:column;gap:5px}
+.chan{
+  display:grid;grid-template-columns:112px 1fr 60px;align-items:center;
+  min-height:32px;border-radius:8px;border:1px solid var(--border);background:var(--bg);
+  overflow:hidden;transition:border-color 120ms;
+}
+.chan:hover{border-color:var(--border2)}
+.chan.modified{border-color:var(--amber-bd)}
+.chan-lbl{
+  height:100%;display:flex;align-items:center;padding:0 9px;
+  font:500 11.5px/1.15 var(--sans);color:var(--muted);
+  border-right:1px solid var(--border);background:rgba(255,255,255,0.015);
+  cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.chan.modified .chan-lbl{color:var(--text)}
+.chan-lbl:hover{color:#cfc7ff}
+.chan-mid{padding:0 10px;display:flex;align-items:center;gap:8px;height:100%}
+.chan-num{
+  width:100%;height:100%;border:0;border-left:1px solid var(--border);background:transparent;
+  color:var(--text);font:11px/1 var(--mono);text-align:right;padding:0 7px;outline:none;user-select:text;
+  -moz-appearance:textfield;
+}
+.chan-num::-webkit-inner-spin-button,.chan-num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.chan-num:focus{background:rgba(123,107,246,0.1)}
+
+/* Compact range slider */
+input[type="range"]{-webkit-appearance:none;appearance:none;width:100%;height:3px;border-radius:99px;background:#262936;outline:none;cursor:pointer}
+input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:11px;height:11px;border-radius:50%;
+  background:#d9d5ff;border:2px solid var(--accent);box-shadow:0 1px 4px rgba(0,0,0,0.6);transition:transform 100ms;
+}
+input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.2)}
+
+/* Boolean channel row */
+.chan-bool{grid-template-columns:1fr 52px}
+.chan-bool .chan-lbl{border-right:0}
+.switch{position:relative;display:inline-block;width:30px;height:17px;margin:0 auto}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;background:#262936;border-radius:99px;cursor:pointer;transition:140ms}
+.slider:before{content:"";position:absolute;width:11px;height:11px;left:3px;top:3px;border-radius:50%;background:#c5c9d6;transition:140ms}
+.switch input:checked+.slider{background:var(--accent)}
+.switch input:checked+.slider:before{transform:translateX(13px);background:#fff}
+
+/* Color swatch channel rows (Loom split-box + lock button!) */
+.col-chan{
+  display:grid;grid-template-columns:92px 1fr 28px;align-items:center;
+  height:32px;border-radius:8px;border:1px solid var(--border);background:var(--bg);overflow:hidden;
+}
+.col-chan:hover{border-color:var(--border2)}
+.col-chan.modified{border-color:var(--amber-bd)}
+.col-chan.locked{border-color:rgba(240,180,76,0.35)}
+.col-mid{display:flex;align-items:center;gap:8px;padding:0 8px;height:100%}
+.col-mid input[type="color"]{width:22px;height:18px;border:1px solid var(--border2);border-radius:4px;background:transparent;padding:0;cursor:pointer;flex-shrink:0}
+.col-rgb{font:10.5px/1 var(--mono);color:var(--muted)}
+.col-lock{
+  height:100%;border:0;border-left:1px solid var(--border);background:transparent;color:var(--dim);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.col-lock:hover{color:var(--text);background:var(--hover)}
+.col-lock.locked{color:var(--amber);background:var(--amber-bg)}
+.col-lock svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2}
+
+/* Collapsible disclosure sections (Loom's "More channels ▾" style) */
+.disc-btn{
+  width:100%;display:flex;align-items:center;justify-content:space-between;
+  border:0;background:transparent;color:var(--muted);font:500 12px/1 var(--sans);
+  padding:6px 2px;cursor:pointer;transition:color 120ms;
+}
+.disc-btn:hover{color:var(--text)}
+.disc-btn .meta{font:11px/1 var(--mono);color:var(--dim);margin-left:6px}
+.disc-body{display:none;flex-direction:column;gap:6px;padding-top:4px}
+.disc-body.open{display:flex}
+
+/* Loom-style stacked option cards (for Debug Overlays & Moods) */
+.opt-stack{display:flex;flex-direction:column;gap:5px}
+.opt-card{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 11px;border-radius:8px;border:1px solid var(--border);background:var(--bg);
+  color:var(--muted);font:500 12px/1.2 var(--sans);cursor:pointer;transition:all 120ms;text-align:left;
+}
+.opt-card:hover{color:var(--text);border-color:var(--border2);background:var(--card2)}
+.opt-card.active{color:var(--text);border-color:var(--accent-bd);background:var(--accent-bg)}
+.opt-card-l{display:flex;align-items:center;gap:8px}
+.opt-card svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;flex-shrink:0}
+.opt-tag{font:10px/1 var(--mono);color:var(--dim)}
+.opt-card.active .opt-tag{color:#cfc7ff}
+
+/* Segmented pills grid (Loom Window All/1h/6h/24h style) */
+.seg-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.seg-row-lbl{font-size:12px;color:var(--muted)}
+.pill-wrap{display:flex;flex-wrap:wrap;gap:4px}
+.choice-pill{
+  padding:5px 9px;border-radius:7px;border:1px solid var(--border);background:var(--bg);
+  color:var(--muted);font:500 11.5px/1 var(--sans);cursor:pointer;transition:all 110ms;
+}
+.choice-pill:hover{color:var(--text);border-color:var(--border2)}
+.choice-pill.active{color:var(--text);border-color:var(--accent-bd);background:var(--accent-bg)}
+
+/* Snapshots / Presets visual cards */
+.snap-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.snap-card{
+  display:flex;flex-direction:column;border-radius:9px;border:1px solid var(--border);
+  background:var(--card);overflow:hidden;cursor:pointer;transition:all 130ms;position:relative;
+}
+.snap-card:hover{border-color:var(--border2);transform:translateY(-1px)}
+.snap-card.active{border-color:var(--accent-bd);box-shadow:0 0 0 1px var(--accent-bd)}
+.snap-thumb{
+  width:100%;height:96px;object-fit:contain;background:radial-gradient(circle at 50% 50%,#1b1e2b,#0b0c10);
+  border-bottom:1px solid var(--border);
+}
+.snap-placeholder{
+  width:100%;height:56px;display:flex;align-items:center;justify-content:center;gap:5px;
+  background:var(--bg);border-bottom:1px solid var(--border);padding:0 10px;
+}
+.sw-dot{width:14px;height:14px;border-radius:4px;border:1px solid rgba(255,255,255,0.18)}
+.snap-info{padding:7px 9px;display:flex;align-items:center;justify-content:space-between;gap:4px}
+.snap-name{font:500 11.5px/1.2 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snap-meta{font:10px/1 var(--mono);color:var(--dim)}
+.snap-del{
+  position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:5px;
+  border:1px solid var(--border);background:rgba(10,11,15,0.85);color:var(--muted);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;
+}
+.snap-del:hover{color:var(--danger);border-color:var(--danger)}
+
+/* Stats tab telemetry */
+.stat-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat-box{background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:10px}
+.stat-k{font:500 10.5px/1 var(--mono);text-transform:uppercase;color:var(--muted)}
+.stat-v{font:600 18px/1.2 var(--mono);color:var(--text);margin-top:4px}
+#spark{display:block;width:100%;height:52px;border-radius:7px;background:var(--bg);border:1px solid var(--border)}
+
+/* Export tab code block */
+.code-box{
+  width:100%;min-height:170px;background:var(--bg);color:#d7dcf0;
+  border:1px solid var(--border);border-radius:8px;padding:10px;
+  font:11.5px/1.45 var(--mono);resize:vertical;outline:none;user-select:text;
+}
+.code-box:focus{border-color:var(--accent-bd)}
+
+/* Sticky panel footer (Loom's "864 rows ... [Save view]" style!) */
+.side-foot{
+  padding:9px 14px;border-top:1px solid var(--border);background:var(--panel);
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;
+}
+.foot-meta{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted);min-width:0}
+.foot-meta b{color:var(--text);font-weight:500}
+.foot-meta.dirty b{color:var(--amber)}
+.foot-btns{display:flex;gap:6px;flex-shrink:0}
+.btn{
+  height:30px;padding:0 11px;border-radius:7px;border:1px solid var(--border2);
+  background:var(--card2);color:var(--text);font:500 12px/1 var(--sans);
+  cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 120ms;
+}
+.btn:hover{background:var(--hover);border-color:#40455a}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#8b7cff}
+
+.toast{
+  position:fixed;top:52px;left:calc((100vw - 412px)/2);transform:translateX(-50%) translateY(-8px);
+  background:rgba(16,17,24,0.95);backdrop-filter:blur(10px);
+  border:1px solid var(--accent-bd);color:#fff;padding:7px 13px;border-radius:8px;
+  font:500 12px/1 var(--sans);opacity:0;pointer-events:none;transition:all 170ms;z-index:200;
+  box-shadow:0 10px 28px rgba(0,0,0,0.5);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ═══════════════ TOP HEADER: MORPH ARCHETYPE SPECTRUM ═══════════════ -->
+  <header class="topbar">
+    <div class="brand-wrap">
+      <div class="brand-mark">14</div>
+      <a class="brand-title" href="explore.html" style="text-decoration:none" title="Back to Explore">Oni Particles</a>
+      <span class="brand-sub" id="morphBadge">Oni · Stock</span>
+    </div>
+
+    <div class="morph-bar" id="morphBar" title="Morph skeleton, musculature, tendons, eyes, materials &amp; outfit across the spectrum">
+      <span class="morph-axis-lbl">Real</span>
+      <!-- preset pills populated by JS -->
+    </div>
+
+    <div class="topbar-right">
+      <button class="top-pill-btn active" id="smoothMorphBtn" title="Smoothly animate skeleton, muscles &amp; colors over 0.6s when switching presets">
+        <svg viewBox="0 0 24 24"><path d="M2 12c3-6 7-6 10 0s7 6 10 0"/></svg>
+        Morph 0.6s
+      </button>
+      <button class="top-pill-btn" id="hdrCopyBtn" title="Copy live Hermes patch for current morph">
+        <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        Copy
+      </button>
+    </div>
+  </header>
+
+  <!-- ═══════════════ VIEWPORT ═══════════════ -->
+  <div class="stage" id="stage">
+    <canvas id="cv" width="576" height="624"></canvas>
+
+    <!-- Minimal top-left live status pill -->
+    <div class="stage-top-left">
+      <div class="status-pill">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="hudTheme">Oni · vermilion shrine</span>
+        <span class="status-sub" id="hudBuild">oni</span>
+      </div>
+    </div>
+
+    <div class="compare-banner" id="cmpBanner">SHOWING STOCK DEFAULTS · RELEASE SPACE</div>
+
+    <!-- Loom-style vertical quick-action rail tucked beside the panel -->
+    <div class="rail">
+      <div class="rail-group">
+        <button class="rail-btn" id="rPoke" title="Poke (jelly bounce)"><svg viewBox="0 0 24 24"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48 2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48 2.83-2.83"/></svg></button>
+        <button class="rail-btn" id="rBurst" title="Explode &amp; Reform"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></button>
+        <button class="rail-btn active" id="rGate" title="Toggle Gate / Shrine"><svg viewBox="0 0 24 24"><path d="M3 6h18M5 10h14M7 6v14M17 6v14"/></svg></button>
+        <button class="rail-btn" id="rLook" title="Cursor Look-At"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button class="rail-btn warn" id="rCmp" title="Hold (or Space) for A/B Default Compare"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg></button>
+      </div>
+      <div class="rail-group">
+        <button class="rail-btn" id="rCam" title="Reset Camera (Double-click canvas)"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+        <button class="rail-btn" id="rSim" title="Reset SPH Simulation"><svg viewBox="0 0 24 24"><path d="M12 2.7l5.7 5.7a8 8 0 1 1-11.4 0z"/></svg></button>
+        <button class="rail-btn" id="rSnap" title="Download Transparent PNG"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
+      </div>
+    </div>
+
+    <!-- Compact bottom playback bar + Loom-style micro status strip -->
+    <div class="stage-bottom">
+      <div class="playbar">
+        <select id="poseSel" title="Animation row or reaction"></select>
+        <button class="play-toggle" id="playBtn" title="Play / Pause"></button>
+        <div class="scrub-wrap">
+          <input type="range" id="scrub" min="0" max="0.999" step="0.001" value="0">
+          <span class="scrub-val" id="scrubVal">0.00</span>
+        </div>
+        <div class="seg-inline" id="speedSeg">
+          <button data-s="0.25">.25×</button>
+          <button data-s="0.5">.5×</button>
+          <button data-s="1" class="active">1×</button>
+          <button data-s="1.5">1.5×</button>
+        </div>
+        <div class="seg-inline" id="bgSeg">
+          <button data-bg="" class="active">Dot</button>
+          <button data-bg="bg-studio">Dark</button>
+          <button data-bg="bg-light">Light</button>
+          <button data-bg="bg-checker">α</button>
+        </div>
+      </div>
+      <div class="statusbar">
+        <span>Drag orbit · Scroll zoom · Shift+drag pan · Hold Space A/B compare</span>
+        <div class="sb-right">
+          <span><b id="sbShader">BASE</b></span>
+          <span><b id="sbFps">--</b> fps</span>
+          <span><b id="sbMs">--</b> ms</span>
+          <span>SPH <b id="sbSph">0</b></span>
+          <span id="sbRes">576×624</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ RIGHT PANEL (Loom-inspired Inspector) ═══════════════ -->
+  <aside class="sidebar">
+    <!-- Top underline tabs -->
+    <div class="top-tabs">
+      <div class="top-tab-list" id="topTabs">
+        <button class="top-tab active" data-top="tune">Tune</button>
+        <button class="top-tab" data-top="snaps">Views <span class="count-pill" id="snapCount">0</span></button>
+        <button class="top-tab" data-top="export">Export</button>
+        <button class="top-tab" data-top="stats">Stats</button>
+      </div>
+      <button class="top-icon-btn" id="searchToggle" title="Filter parameters (/)">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </button>
+    </div>
+
+    <!-- "Experiment freely  ↶ Undo  ↷ Redo" bar -->
+    <div class="exp-bar">
+      <span>Experiment freely</span>
+      <div class="exp-actions">
+        <button class="exp-btn" id="undoBtn" disabled title="Undo (⌘Z)"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>Undo</button>
+        <button class="exp-btn" id="redoBtn" disabled title="Redo (⌘⇧Z)"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>Redo</button>
+      </div>
+    </div>
+
+    <!-- Collapsible search bar -->
+    <div class="search-wrap" id="searchWrap">
+      <input type="text" class="search-input" id="searchBox" placeholder="Filter any parameter (spring, glitter, rim, gravity)...">
+    </div>
+
+    <!-- 5 Icon + Label sub-tabs (shown under Tune) -->
+    <div class="sub-tabs" id="subTabs">
+      <button class="sub-tab active" data-sub="body">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v6m-5-4 5 1 5-1m-4 4-2 6m3-6 2 6"/></svg>
+        Body<span class="dot"></span>
+      </button>
+      <button class="sub-tab" data-sub="look">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18"/><path d="M12 8a4 4 0 0 0 0 8"/></svg>
+        Look<span class="dot"></span>
+      </button>
+      <button class="sub-tab" data-sub="fluid">
+        <svg viewBox="0 0 24 24"><path d="M12 2.7l5.7 5.7a8 8 0 1 1-11.4 0z"/></svg>
+        Fluid<span class="dot"></span>
+      </button>
+      <button class="sub-tab" data-sub="stage">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>
+        Stage<span class="dot"></span>
+      </button>
+      <button class="sub-tab" data-sub="face">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+        Face<span class="dot"></span>
+      </button>
+    </div>
+
+    <!-- Scrollable content area -->
+    <div class="body-scroll" id="bodyScroll"></div>
+
+    <!-- Sticky Loom-style footer -->
+    <div class="side-foot">
+      <div class="foot-meta" id="footMeta">
+        <b id="modCount">0 modified</b>
+        <span id="footHint">Stock defaults active</span>
+      </div>
+      <div class="foot-btns">
+        <button class="btn" id="resetAllBtn" title="Reset all parameters &amp; colors">Reset</button>
+        <button class="btn primary" id="saveViewBtn">Save view</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="live/engine14.js?v=74e6a1d"></script>
+<script>
+"use strict";
+const cv = document.getElementById('cv');
+const stage = document.getElementById('stage');
+const E = createPetEngine(cv, {live: true});
+const SCHEMA = E.getParamSchema();
+const SCHEMA_MAP = Object.fromEntries(SCHEMA.map(p => [p.key, p]));
+const DEF = E.getDefaultParams();
+const THEME_KEYS = Object.keys(E.THEMES);
+const COLOR_KEYS = ['deep','skin','accent','cloth','hair','gate','trim','iris'];
+const COLOR_LABELS = {deep:'Deep / SSS',skin:'Skin Base',accent:'Accent',cloth:'Garment',hair:'Hair',gate:'Gate',trim:'Trim',iris:'Iris'};
+
+const ICON = {
+  spark: `<svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/></svg>`,
+  dice: `<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>`,
+  mutate: `<svg viewBox="0 0 24 24"><path d="M2 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></svg>`,
+  reset: `<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`,
+  lock: `<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
+  unlock: `<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>`,
+  play: `<svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
+  pause: `<svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`,
+  bolt: `<svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+  drop: `<svg viewBox="0 0 24 24"><path d="M12 2.7l5.7 5.7a8 8 0 1 1-11.4 0z"/></svg>`,
+  copy: `<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`
+};
+
+const MORPH_PRESETS = [
+  {
+    id:'himbo', name:'Himbo', sub:'Chibi bodybuilder', dot:'#f4a852', theme:'oni',
+    params:{
+      skHeight:0.96, skLegLen:0.96, skTorsoLen:1.00, skShoulderW:1.12, skHipW:0.98, skArmLen:0.96, skNeckLen:0.72, skHeadScale:1.02,
+      mMuscleMass:1.18, mUpperBulk:1.32, mArmBulk:1.32, mLegBulk:1.22, mWaistTaper:0.86, mChestShape:0.65, mMuscleDef:1.25, mTendon:1.05, mVascular:0.10, mBodyFat:-0.05, mLimbThick:1.00, mHandFoot:1.06, mPillBlend:0.0,
+      fEyeStyle:5, fEyeScale:1.14, fHeadShape:0.30, fEarStyle:1, fDecoMode:4, fDivineAura:0, fSkinMat:5, fInkOutline:0.62, fOutfit:4, fHandPose:0.36,
+      skinBlend:0.92, aoStrength:10.5, specGain:0.85, camTy:0.08, camDist:2.95
+    },
+    colors:{skin:[0.95,0.67,0.42], deep:[0.78,0.36,0.18], hair:[1.0,0.88,0.38], cloth:[0.11,0.19,0.40], accent:[1.0,0.84,0.36], iris:[0.16,0.62,1.0]}
+  },
+  {
+    id:'sungod', name:'Sun God', sub:'Solar Titan · halo', dot:'#ffc83d', theme:'oni',
+    params:{
+      skHeight:1.14, skLegLen:1.18, skTorsoLen:1.12, skShoulderW:1.14, skHipW:0.96, skArmLen:1.08, skNeckLen:0.92, skHeadScale:0.82,
+      mMuscleMass:1.22, mUpperBulk:1.36, mArmBulk:1.32, mLegBulk:1.22, mWaistTaper:0.82, mChestShape:0.65, mMuscleDef:1.32, mTendon:1.20, mVascular:0.45, mBodyFat:-0.10, mLimbThick:1.00, mHandFoot:1.02, mPillBlend:0.0,
+      fEyeStyle:6, fEyeScale:1.06, fHeadShape:-0.12, fEarStyle:1, fDecoMode:5, fDivineAura:1, fSkinMat:5, fInkOutline:0.45, fOutfit:5, fHandPose:0.48,
+      skinBlend:0.90, aoStrength:11.0, specGain:0.90, camTy:0.20, camDist:3.55
+    },
+    colors:{skin:[0.88,0.60,0.38], deep:[0.72,0.30,0.14], hair:[0.98,0.82,0.30], cloth:[0.76,0.14,0.14], accent:[1.0,0.86,0.34], iris:[1.0,0.86,0.28]}
+  },
+  {
+    id:'seraph', name:'Seraph', sub:'Winged celestial', dot:'#a8d8ff', theme:'oni',
+    params:{
+      skHeight:1.12, skLegLen:1.24, skTorsoLen:1.12, skShoulderW:0.96, skHipW:0.92, skArmLen:1.10, skNeckLen:1.08, skHeadScale:0.78,
+      mMuscleMass:0.82, mUpperBulk:1.04, mArmBulk:0.94, mLegBulk:0.96, mWaistTaper:0.90, mChestShape:0.25, mMuscleDef:0.95, mTendon:1.05, mVascular:0.10, mBodyFat:-0.05, mLimbThick:0.86, mHandFoot:0.92, mPillBlend:0.0,
+      fEyeStyle:6, fEyeScale:1.04, fHeadShape:-0.22, fEarStyle:2, fDecoMode:6, fDivineAura:2, fSkinMat:1, fInkOutline:0.22, fOutfit:6, fHandPose:0.14,
+      skinBlend:1.04, aoStrength:9.5, camTy:0.22, camDist:3.90
+    },
+    colors:{skin:[0.95,0.80,0.68], deep:[0.90,0.48,0.38], hair:[0.96,0.97,1.0], cloth:[0.12,0.18,0.38], accent:[0.60,0.88,1.0], iris:[0.48,0.88,1.0]}
+  },
+  {
+    id:'raijin', name:'Raijin', sub:'Chibi Thunder God', dot:'#f05a42', theme:'oni',
+    params:{
+      skHeight:0.92, skLegLen:0.88, skTorsoLen:0.98, skShoulderW:1.14, skHipW:1.00, skArmLen:0.96, skNeckLen:0.68, skHeadScale:1.04,
+      mMuscleMass:1.22, mUpperBulk:1.36, mArmBulk:1.38, mLegBulk:1.26, mWaistTaper:0.88, mChestShape:0.68, mMuscleDef:1.32, mTendon:1.18, mVascular:0.55, mBodyFat:-0.08, mLimbThick:1.04, mHandFoot:1.06, mPillBlend:0.0,
+      fEyeStyle:5, fEyeScale:1.12, fHeadShape:0.22, fEarStyle:2, fDecoMode:4, fDivineAura:4, fSkinMat:5, fInkOutline:0.65, fOutfit:5, fHandPose:0.86,
+      skinBlend:0.88, aoStrength:11.5, specGain:0.85, camTy:0.10, camDist:3.30
+    },
+    colors:{skin:[0.88,0.30,0.24], deep:[0.48,0.10,0.09], hair:[0.98,0.98,1.0], cloth:[0.11,0.10,0.18], accent:[1.0,0.84,0.30], iris:[1.0,0.86,0.22]}
+  },
+  {
+    id:'goddess', name:'Goddess', sub:'Valkyrie · silk sash', dot:'#e88bd0', theme:'oni',
+    params:{
+      skHeight:1.06, skLegLen:1.24, skTorsoLen:1.08, skShoulderW:0.86, skHipW:1.08, skArmLen:1.04, skNeckLen:1.08, skHeadScale:0.80,
+      mMuscleMass:0.58, mUpperBulk:0.78, mArmBulk:0.72, mLegBulk:1.02, mWaistTaper:0.82, mChestShape:-0.82, mMuscleDef:0.65, mTendon:0.75, mVascular:0.0, mBodyFat:0.06, mLimbThick:0.78, mHandFoot:0.84, mPillBlend:0.0,
+      fEyeStyle:5, fEyeScale:1.10, fHeadShape:0.14, fEarStyle:1, fDecoMode:5, fDivineAura:6, fSkinMat:5, fInkOutline:0.38, fOutfit:6, fHandPose:0.12,
+      skinBlend:1.12, aoStrength:8.5, specGain:0.78, camTy:0.16, camDist:3.40
+    },
+    colors:{skin:[0.96,0.78,0.66], deep:[0.88,0.46,0.38], hair:[0.96,0.56,0.76], cloth:[0.24,0.14,0.44], accent:[1.0,0.84,0.48], iris:[0.66,0.42,0.98]}
+  },
+  {
+    id:'human', name:'Human', sub:'7-head athletic', dot:'#d9a07c', theme:'oni',
+    params:{
+      skHeight:1.02, skLegLen:1.24, skTorsoLen:1.10, skShoulderW:0.94, skHipW:0.92, skArmLen:1.08, skNeckLen:1.06, skHeadScale:0.74,
+      mMuscleMass:0.66, mUpperBulk:0.95, mArmBulk:0.92, mLegBulk:0.96, mWaistTaper:0.94, mChestShape:0.15, mMuscleDef:0.82, mTendon:0.95, mBodyFat:0.02, mLimbThick:0.84, mHandFoot:0.88, mPillBlend:0.0,
+      fEyeStyle:1, fEyeScale:0.92, fHeadShape:-0.32, fEarStyle:1, fDecoMode:1, fDivineAura:0, fSkinMat:1, fInkOutline:0.0, fOutfit:2, fHandPose:0.24,
+      skinBlend:1.08, aoStrength:9.5, camTy:0.12, camDist:3.18
+    },
+    colors:{skin:[0.90,0.68,0.54], deep:[0.94,0.42,0.30], hair:[0.24,0.15,0.09], cloth:[0.14,0.20,0.30], accent:[0.76,0.78,0.84], iris:[0.26,0.48,0.64]}
+  },
+  {
+    id:'anatomy', name:'Anatomy', sub:'Écorché · tendons', dot:'#c94038', theme:'oni',
+    params:{
+      skHeight:1.04, skLegLen:1.24, skTorsoLen:1.10, skShoulderW:0.96, skHipW:0.92, skArmLen:1.10, skNeckLen:1.08, skHeadScale:0.74,
+      mMuscleMass:1.04, mWaistTaper:0.92, mMuscleDef:1.55, mTendon:1.55, mVascular:0.50, mBodyFat:-0.22, mLimbThick:0.86, mHandFoot:0.88, mPillBlend:0.0,
+      fEyeStyle:1, fEyeScale:0.90, fHeadShape:-0.55, fEarStyle:1, fDecoMode:2, fDivineAura:0, fSkinMat:1, fInkOutline:0.0, fOutfit:3, fHandPose:0.06,
+      skinBlend:0.82, aoStrength:12.5, camTy:0.13, camDist:3.20
+    },
+    colors:{skin:[0.78,0.22,0.18], deep:[0.48,0.08,0.08], iris:[0.35,0.42,0.48]}
+  },
+  {
+    id:'oni', name:'Oni', sub:'Sculpted 4.3-head', dot:'#7b6bf6', theme:'oni',
+    params:{fEnhance:true, fHandPose:0.38}, colors:null
+  },
+  {
+    id:'minion', name:'Minion', sub:'2-eye pill · goggles', dot:'#f7d038', theme:'oni',
+    params:{
+      skHeight:0.88, skLegLen:0.32, skTorsoLen:1.05, skShoulderW:0.82, skHipW:0.86, skArmLen:0.74, skNeckLen:0.08, skHeadScale:1.18,
+      mMuscleMass:0.0, mMuscleDef:0.10, mTendon:0.0, mBodyFat:0.10, mLimbThick:0.56, mHandFoot:0.84, mPillBlend:0.98,
+      fEyeStyle:3, fEyeScale:1.04, fHeadShape:0.85, fEarStyle:3, fDecoMode:3, fDivineAura:0, fSkinMat:3, fInkOutline:0.0, fOutfit:1, fHandPose:0.35,
+      skinBlend:1.15, camTy:-0.16, camDist:2.45
+    },
+    colors:{skin:[1.0,0.83,0.18], deep:[0.92,0.56,0.10], hair:[0.06,0.06,0.07], cloth:[0.16,0.34,0.64], accent:[0.86,0.89,0.94], iris:[0.46,0.28,0.13]}
+  }
+];
+const STYLE_ENUMS = {
+  fEyeStyle:['Theme Default','Realistic Human','Anime Oni','Minion Goggles (2-Eye)','Minion Cyclops (1-Eye)','Cute Chibi Himbo','Glowing Celestial God'],
+  fEarStyle:['Theme Default','Human Ears','Pointed Oni / Elf','Hidden / Smooth'],
+  fDecoMode:['Theme Default','Swept Human Hair','Bald / Smooth Dome','Minion Sprout Hairs','Fluffy Chibi Spikes','Laurel God Mane','Solar Diadem + Locks'],
+  fDivineAura:['None','Solar Halo + Runes','Seraphim Wings','Storm Crown + Bolts','Raijin Chakram Ring','God Ram Horns + Halo','Celestial Silk Sash'],
+  fSkinMat:['Theme Default','Realistic Satin Human','Glossy Liquid Jelly','Matte Pixar Vinyl','Metallic Chrome','Painted Cel-SSS Bodybuilder'],
+  fOutfit:['Theme Default','Minion Denim Overalls','Athletic Shorts','Bare Anatomical Écorché','Chibi Shorts + Sneakers','Olympian Gold Armor','Astral Wraps + Tattoos']
+};
+
+const BUILTIN_PRESETS = [
+  {name:'Default (Stock)', params:{}, colors:{}, swatches:['#6b35d1','#ffc759','#cc2b14','#120d29']},
+  {name:'Crystal Water', params:{spring:620,damp:16,proj:0.06,grav:-8.2,fluidBlend:0.036,sssGain:1.65,envGain:1.7,specGain:1.5,fresnelGain:1.45,glitterGain:1.35,skinBlend:1.25}, colors:{}, swatches:['#4dd2ff','#a682ff','#ffffff','#10243d']},
+  {name:'Heavy Mercury', params:{spring:1450,damp:38,proj:0.16,grav:-12.5,jk:1200,jd:18,sssGain:0.15,envGain:2.2,specGain:2.1,fresnelGain:1.8,aoStrength:14,glitterGain:0.1,toneMap:0.18}, colors:{}, swatches:['#d0d6e6','#6e7587','#1b1e26','#ffffff']},
+  {name:'Jiggly Slime', params:{spring:340,damp:9.5,proj:0.03,grav:-5.0,jk:320,jd:5.5,jiggleScale:2.4,wobK:220,wobD:3.0,lagMax:0.11,skinBlend:1.55,fluidBlend:0.048,sssGain:1.5}, colors:{}, swatches:['#4cf0a3','#168052','#f7ff9e','#0c241b']},
+  {name:'Chiseled Statue', params:{skinBlend:0.45,aoStrength:18,specGain:0.45,fresnelGain:0.25,sssGain:0.2,envGain:0.25,glitterGain:0,pumpGain:0.26,jiggleScale:0.1}, colors:{}, swatches:['#c9c4b8','#7d7970','#2b2a27','#edeae2']},
+  {name:'Dramatic Rim', params:{keyAz:-115,keyEl:28,fillAz:125,fillEl:22,fillGain:2.2,fresnelGain:1.95,specGain:1.55,aoStrength:15,toneMap:0.22}, colors:{}, swatches:['#7b6bf6','#ff9e4a','#0e1018','#f5d0ff']},
+  {name:'Liquid Ponytail', params:{showPonytail:true,tailLen:0.042,tailDamp:0.982,tailGrav:-8.0,fluidBlend:0.032,glowGain:8.5}, colors:{}, swatches:['#9f6bff','#ff6ec7','#ffd166','#19102e']},
+  {name:'Hyper Glow', params:{glowGain:14,glitterGain:2.3,fresnelGain:1.75,sssGain:1.45,toneMap:0.16}, colors:{}, swatches:['#ff70d9','#ffdc73','#8855ff','#1c0b2e']}
+];
+
+const POSE_GROUPS = [
+  {label:'Core 9 Sheet Rows', items:[
+    {id:'0',label:'0 · Idle / Breathing',dur:1.1},
+    {id:'1',label:'1 · Run Right',dur:1.1},
+    {id:'2',label:'2 · Run Left',dur:1.1},
+    {id:'3',label:'3 · Happy Wave',dur:1.1},
+    {id:'4',label:'4 · Jump + Splash',dur:1.1},
+    {id:'5',label:'5 · Melt / Puddle',dur:1.1},
+    {id:'6',label:'6 · Thinking (Spinner)',dur:1.1},
+    {id:'7',label:'7 · Channeling Orb',dur:1.1},
+    {id:'8',label:'8 · Inspecting Lens',dur:1.1}
+  ]},
+  {label:'Gate Behaviours', items:[
+    {id:'walk',label:'Walk',dur:1.1},
+    {id:'pullup',label:'Pull-ups',dur:1.7},
+    {id:'lean',label:'Lean on Post',dur:3.2},
+    {id:'sit',label:'Levitating Meditation',dur:3.4},
+    {id:'summon',label:'Summon Snap',dur:1.25},
+    {id:'flex',label:'Double-Biceps Flex',dur:1.8}
+  ]},
+  {label:'Menu Reactions', items:[
+    {id:'explode',label:'Explode & Reform!',dur:E.REACT_DUR.explode},
+    {id:'dance',label:'Dance! (Mei Mei Mei)',dur:E.REACT_DUR.dance},
+    {id:'rice',label:'Eat Onigiri',dur:E.REACT_DUR.rice},
+    {id:'sake',label:'Drink Sake',dur:E.REACT_DUR.sake},
+    {id:'bell',label:'Ring Shrine Bell',dur:E.REACT_DUR.bell},
+    {id:'incense',label:'Incense Prayer',dur:E.REACT_DUR.incense},
+    {id:'bow',label:'Deep Bow (Ojigi)',dur:E.REACT_DUR.bow}
+  ]},
+  {label:'Idle Fidgets', items:[
+    {id:'fidget:0',label:'Fidget 0 · Stretch & Yawn',dur:E.FIDGET_DUR},
+    {id:'fidget:1',label:'Fidget 1 · Look Around',dur:E.FIDGET_DUR},
+    {id:'fidget:2',label:'Fidget 2 · Shadow-Box Combo',dur:E.FIDGET_DUR},
+    {id:'fidget:3',label:'Fidget 3 · Head Scratch',dur:E.FIDGET_DUR}
+  ]}
+];
+const POSE_MAP = {};
+for (const g of POSE_GROUPS) for (const it of g.items) POSE_MAP[it.id] = it;
+
+const DEBUG_OPTS = [
+  {v:0, name:'Final Shaded', tag:'Default', icon:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></svg>`},
+  {v:1, name:'Surface Normals', tag:'World XYZ', icon:`<svg viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/></svg>`},
+  {v:2, name:'Ambient Occlusion', tag:'4-tap SDF', icon:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>`},
+  {v:3, name:'Fluid & Glow Voxels', tag:'3D RG8', icon:`<svg viewBox="0 0 24 24"><path d="M12 2.7l5.7 5.7a8 8 0 1 1-11.4 0z"/></svg>`},
+  {v:4, name:'Raymarch Step Cost', tag:'Heatmap', icon:`<svg viewBox="0 0 24 24"><path d="M12 2c1 4 4 6 4 10a4 4 0 1 1-8 0c0-2 1-4 2-6 0 2 2 3 2 0z"/></svg>`},
+  {v:5, name:'Material & Garment Masks', tag:'ID Map', icon:`<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>`},
+  {v:6, name:'Linear Camera Depth', tag:'Z-Buffer', icon:`<svg viewBox="0 0 24 24"><line x1="4" y1="20" x2="20" y2="4"/><polyline points="10 4 20 4 20 14"/></svg>`}
+];
+
+// State
+const DEF_COLORS = {};
+for (const k of THEME_KEYS) DEF_COLORS[k] = E.getThemeColors(k);
+
+const ST = {
+  topTab: 'tune',
+  subTab: 'body',
+  theme: 'oni',
+  pose: '0',
+  playing: true,
+  speed: 1.0,
+  t: 0,
+  gate: true,
+  lookAt: false,
+  resScale: 1.5,
+  search: '',
+  comparing: false,
+  savedCompare: null,
+  faceOverrideOn: false,
+  face: {smile:0.4,open:0,brow:0.35,browUp:0,blush:0,hornGlow:0,pump:0.15,blink:0,happy:0,sad:0},
+  explodeBursted: false,
+  activePreset: 'Default (Stock)',
+  activeMorph: 'oni',
+  smoothMorph: true,
+  // Loom-style section locks (prevent Randomize All / Mutate from touching locked domains!)
+  locks: {theme:true, body:false, surface:false, fluid:false, jiggle:false, light:false, colors:false, face:true},
+  swatchLocks: {}, // per-swatch locks on current theme
+  openDisc: {moreSkel:false, moreAnat:false, moreSurf:false, moreFluid:false, ponytail:true, moreCam:false, overlays:true}
+};
+
+// Undo / Redo History Stack
+const HIST = { stack: [], idx: -1 };
+function snapshotState(){
+  const colors = {};
+  for (const k of THEME_KEYS) colors[k] = E.getThemeColors(k);
+  return {
+    theme: ST.theme,
+    params: E.getParams(),
+    colors,
+    faceOverrideOn: ST.faceOverrideOn,
+    face: Object.assign({}, ST.face),
+    activePreset: ST.activePreset
+  };
+}
+function restoreSnapshot(s){
+  ST.theme = s.theme; E.setTheme(s.theme);
+  E.setParams(s.params);
+  for (const k of THEME_KEYS) if (s.colors[k]) E.setThemeColors(k, s.colors[k]);
+  ST.faceOverrideOn = s.faceOverrideOn;
+  Object.assign(ST.face, s.face);
+  if (ST.faceOverrideOn) E.setFaceOverride(ST.face); else E.clearFaceOverride();
+  ST.activePreset = s.activePreset || '';
+  updateHudHeader();
+  renderBody();
+  updateDirtyIndicators();
+}
+function pushHistory(){
+  const snap = snapshotState();
+  HIST.stack = HIST.stack.slice(0, HIST.idx + 1);
+  HIST.stack.push(snap);
+  if (HIST.stack.length > 60) HIST.stack.shift();
+  HIST.idx = HIST.stack.length - 1;
+  syncUndoBtns();
+}
+function undo(){
+  if (HIST.idx <= 0) return;
+  HIST.idx--;
+  restoreSnapshot(HIST.stack[HIST.idx]);
+  syncUndoBtns();
+  toast('Undid change');
+}
+function redo(){
+  if (HIST.idx >= HIST.stack.length - 1) return;
+  HIST.idx++;
+  restoreSnapshot(HIST.stack[HIST.idx]);
+  syncUndoBtns();
+  toast('Redid change');
+}
+function syncUndoBtns(){
+  document.getElementById('undoBtn').disabled = HIST.idx <= 0;
+  document.getElementById('redoBtn').disabled = HIST.idx >= HIST.stack.length - 1;
+}
+document.getElementById('undoBtn').onclick = undo;
+document.getElementById('redoBtn').onclick = redo;
+
+// Saved views (persisted in localStorage with real canvas thumbnails!)
+const VIEWS_KEY = 'avatar14.workbench.views.v2';
+function loadViews(){ try { return JSON.parse(localStorage.getItem(VIEWS_KEY) || '[]'); } catch(e){ return []; } }
+function saveViews(list){ try { localStorage.setItem(VIEWS_KEY, JSON.stringify(list)); } catch(e){} }
+function updateViewBadge(){ document.getElementById('snapCount').textContent = loadViews().length; }
+
+let toastTimer = 0;
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1900);
+}
+
+// Color conversion helpers
+function rgbToHex(c){
+  const h = v => Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, '0');
+  return '#' + h(c[0]) + h(c[1]) + h(c[2]);
+}
+function hexToRgb(hex){
+  const n = parseInt(hex.slice(1), 16);
+  return [+(((n>>16)&255)/255).toFixed(3), +(((n>>8)&255)/255).toFixed(3), +((n&255)/255).toFixed(3)];
+}
+function hslToRgb(h, s, l){
+  h = ((h % 1) + 1) % 1;
+  const f = (n, k = (n + h * 12) % 12) => l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  return [+f(0).toFixed(3), +f(8).toFixed(3), +f(4).toFixed(3)];
+}
+
+// Diff helpers
+function diffParams(){
+  const cur = E.getParams(), out = {};
+  for (const p of SCHEMA) {
+    const k = p.key;
+    if (p.type === 'bool') { if (cur[k] !== DEF[k]) out[k] = cur[k]; }
+    else if (Math.abs(cur[k] - DEF[k]) > 1e-5) out[k] = +Number(cur[k]).toFixed(5);
+  }
+  return out;
+}
+function diffColors(){
+  const out = {};
+  for (const t of THEME_KEYS) {
+    const cur = E.getThemeColors(t), def = DEF_COLORS[t];
+    for (const c of COLOR_KEYS) {
+      if (Math.abs(cur[c][0]-def[c][0])>0.002 || Math.abs(cur[c][1]-def[c][1])>0.002 || Math.abs(cur[c][2]-def[c][2])>0.002) {
+        if (!out[t]) out[t] = {};
+        out[t][c] = cur[c].map(v => +v.toFixed(3));
+      }
+    }
+  }
+  return out;
+}
+function buildExportPayload(){
+  const params = diffParams(), colors = diffColors();
+  const payload = {theme: ST.theme, params};
+  if (Object.keys(colors).length) payload.themeColors = colors;
+  return payload;
+}
+
+// ═══════════════ SMART CONTEXTUAL RANDOMIZERS ═══════════════
+const rnd = (a, b) => a + Math.random() * (b - a);
+const qStep = (v, p) => {
+  const s = p.step || 0.01;
+  const q = Math.round(v / s) * s;
+  return Math.max(p.min, Math.min(p.max, +q.toFixed(5)));
+};
+
+function randomizeSurface(mutate = false){
+  const cur = E.getParams();
+  const ranges = {
+    skinBlend:[0.45,1.75], pumpGain:[0.06,0.34], aoStrength:[4,18],
+    specGain:[0.35,2.2], fresnelGain:[0.25,2.2], sssGain:[0.15,2.1],
+    envGain:[0.25,2.1], glitterGain:[0,2.2], glowGain:[3,14], toneMap:[0.12,0.75]
+  };
+  const patch = {};
+  for (const [k, [lo, hi]] of Object.entries(ranges)) {
+    const p = SCHEMA_MAP[k];
+    const v = mutate ? cur[k] + (Math.random()*2-1)*(hi-lo)*0.18 : rnd(lo, hi);
+    patch[k] = qStep(v, p);
+  }
+  E.setParams(patch);
+}
+
+function randomizeFluid(mutate = false){
+  const cur = E.getParams();
+  const ranges = {
+    spring:[260,1650], damp:[8,46], proj:[0.02,0.22], grav:[-14,-2.5],
+    kpr:[0.0003,0.0028], knr:[0.0006,0.0042], lagMax:[0.015,0.11],
+    splatSig:[0.014,0.034], splatW:[0.45,1.45], fluidIso:[0.30,0.70], fluidBlend:[0.010,0.056]
+  };
+  const patch = {};
+  for (const [k, [lo, hi]] of Object.entries(ranges)) {
+    const p = SCHEMA_MAP[k];
+    const v = mutate ? cur[k] + (Math.random()*2-1)*(hi-lo)*0.20 : rnd(lo, hi);
+    patch[k] = qStep(v, p);
+  }
+  E.setParams(patch);
+}
+
+function randomizeJiggle(mutate = false){
+  const cur = E.getParams();
+  const ranges = {
+    jk:[240,1400], jd:[4,24], jiggleScale:[0.35,2.5], wobK:[160,720], wobD:[2.5,14],
+    tailLen:[0.024,0.056], tailDamp:[0.93,0.992], tailGrav:[-16,-4]
+  };
+  const patch = {};
+  for (const [k, [lo, hi]] of Object.entries(ranges)) {
+    const p = SCHEMA_MAP[k];
+    const v = mutate ? cur[k] + (Math.random()*2-1)*(hi-lo)*0.22 : rnd(lo, hi);
+    patch[k] = qStep(v, p);
+  }
+  if (!mutate && Math.random() < 0.45) patch.showPonytail = !cur.showPonytail;
+  E.setParams(patch);
+  E.poke(1.1);
+}
+
+function randomizeLighting(mutate = false){
+  const cur = E.getParams();
+  const patch = mutate ? {
+    keyAz: qStep(cur.keyAz + rnd(-35, 35), SCHEMA_MAP.keyAz),
+    keyEl: qStep(cur.keyEl + rnd(-16, 16), SCHEMA_MAP.keyEl),
+    fillAz: qStep(cur.fillAz + rnd(-45, 45), SCHEMA_MAP.fillAz),
+    fillEl: qStep(cur.fillEl + rnd(-18, 18), SCHEMA_MAP.fillEl),
+    fillGain: qStep(cur.fillGain + rnd(-0.4, 0.4), SCHEMA_MAP.fillGain)
+  } : {
+    keyAz: qStep(rnd(-145, 145), SCHEMA_MAP.keyAz),
+    keyEl: qStep(rnd(12, 74), SCHEMA_MAP.keyEl),
+    fillAz: qStep(rnd(-165, 165), SCHEMA_MAP.fillAz),
+    fillEl: qStep(rnd(-10, 55), SCHEMA_MAP.fillEl),
+    fillGain: qStep(rnd(0.4, 2.2), SCHEMA_MAP.fillGain)
+  };
+  E.setParams(patch);
+}
+
+function randomizeCamera(){
+  E.setParams({
+    camYaw: qStep(rnd(-2.4, 2.4), SCHEMA_MAP.camYaw),
+    camEl: qStep(rnd(-0.18, 0.55), SCHEMA_MAP.camEl),
+    camDist: qStep(rnd(1.8, 3.8), SCHEMA_MAP.camDist),
+    camFocal: qStep(rnd(2.4, 3.9), SCHEMA_MAP.camFocal),
+    camTx: 0, camTy: qStep(rnd(0.05, 0.35), SCHEMA_MAP.camTy), camTz: 0
+  });
+}
+
+function randomizeColors(wild = false){
+  const baseH = Math.random();
+  const mode = Math.random();
+  const compH = baseH + (mode < 0.33 ? 0.5 : mode < 0.66 ? 0.33 : 0.08);
+  const triH = baseH + (mode < 0.5 ? 0.66 : -0.14);
+  const isOni = ST.theme === 'oni';
+  const gen = wild ? {
+    skin: hslToRgb(Math.random(), rnd(0.4, 0.9), rnd(0.28, 0.72)),
+    deep: hslToRgb(Math.random(), rnd(0.5, 0.95), rnd(0.10, 0.38)),
+    accent: hslToRgb(Math.random(), rnd(0.65, 1.0), rnd(0.52, 0.78)),
+    cloth: hslToRgb(Math.random(), rnd(0.2, 0.8), rnd(0.08, 0.85)),
+    hair: hslToRgb(Math.random(), rnd(0.2, 0.85), rnd(0.06, 0.75)),
+    gate: hslToRgb(Math.random(), rnd(0.15, 0.85), rnd(0.18, 0.78)),
+    trim: hslToRgb(Math.random(), rnd(0.15, 0.8), rnd(0.06, 0.55)),
+    iris: hslToRgb(Math.random(), rnd(0.6, 1.0), rnd(0.45, 0.72))
+  } : {
+    skin: isOni ? hslToRgb(baseH, rnd(0.55, 0.85), rnd(0.36, 0.58)) : hslToRgb(rnd(0.04, 0.11), rnd(0.28, 0.55), rnd(0.26, 0.74)),
+    deep: isOni ? hslToRgb(baseH - 0.04, rnd(0.65, 0.9), rnd(0.12, 0.24)) : hslToRgb(rnd(0.02, 0.07), rnd(0.65, 0.92), rnd(0.42, 0.60)),
+    accent: hslToRgb(compH, rnd(0.72, 0.96), rnd(0.55, 0.70)),
+    cloth: hslToRgb(triH, rnd(0.32, 0.72), rnd(0.12, 0.42)),
+    hair: hslToRgb(baseH + 0.05, rnd(0.28, 0.65), rnd(0.08, 0.34)),
+    gate: hslToRgb(compH + 0.04, rnd(0.22, 0.75), rnd(0.28, 0.68)),
+    trim: hslToRgb(triH, rnd(0.20, 0.55), rnd(0.10, 0.28)),
+    iris: hslToRgb(compH + 0.08, rnd(0.70, 0.98), rnd(0.48, 0.68))
+  };
+  const patch = {};
+  for (const ck of COLOR_KEYS) {
+    if (!ST.swatchLocks[ST.theme + ':' + ck]) patch[ck] = gen[ck];
+  }
+  E.setThemeColors(ST.theme, patch);
+}
+
+function randomizeFace(){
+  ST.faceOverrideOn = true;
+  Object.assign(ST.face, {
+    smile: +rnd(-0.8, 1.0).toFixed(2),
+    open: Math.random() < 0.45 ? +rnd(0.15, 0.95).toFixed(2) : 0,
+    brow: +rnd(-0.85, 0.95).toFixed(2),
+    browUp: +rnd(-0.6, 0.8).toFixed(2),
+    blush: Math.random() < 0.5 ? +rnd(0.2, 0.95).toFixed(2) : 0,
+    hornGlow: Math.random() < 0.45 ? +rnd(0.2, 1.3).toFixed(2) : 0,
+    pump: +rnd(0, 1.2).toFixed(2),
+    blink: Math.random() < 0.15 ? 1 : 0,
+    happy: Math.random() < 0.25 ? 1 : 0,
+    sad: Math.random() < 0.15 ? 1 : 0
+  });
+  E.setFaceOverride(ST.face);
+}
+
+function randomizeSkeleton(mutate = false){
+  const cur = E.getParams();
+  const ranges = {
+    skHeight:[0.72,1.18], skLegLen:[0.30,1.45], skTorsoLen:[0.70,1.42], skShoulderW:[0.62,1.38],
+    skHipW:[0.72,1.25], skArmLen:[0.52,1.36], skNeckLen:[0.05,1.65], skHeadScale:[0.64,1.46]
+  };
+  const patch = {};
+  for (const [k, [lo, hi]] of Object.entries(ranges)) {
+    const p = SCHEMA_MAP[k];
+    const v = mutate ? cur[k] + (Math.random()*2-1)*(hi-lo)*0.18 : rnd(lo, hi);
+    patch[k] = qStep(v, p);
+  }
+  E.setParams(patch);
+}
+
+function randomizeAnatomy(mutate = false){
+  const cur = E.getParams();
+  const ranges = {
+    mMuscleMass:[0.2,1.9], mUpperBulk:[0.5,1.9], mArmBulk:[0.5,1.9], mLegBulk:[0.5,1.8],
+    mWaistTaper:[0.68,1.25], mChestShape:[-0.95,0.95], mMuscleDef:[0.3,1.85], mTendon:[0.2,1.8],
+    mVascular:[0.0,1.5], mBodyFat:[-0.30,0.65], mLimbThick:[0.58,1.35], mHandFoot:[0.72,1.25], fHandPose:[0.0,1.0], mPillBlend:[0.0,1.0]
+  };
+  const patch = {};
+  for (const [k, [lo, hi]] of Object.entries(ranges)) {
+    const p = SCHEMA_MAP[k];
+    let v;
+    if (!mutate && k === 'mPillBlend') v = Math.random() < 0.20 ? rnd(0.75, 1.0) : 0;
+    else v = mutate ? cur[k] + (Math.random()*2-1)*(hi-lo)*0.20 : rnd(lo, hi);
+    patch[k] = qStep(v, p);
+  }
+  E.setParams(patch);
+}
+
+function randomizeStyle(){
+  const pill = E.getParams().mPillBlend;
+  const eSty = pill > 0.55 ? (Math.random() < 0.5 ? 3 : 4) : ([1,2,5,6][(Math.random()*4)|0]);
+  E.setParams({
+    fEyeStyle: eSty,
+    fEyeScale: qStep(rnd(0.85, 1.38), SCHEMA_MAP.fEyeScale),
+    fHeadShape: qStep(rnd(-0.75, 0.75), SCHEMA_MAP.fHeadShape),
+    fEarStyle: eSty >= 3 && eSty <= 4 ? 3 : (1 + ((Math.random() * 2) | 0)),
+    fDecoMode: eSty >= 3 && eSty <= 4 ? 3 : ([1,4,5,6][(Math.random()*4)|0]),
+    fDivineAura: pill > 0.55 ? 0 : (Math.random() < 0.75 ? (1 + ((Math.random() * 6) | 0)) : 0),
+    fSkinMat: pill > 0.55 ? 3 : ([1,2,3,5,5][(Math.random()*5)|0]),
+    fInkOutline: pill > 0.55 ? 0 : (Math.random() < 0.65 ? qStep(rnd(0.35, 0.95), SCHEMA_MAP.fInkOutline) : 0),
+    fOutfit: eSty >= 3 && eSty <= 4 ? 1 : ([2,3,4,5,6][(Math.random()*5)|0])
+  });
+}
+
+function randomizeMorph(){
+  randomizeSkeleton(false);
+  randomizeAnatomy(false);
+  randomizeStyle();
+  if (!ST.locks.colors) randomizeColors(Math.random() < 0.35);
+  ST.activeMorph = ''; ST.activePreset = '';
+  syncMorphBar(); updateHudHeader(); renderBody(); updateDirtyIndicators(); pushHistory();
+  toast('Rolled random divine morph!');
+}
+
+// Live smooth morph interpolation across presets
+let MORPH_TWEEN = null;
+const DISCRETE_KEYS = new Set(['fEyeStyle','fEarStyle','fDecoMode','fDivineAura','fSkinMat','fOutfit','fEnhance','fPhysical','debugMode','showPonytail']);
+
+function morphToPreset(pr, instant = false){
+  MORPH_TWEEN = null;
+  const targetTheme = pr.theme || ST.theme;
+  if (E.setTheme(targetTheme)) ST.theme = targetTheme;
+  const toParams = Object.assign({}, DEF, pr.params || {});
+  const toColors = Object.assign({}, DEF_COLORS[targetTheme]);
+  if (pr.colors) for (const ck in pr.colors) toColors[ck] = pr.colors[ck].slice();
+
+  if (instant || !ST.smoothMorph) {
+    if (pr.resetStock) { E.resetParams(); E.resetThemeColors(); }
+    else { E.resetParams(); E.resetThemeColors(targetTheme); E.setParams(toParams); E.setThemeColors(targetTheme, toColors); }
+    ST.activeMorph = pr.id; ST.activePreset = pr.name;
+    syncMorphBar(); updateHudHeader(); renderBody(); updateDirtyIndicators(); pushHistory();
+    toast(`Morphed → ${pr.name}`);
+    return;
+  }
+
+  const fromParams = E.getParams();
+  const fromColors = E.getThemeColors(targetTheme);
+  MORPH_TWEEN = {
+    pr, theme: targetTheme, t0: performance.now(), dur: 600,
+    fromP: fromParams, toP: toParams,
+    fromC: fromColors, toC: toColors,
+    swapped: false
+  };
+  ST.activeMorph = pr.id; ST.activePreset = pr.name;
+  syncMorphBar(); updateHudHeader();
+  toast(`Morphing → ${pr.name}`);
+}
+
+function stepMorphTween(now){
+  if (!MORPH_TWEEN) return;
+  const tw = MORPH_TWEEN;
+  const raw = Math.min(1, (now - tw.t0) / tw.dur);
+  const u = raw < 0.5 ? 4 * raw * raw * raw : 1 - Math.pow(-2 * raw + 2, 3) / 2;
+  const patch = {};
+  for (const p of SCHEMA) {
+    const k = p.key;
+    if (DISCRETE_KEYS.has(k)) {
+      if (raw >= 0.42 && !tw.swapped) patch[k] = tw.toP[k];
+      else if (raw >= 0.42) patch[k] = tw.toP[k];
+    } else {
+      const a = tw.fromP[k], b = tw.toP[k];
+      if (Math.abs(a - b) > 1e-6) patch[k] = a + (b - a) * u;
+    }
+  }
+  if (raw >= 0.42) tw.swapped = true;
+  E.setParams(patch);
+  const cPatch = {};
+  for (const ck of COLOR_KEYS) {
+    const a = tw.fromC[ck], b = tw.toC[ck];
+    cPatch[ck] = [a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u, a[2]+(b[2]-a[2])*u];
+  }
+  E.setThemeColors(tw.theme, cPatch);
+  if (raw >= 1) {
+    if (tw.pr.resetStock) { E.resetParams(); E.resetThemeColors(); }
+    else { E.setParams(tw.toP); E.setThemeColors(tw.theme, tw.toC); }
+    MORPH_TWEEN = null;
+    renderBody(); updateDirtyIndicators(); pushHistory();
+  } else {
+    syncVisibleInputs();
+    updateDirtyIndicators();
+  }
+}
+
+function syncMorphBar(){
+  document.querySelectorAll('#morphBar .morph-pill').forEach(b => {
+    b.classList.toggle('active', b.dataset.id === ST.activeMorph);
+  });
+  const active = MORPH_PRESETS.find(p => p.id === ST.activeMorph);
+  const badge = document.getElementById('morphBadge');
+  if (badge) badge.textContent = active ? `${active.name} · ${active.sub}` : 'Custom Morph';
+}
+
+function renderMorphBar(){
+  const bar = document.getElementById('morphBar');
+  bar.innerHTML = `<span class="morph-axis-lbl">Gods</span>`;
+  for (const pr of MORPH_PRESETS) {
+    const b = document.createElement('button');
+    b.className = 'morph-pill' + (ST.activeMorph === pr.id ? ' active' : '');
+    b.dataset.id = pr.id;
+    b.title = `${pr.name} — ${pr.sub}`;
+    b.innerHTML = `<span class="morph-dot" style="background:${pr.dot}"></span>${pr.name}`;
+    b.onclick = () => morphToPreset(pr, false);
+    bar.appendChild(b);
+  }
+  const endLbl = document.createElement('span');
+  endLbl.className = 'morph-axis-lbl';
+  endLbl.textContent = 'Pill';
+  bar.appendChild(endLbl);
+
+  const sep = document.createElement('span'); sep.className = 'morph-sep'; bar.appendChild(sep);
+  const rndBtn = document.createElement('button');
+  rndBtn.className = 'morph-rnd';
+  rndBtn.title = 'Roll a random skeleton, musculature, tendon & style creature';
+  rndBtn.innerHTML = `${ICON.spark} Morph`;
+  rndBtn.onclick = randomizeMorph;
+  bar.appendChild(rndBtn);
+}
+renderMorphBar();
+
+document.getElementById('smoothMorphBtn').onclick = e => {
+  ST.smoothMorph = !ST.smoothMorph;
+  e.currentTarget.classList.toggle('active', ST.smoothMorph);
+  toast(ST.smoothMorph ? 'Smooth 0.6s morph transitions ON' : 'Instant preset snap ON');
+};
+document.getElementById('hdrCopyBtn').onclick = () => {
+  const p = diffParams(), c = diffColors();
+  const lines = [];
+  if (Object.keys(p).length) lines.push(`window.__dyadPetLive.params(${JSON.stringify(p)});`);
+  for (const t in c) lines.push(`window.__dyadPetLive.themeColors(${JSON.stringify(t)}, ${JSON.stringify(c[t])});`);
+  const txt = lines.length ? lines.join('\n') : 'window.__dyadPetLive.resetParams();';
+  navigator.clipboard.writeText(txt).then(() => toast('Copied live morph patch'));
+};
+
+function randomizeAll(mutate = false){
+  if (!ST.locks.theme && !mutate) {
+    const next = THEME_KEYS[(Math.random() * THEME_KEYS.length) | 0];
+    ST.theme = next; E.setTheme(next);
+  }
+  if (!ST.locks.body) { randomizeSkeleton(mutate); randomizeAnatomy(mutate); if (!mutate) randomizeStyle(); }
+  if (!ST.locks.surface) randomizeSurface(mutate);
+  if (!ST.locks.fluid) randomizeFluid(mutate);
+  if (!ST.locks.jiggle) randomizeJiggle(mutate);
+  if (!ST.locks.light) randomizeLighting(mutate);
+  if (!ST.locks.colors && !mutate) randomizeColors(false);
+  if (!ST.locks.face) randomizeFace();
+  ST.activePreset = ''; ST.activeMorph = '';
+  syncMorphBar();
+  updateHudHeader();
+  renderBody();
+  updateDirtyIndicators();
+  pushHistory();
+  toast(mutate ? 'Mutated unlocked parameters (±18%)' : 'Explored new unlocked combination');
+}
+
+// ═══════════════ VIEWPORT & RAIL BINDINGS ═══════════════
+const poseSel = document.getElementById('poseSel');
+for (const g of POSE_GROUPS) {
+  const og = document.createElement('optgroup'); og.label = g.label;
+  for (const it of g.items) {
+    const o = document.createElement('option'); o.value = it.id; o.textContent = it.label; og.appendChild(o);
+  }
+  poseSel.appendChild(og);
+}
+poseSel.onchange = () => {
+  ST.pose = poseSel.value; ST.t = 0; ST.explodeBursted = false;
+  if (ST.pose === 'explode') E.resetSim();
+};
+
+const playBtn = document.getElementById('playBtn');
+function syncPlayBtn(){ playBtn.innerHTML = ST.playing ? ICON.pause : ICON.play; }
+syncPlayBtn();
+playBtn.onclick = () => { ST.playing = !ST.playing; syncPlayBtn(); };
+
+const scrub = document.getElementById('scrub'), scrubVal = document.getElementById('scrubVal');
+scrub.oninput = () => {
+  ST.playing = false; syncPlayBtn();
+  ST.t = +scrub.value; scrubVal.textContent = ST.t.toFixed(2);
+  stepPoseAt(ST.t, 4);
+};
+
+document.getElementById('speedSeg').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  ST.speed = +b.dataset.s;
+  document.querySelectorAll('#speedSeg button').forEach(x => x.classList.toggle('active', x === b));
+};
+document.getElementById('bgSeg').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  stage.className = 'stage ' + (b.dataset.bg || '');
+  document.querySelectorAll('#bgSeg button').forEach(x => x.classList.toggle('active', x === b));
+};
+
+// Rail actions
+document.getElementById('rPoke').onclick = () => { E.poke(1.25); toast('Poked!'); };
+document.getElementById('rBurst').onclick = () => {
+  ST.pose = 'explode'; poseSel.value = 'explode'; ST.t = 0; ST.explodeBursted = false;
+  ST.playing = true; syncPlayBtn(); E.resetSim(); toast('Explode triggered');
+};
+document.getElementById('rGate').onclick = e => {
+  ST.gate = !ST.gate; E.setScene({draw: ST.gate, collide: ST.gate});
+  e.currentTarget.classList.toggle('active', ST.gate);
+};
+document.getElementById('rLook').onclick = e => {
+  ST.lookAt = !ST.lookAt; e.currentTarget.classList.toggle('active', ST.lookAt);
+  if (!ST.lookAt) { E.LOOK.x = 0; E.LOOK.y = 0; E.LOOK.w = 0; }
+};
+document.getElementById('rCam').onclick = () => {
+  E.resetCamera(); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Camera reset');
+};
+document.getElementById('rSim').onclick = () => {
+  E.resetSim(); ST.t = 0; ST.explodeBursted = false; toast('SPH simulation reset');
+};
+document.getElementById('rSnap').onclick = () => {
+  E.draw();
+  const a = document.createElement('a');
+  a.download = `avatar14-${ST.theme}-${ST.pose.replace(':','_')}.png`;
+  a.href = cv.toDataURL('image/png'); a.click();
+  toast('Downloaded PNG');
+};
+
+// A/B Default compare
+const rCmp = document.getElementById('rCmp'), cmpBanner = document.getElementById('cmpBanner');
+function setCompare(on){
+  if (on === ST.comparing) return;
+  ST.comparing = on;
+  rCmp.classList.toggle('active', on);
+  cmpBanner.classList.toggle('show', on);
+  if (on) {
+    ST.savedCompare = { params: E.getParams(), colors: {} };
+    for (const k of THEME_KEYS) ST.savedCompare.colors[k] = E.getThemeColors(k);
+    const cur = E.getParams();
+    E.resetParams();
+    E.setParams({camYaw:cur.camYaw,camEl:cur.camEl,camDist:cur.camDist,camFocal:cur.camFocal,camTx:cur.camTx,camTy:cur.camTy,camTz:cur.camTz});
+    E.resetThemeColors();
+  } else if (ST.savedCompare) {
+    E.setParams(ST.savedCompare.params);
+    for (const k of THEME_KEYS) E.setThemeColors(k, ST.savedCompare.colors[k]);
+    ST.savedCompare = null;
+  }
+  updateDirtyIndicators();
+}
+rCmp.onpointerdown = () => setCompare(true);
+window.addEventListener('pointerup', () => { if (ST.comparing) setCompare(false); });
+window.addEventListener('keydown', e => {
+  const inField = document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA');
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !inField) {
+    e.preventDefault(); if (e.shiftKey) redo(); else undo(); return;
+  }
+  if (e.key === '/' && !inField) {
+    e.preventDefault(); toggleSearch(true); return;
+  }
+  if (e.code === 'Space' && !e.repeat && !inField) { e.preventDefault(); setCompare(true); }
+});
+window.addEventListener('keyup', e => { if (e.code === 'Space') setCompare(false); });
+
+// Orbit / Pan / Zoom
+let drag = null;
+stage.addEventListener('pointerdown', e => {
+  if (e.target !== stage && e.target !== cv) return;
+  const p = E.getParams();
+  drag = {x:e.clientX, y:e.clientY, pan:e.shiftKey || e.button === 2, yaw:p.camYaw, el:p.camEl, tx:p.camTx, ty:p.camTy, moved:false};
+  stage.classList.add('dragging');
+  stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener('pointermove', e => {
+  if (ST.lookAt && !drag) {
+    const r = cv.getBoundingClientRect();
+    E.LOOK.x = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width * 0.5)) / (r.width * 0.9)));
+    E.LOOK.y = Math.max(-1, Math.min(1, ((r.top + r.height * 0.33) - e.clientY) / (r.height * 0.9)));
+    E.LOOK.w = 1;
+  }
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.hypot(dx, dy) > 2) drag.moved = true;
+  if (drag.pan) E.setParams({camTx: drag.tx - dx * 0.0025, camTy: drag.ty + dy * 0.0025});
+  else E.setParams({camYaw: drag.yaw - dx * 0.008, camEl: drag.el + dy * 0.006});
+  if (ST.topTab === 'tune' && ST.subTab === 'stage') syncVisibleInputs();
+  updateDirtyIndicators();
+});
+stage.addEventListener('pointerup', () => {
+  if (drag && drag.moved) pushHistory();
+  drag = null; stage.classList.remove('dragging');
+});
+stage.addEventListener('contextmenu', e => { if (e.target === stage || e.target === cv) e.preventDefault(); });
+stage.addEventListener('wheel', e => {
+  if (e.target !== stage && e.target !== cv) return;
+  e.preventDefault();
+  const p = E.getParams();
+  E.setParams({camDist: p.camDist + e.deltaY * 0.0025});
+  if (ST.topTab === 'tune' && ST.subTab === 'stage') syncVisibleInputs();
+  updateDirtyIndicators();
+}, {passive:false});
+stage.addEventListener('dblclick', e => {
+  if (e.target !== stage && e.target !== cv) return;
+  E.resetCamera(); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Camera reset');
+});
+
+// ═══════════════ PANEL NAVIGATION & SEARCH ═══════════════
+document.getElementById('topTabs').onclick = e => {
+  const b = e.target.closest('.top-tab'); if (!b) return;
+  ST.topTab = b.dataset.top;
+  document.querySelectorAll('.top-tab').forEach(x => x.classList.toggle('active', x === b));
+  document.getElementById('subTabs').style.display = ST.topTab === 'tune' ? 'grid' : 'none';
+  renderBody();
+};
+document.getElementById('subTabs').onclick = e => {
+  const b = e.target.closest('.sub-tab'); if (!b) return;
+  ST.subTab = b.dataset.sub;
+  document.querySelectorAll('.sub-tab').forEach(x => x.classList.toggle('active', x === b));
+  renderBody();
+};
+const searchWrap = document.getElementById('searchWrap'), searchBox = document.getElementById('searchBox'), searchToggle = document.getElementById('searchToggle');
+function toggleSearch(force){
+  const show = force !== undefined ? force : !searchWrap.classList.contains('show');
+  searchWrap.classList.toggle('show', show);
+  searchToggle.classList.toggle('active', show);
+  if (show) { searchBox.focus(); searchBox.select(); }
+  else { ST.search = ''; searchBox.value = ''; renderBody(); }
+}
+searchToggle.onclick = () => toggleSearch();
+searchBox.oninput = () => {
+  ST.search = searchBox.value.trim().toLowerCase();
+  if (ST.search && ST.topTab !== 'tune') {
+    ST.topTab = 'tune';
+    document.querySelectorAll('.top-tab').forEach(x => x.classList.toggle('active', x.dataset.top === 'tune'));
+    document.getElementById('subTabs').style.display = 'grid';
+  }
+  renderBody();
+};
+
+// Footer actions
+document.getElementById('resetAllBtn').onclick = () => {
+  MORPH_TWEEN = null;
+  E.resetParams(); E.resetThemeColors(); E.clearFaceOverride();
+  ST.faceOverrideOn = false; ST.activePreset = 'Default (Stock)'; ST.activeMorph = 'oni';
+  syncMorphBar(); updateHudHeader(); renderBody(); updateDirtyIndicators(); pushHistory();
+  toast('Reset everything to stock defaults');
+};
+document.getElementById('saveViewBtn').onclick = () => {
+  const defName = `${E.THEMES[ST.theme].label.split('·')[0].trim()} · ${new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}`;
+  const name = prompt('Save current look as a view:', defName);
+  if (!name || !name.trim()) return;
+  E.draw();
+  // Capture compact thumbnail
+  const tc = document.createElement('canvas'); tc.width = 192; tc.height = 208;
+  tc.getContext('2d').drawImage(cv, 0, 0, 192, 208);
+  const thumb = tc.toDataURL('image/webp', 0.8);
+  const views = loadViews().filter(v => v.name !== name.trim());
+  views.unshift({name: name.trim(), theme: ST.theme, pose: ST.pose, params: diffParams(), colors: diffColors(), thumb, at: Date.now()});
+  saveViews(views.slice(0, 24));
+  updateViewBadge();
+  ST.activePreset = name.trim();
+  if (ST.topTab === 'snaps') renderBody();
+  toast('Saved view: ' + name.trim());
+};
+
+// ═══════════════ RENDER HELPERS ═══════════════
+function updateHudHeader(){
+  const T = E.THEMES[ST.theme];
+  document.getElementById('hudTheme').textContent = T.label;
+  document.getElementById('hudBuild').textContent = T.id ? (T.body || 'hero') : 'oni';
+}
+
+function fmtVal(v, p){
+  if (Math.abs(p.step) < 0.001) return Number(v).toFixed(4);
+  if (Math.abs(p.step) < 0.01) return Number(v).toFixed(3);
+  if (Math.abs(p.step) < 1) return Number(v).toFixed(2);
+  return String(Math.round(v));
+}
+
+const SHORT_LABELS = {
+  spring:'Spring',damp:'Damping',proj:'Projection',grav:'Gravity',kpr:'SPH Pressure',knr:'Near Press.',
+  vmax:'Max Speed',lagMax:'Skin Lag',splatSig:'Splat Radius',splatW:'Splat Weight',fluidIso:'Iso Surface',
+  fluidScale:'Fluid Scale',fluidBlend:'Fluid Blend',jk:'Jiggle Stiff',jd:'Jiggle Damp',jiggleScale:'Jiggle Amp',
+  wobK:'Poke Stiff',wobD:'Poke Damp',showPonytail:'Liquid Ponytail',tailLen:'Tail Length',tailDamp:'Tail Damp',tailGrav:'Tail Gravity',
+  skinBlend:'Muscle Blend',pumpGain:'Muscle Pump',aoStrength:'Ambient Occ.',specGain:'Specular',
+  fresnelGain:'Fresnel Rim',sssGain:'Subsurface',envGain:'Sky Reflect',glitterGain:'Glitter',glowGain:'Glow Gain',toneMap:'Tone Map',
+  keyAz:'Key Azimuth',keyEl:'Key Elev.',fillAz:'Fill Azimuth',fillEl:'Fill Elev.',fillGain:'Fill Gain',
+  camYaw:'Cam Yaw',camEl:'Cam Elev.',camDist:'Distance',camFocal:'Focal Len',camTx:'Target X',camTy:'Target Y',camTz:'Target Z',
+  skHeight:'Stature',skLegLen:'Leg Length',skTorsoLen:'Torso Len',skShoulderW:'Shoulders',skHipW:'Hip Width',skArmLen:'Arm Length',skNeckLen:'Neck Len',skHeadScale:'Head Scale',
+  mMuscleMass:'Muscle Mass',mUpperBulk:'Chest/Traps',mArmBulk:'Arms/Fore.',mLegBulk:'Quads/Calves',mWaistTaper:'Waist Taper',mChestShape:'Torso Form',
+  mMuscleDef:'Muscle Def.',mTendon:'Tendons',mVascular:'Vascularity',mBodyFat:'Body Fat',mLimbThick:'Limb Girth',mHandFoot:'Hands/Feet',mPillBlend:'Pill Fusion',
+  fEyeStyle:'Eye Style',fEyeScale:'Eye Scale',fHeadShape:'Skull Shape',fEarStyle:'Ear Style',fDecoMode:'Headgear',fDivineAura:'Divine Aura',fSkinMat:'Material',fInkOutline:'Ink Contour',fOutfit:'Outfit',fHandPose:'Finger Curl',fEnhance:'Enhanced Sculpt'
+};
+function makeChan(p, curVal){
+  const el = document.createElement('div');
+  const isMod = p.type === 'bool' ? curVal !== p.def : Math.abs(curVal - p.def) > 1e-5;
+  const lbl = SHORT_LABELS[p.key] || p.label;
+
+  if (STYLE_ENUMS[p.key]) {
+    el.className = 'chan-sel' + (isMod ? ' modified' : '');
+    el.dataset.key = p.key;
+    const opts = STYLE_ENUMS[p.key].map((txt, idx) => `<option value="${idx}" ${Math.round(curVal) === idx ? 'selected' : ''}>${txt}</option>`).join('');
+    el.innerHTML = `<span class="chan-lbl" title="${p.label}: ${p.desc} (double-click to reset)">${lbl}</span><select>${opts}</select>`;
+    const sel = el.querySelector('select');
+    sel.onchange = () => {
+      const val = E.setParams({[p.key]: +sel.value})[p.key];
+      el.classList.toggle('modified', val !== p.def);
+      ST.activePreset = ''; ST.activeMorph = ''; syncMorphBar(); updateDirtyIndicators(); pushHistory();
+    };
+    el.querySelector('.chan-lbl').ondblclick = () => { sel.value = String(p.def); sel.onchange(); };
+    return el;
+  }
+
+  el.className = 'chan' + (p.type === 'bool' ? ' chan-bool' : '') + (isMod ? ' modified' : '');
+  el.dataset.key = p.key;
+
+  if (p.type === 'bool') {
+    el.innerHTML = `<span class="chan-lbl" title="${p.label}: ${p.desc} (double-click to reset)">${lbl}</span>
+      <label class="switch"><input type="checkbox" ${curVal ? 'checked' : ''}><span class="slider"></span></label>`;
+    const cb = el.querySelector('input');
+    cb.onchange = () => {
+      E.setParams({[p.key]: cb.checked});
+      el.classList.toggle('modified', cb.checked !== p.def);
+      ST.activePreset = ''; updateDirtyIndicators(); pushHistory();
+    };
+    el.querySelector('.chan-lbl').ondblclick = () => { cb.checked = p.def; cb.onchange(); };
+    return el;
+  }
+
+  el.innerHTML = `<span class="chan-lbl" title="${p.label}: ${p.desc} (double-click to reset to ${fmtVal(p.def, p)})">${lbl}</span>
+    <div class="chan-mid"><input type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${curVal}"></div>
+    <input type="number" class="chan-num" min="${p.min}" max="${p.max}" step="${p.step}" value="${fmtVal(curVal, p)}">`;
+  const rng = el.querySelector('input[type="range"]');
+  const num = el.querySelector('input[type="number"]');
+  const apply = (v, commit = false) => {
+    const val = E.setParams({[p.key]: +v})[p.key];
+    rng.value = val; num.value = fmtVal(val, p);
+    el.classList.toggle('modified', Math.abs(val - p.def) > 1e-5);
+    ST.activePreset = ''; updateDirtyIndicators();
+    if (commit) pushHistory();
+  };
+  rng.oninput = () => apply(rng.value, false);
+  rng.onchange = () => pushHistory();
+  num.onchange = () => apply(num.value, true);
+  el.querySelector('.chan-lbl').ondblclick = () => { apply(p.def, true); toast('Reset ' + p.label); };
+  return el;
+}
+
+function makeDisclosure(id, title, metaText, buildFn){
+  const wrap = document.createElement('div');
+  const open = !!ST.openDisc[id];
+  const btn = document.createElement('button');
+  btn.className = 'disc-btn';
+  btn.innerHTML = `<span>${title}<span class="meta">${metaText || ''}</span></span><span>${open ? '▾' : '▸'}</span>`;
+  const body = document.createElement('div');
+  body.className = 'disc-body' + (open ? ' open' : '');
+  buildFn(body);
+  btn.onclick = () => {
+    ST.openDisc[id] = !ST.openDisc[id];
+    body.classList.toggle('open', ST.openDisc[id]);
+    btn.lastElementChild.textContent = ST.openDisc[id] ? '▾' : '▸';
+  };
+  wrap.append(btn, body);
+  return wrap;
+}
+
+function syncVisibleInputs(){
+  const cur = E.getParams();
+  document.querySelectorAll('#bodyScroll .chan[data-key], #bodyScroll .chan-sel[data-key]').forEach(el => {
+    const k = el.dataset.key, p = SCHEMA_MAP[k]; if (!p) return;
+    const v = cur[k];
+    if (STYLE_ENUMS[k]) { el.querySelector('select').value = String(Math.round(v)); el.classList.toggle('modified', v !== p.def); }
+    else if (p.type === 'bool') { el.querySelector('input').checked = !!v; el.classList.toggle('modified', v !== p.def); }
+    else {
+      el.querySelector('input[type="range"]').value = v;
+      el.querySelector('input[type="number"]').value = fmtVal(v, p);
+      el.classList.toggle('modified', Math.abs(v - p.def) > 1e-5);
+    }
+  });
+}
+
+function applyPreset(pr){
+  if (pr.theme && E.setTheme(pr.theme)) ST.theme = pr.theme;
+  if (pr.pose && POSE_MAP[pr.pose]) { ST.pose = pr.pose; poseSel.value = pr.pose; }
+  E.resetParams();
+  E.resetThemeColors();
+  if (pr.params) E.setParams(pr.params);
+  if (pr.colors) for (const t in pr.colors) E.setThemeColors(t, pr.colors[t]);
+  ST.activePreset = pr.name;
+  updateHudHeader(); renderBody(); updateDirtyIndicators(); pushHistory();
+  toast('Loaded ' + pr.name);
+}
+
+// ═══════════════ HERO EXPLORATION CARD (Loom Bubble-map + Lock strip) ═══════════════
+function buildHeroCard(){
+  const card = document.createElement('div'); card.className = 'loom-card';
+  const row = document.createElement('div'); row.className = 'hero-row';
+
+  const selWrap = document.createElement('div'); selWrap.className = 'hero-select-wrap';
+  const sel = document.createElement('select'); sel.className = 'hero-select';
+  for (const k of THEME_KEYS) {
+    const T = E.THEMES[k], body = T.id ? (T.body || 'hero') : 'oni';
+    const o = document.createElement('option'); o.value = k; o.textContent = `${T.label}  (${body})`;
+    if (k === ST.theme) o.selected = true;
+    sel.appendChild(o);
+  }
+  sel.onchange = () => {
+    ST.theme = sel.value; E.setTheme(ST.theme);
+    updateHudHeader(); renderBody(); updateDirtyIndicators(); pushHistory();
+  };
+  selWrap.innerHTML = ''; selWrap.appendChild(sel);
+  const chev = document.createElement('span'); chev.className = 'hero-chev'; chev.textContent = '▾';
+  selWrap.appendChild(chev);
+
+  const btnMut = document.createElement('button'); btnMut.className = 'sq-btn'; btnMut.title = 'Mutate unlocked params subtly (±18%)'; btnMut.innerHTML = ICON.mutate;
+  btnMut.onclick = () => randomizeAll(true);
+
+  const btnRoll = document.createElement('button'); btnRoll.className = 'sq-btn spark'; btnRoll.title = 'Randomize all unlocked areas!'; btnRoll.innerHTML = ICON.spark;
+  btnRoll.onclick = () => randomizeAll(false);
+
+  row.append(selWrap, btnMut, btnRoll);
+  card.appendChild(row);
+
+  // Lock strip (click tokens to protect areas from Randomize All)
+  const lockRow = document.createElement('div'); lockRow.className = 'lock-strip';
+  lockRow.innerHTML = `<span class="lock-icon-lead" title="Click to lock sections from global randomize">${ICON.lock}</span>`;
+  const lockDefs = [
+    ['theme','Theme'],['body','Body'],['surface','Surf'],['colors','Col'],['fluid','Fluid'],['jiggle','Jig'],['light','Light'],['face','Face']
+  ];
+  for (const [lk, lbl] of lockDefs) {
+    const b = document.createElement('button');
+    b.className = 'lock-tok' + (ST.locks[lk] ? ' locked' : '');
+    b.title = ST.locks[lk] ? `${lbl} is locked (click to unlock)` : `Click to lock ${lbl} during Randomize`;
+    b.innerHTML = (ST.locks[lk] ? ICON.lock : '') + lbl;
+    b.onclick = () => {
+      ST.locks[lk] = !ST.locks[lk];
+      b.classList.toggle('locked', ST.locks[lk]);
+      b.innerHTML = (ST.locks[lk] ? ICON.lock : '') + lbl;
+    };
+    lockRow.appendChild(b);
+  }
+  card.appendChild(lockRow);
+  return card;
+}
+
+// ═══════════════ RENDER INSPECTOR BODY ═══════════════
+function renderBody(){
+  const box = document.getElementById('bodyScroll');
+  box.innerHTML = '';
+  const cur = E.getParams();
+
+  // Global search filter mode
+  if (ST.search) {
+    const card = document.createElement('div'); card.className = 'loom-card';
+    const hits = SCHEMA.filter(p => p.group !== 'debug' && (p.label.toLowerCase().includes(ST.search) || p.key.toLowerCase().includes(ST.search) || p.desc.toLowerCase().includes(ST.search)));
+    const hd = document.createElement('div'); hd.className = 'sec-row';
+    hd.innerHTML = `<span class="sec-label">Matches (${hits.length})</span>`;
+    card.appendChild(hd);
+    if (!hits.length) {
+      const em = document.createElement('div'); em.style.cssText = 'color:var(--muted);padding:12px 0;text-align:center'; em.textContent = 'No matching parameters';
+      card.appendChild(em);
+    } else {
+      const list = document.createElement('div'); list.className = 'chan-list';
+      for (const p of hits) list.appendChild(makeChan(p, cur[p.key]));
+      card.appendChild(list);
+    }
+    box.appendChild(card);
+    return;
+  }
+
+  // ── TAB: VIEWS (Snapshots & Built-in Presets) ──
+  if (ST.topTab === 'snaps') {
+    const views = loadViews();
+    const sHead = document.createElement('div'); sHead.className = 'sec-row'; sHead.style.marginBottom = '8px';
+    sHead.innerHTML = `<span class="sec-label">Saved Views (${views.length})</span>
+      <div class="sec-tools"><button class="chip-btn spark" id="vRoll">${ICON.spark} Surprise &amp; Preview</button></div>`;
+    sHead.querySelector('#vRoll').onclick = () => randomizeAll(false);
+    box.appendChild(sHead);
+
+    if (views.length) {
+      const g = document.createElement('div'); g.className = 'snap-grid'; g.style.marginBottom = '14px';
+      for (const v of views) {
+        const c = document.createElement('div'); c.className = 'snap-card' + (ST.activePreset === v.name ? ' active' : '');
+        c.innerHTML = `<img class="snap-thumb" src="${v.thumb || ''}" alt="">
+          <div class="snap-info"><span class="snap-name">${v.name}</span><span class="snap-meta">${Object.keys(v.params||{}).length}p</span></div>
+          <button class="snap-del" title="Delete view">×</button>`;
+        c.onclick = () => applyPreset(v);
+        c.querySelector('.snap-del').onclick = ev => {
+          ev.stopPropagation();
+          saveViews(loadViews().filter(x => x.name !== v.name));
+          updateViewBadge(); renderBody(); toast('Deleted view');
+        };
+        g.appendChild(c);
+      }
+      box.appendChild(g);
+    } else {
+      const empty = document.createElement('div'); empty.className = 'loom-card';
+      empty.style.cssText = 'color:var(--muted);text-align:center;padding:14px';
+      empty.textContent = 'Hit "Save view" below to snapshot any parameter combo with a live thumbnail.';
+      box.appendChild(empty);
+    }
+
+    const bHead = document.createElement('div'); bHead.className = 'sec-row'; bHead.style.marginBottom = '8px';
+    bHead.innerHTML = `<span class="sec-label">Curated Engine Presets</span>`;
+    box.appendChild(bHead);
+    const bg = document.createElement('div'); bg.className = 'snap-grid';
+    for (const pr of BUILTIN_PRESETS) {
+      const c = document.createElement('div'); c.className = 'snap-card' + (ST.activePreset === pr.name ? ' active' : '');
+      const dots = (pr.swatches || []).map(s => `<span class="sw-dot" style="background:${s}"></span>`).join('');
+      c.innerHTML = `<div class="snap-placeholder">${dots}</div>
+        <div class="snap-info"><span class="snap-name">${pr.name}</span><span class="snap-meta">${Object.keys(pr.params).length || 'stock'}</span></div>`;
+      c.onclick = () => applyPreset(pr);
+      bg.appendChild(c);
+    }
+    box.appendChild(bg);
+    return;
+  }
+
+  // ── TAB: EXPORT ──
+  if (ST.topTab === 'export') {
+    const p = diffParams(), c = diffColors();
+    const jsonTxt = JSON.stringify(buildExportPayload(), null, 2);
+    const liveLines = [];
+    if (Object.keys(p).length) liveLines.push(`window.__dyadPetLive.params(${JSON.stringify(p)});`);
+    for (const t in c) liveLines.push(`window.__dyadPetLive.themeColors(${JSON.stringify(t)}, ${JSON.stringify(c[t])});`);
+    const liveTxt = liveLines.length ? liveLines.join('\n') : 'window.__dyadPetLive.resetParams();';
+
+    const card1 = document.createElement('div'); card1.className = 'loom-card';
+    card1.innerHTML = `<div class="sec-row"><span class="sec-label">Hermes Live App Patch</span>
+      <button class="chip-btn spark" id="cpLive">${ICON.copy} Copy</button></div>
+      <textarea class="code-box" style="min-height:84px" readonly>${liveTxt}</textarea>`;
+    card1.querySelector('#cpLive').onclick = () => navigator.clipboard.writeText(liveTxt).then(() => toast('Copied live console patch'));
+    box.appendChild(card1);
+
+    const card2 = document.createElement('div'); card2.className = 'loom-card';
+    card2.innerHTML = `<div class="sec-row"><span class="sec-label">JSON Config (Import / Export)</span>
+      <div class="sec-tools"><button class="chip-btn" id="cpJson">${ICON.copy} Copy</button><button class="chip-btn spark" id="appJson">Apply JSON</button></div></div>
+      <textarea class="code-box" id="jsonArea" spellcheck="false">${jsonTxt}</textarea>`;
+    card2.querySelector('#cpJson').onclick = () => navigator.clipboard.writeText(card2.querySelector('#jsonArea').value).then(() => toast('Copied JSON diff'));
+    card2.querySelector('#appJson').onclick = () => {
+      try {
+        const d = JSON.parse(card2.querySelector('#jsonArea').value);
+        if (d.theme && E.setTheme(d.theme)) ST.theme = d.theme;
+        if (d.params) E.setParams(d.params);
+        if (d.themeColors) for (const t in d.themeColors) E.setThemeColors(t, d.themeColors[t]);
+        updateHudHeader(); updateDirtyIndicators(); pushHistory(); toast('Applied JSON config');
+      } catch (err) { toast('Invalid JSON: ' + err.message); }
+    };
+    box.appendChild(card2);
+    return;
+  }
+
+  // ── TAB: STATS ──
+  if (ST.topTab === 'stats') {
+    const card = document.createElement('div'); card.className = 'loom-card';
+    card.innerHTML = `<div class="sec-row"><span class="sec-label">Live Engine Telemetry</span><span class="opt-tag">5ms / 8ms budget</span></div>
+      <canvas id="spark" width="356" height="52"></canvas>
+      <div class="stat-cards">
+        <div class="stat-box"><div class="stat-k">Frame Rate</div><div class="stat-v" id="stFps">--</div></div>
+        <div class="stat-box"><div class="stat-k">Sim / Draw</div><div class="stat-v" id="stMs">--</div></div>
+        <div class="stat-box"><div class="stat-k">Active SPH</div><div class="stat-v" id="stAct">--</div></div>
+        <div class="stat-box"><div class="stat-k">Voxel Upload</div><div class="stat-v" id="stVol">--</div></div>
+      </div>`;
+    box.appendChild(card);
+
+    const card2 = document.createElement('div'); card2.className = 'loom-card';
+    const d = E._dbg;
+    card2.innerHTML = `<div class="sec-row"><span class="sec-label">Engine Constants</span></div>
+      <div class="chan-list">
+        <div class="chan" style="grid-template-columns:1fr 110px"><span class="chan-lbl">Particles (N)</span><span class="chan-num" style="display:flex;align-items:center;justify-content:flex-end">${E.N}</span></div>
+        <div class="chan" style="grid-template-columns:1fr 110px"><span class="chan-lbl">SDF Primitives (NP)</span><span class="chan-num" style="display:flex;align-items:center;justify-content:flex-end">${E.NP}</span></div>
+        <div class="chan" style="grid-template-columns:1fr 110px"><span class="chan-lbl">Skeleton Bones (NB)</span><span class="chan-num" style="display:flex;align-items:center;justify-content:flex-end">${E.NB}</span></div>
+        <div class="chan" style="grid-template-columns:1fr 110px"><span class="chan-lbl">Rest Density (RHO0)</span><span class="chan-num" style="display:flex;align-items:center;justify-content:flex-end">${d.RHO0().toFixed(2)}</span></div>
+      </div>`;
+    box.appendChild(card2);
+    return;
+  }
+
+  // ── TAB: TUNE (Hero card + active sub-tab) ──
+  box.appendChild(buildHeroCard());
+
+  if (ST.subTab === 'body') {
+    // 1. Skeleton Proportions Card
+    const skCard = document.createElement('div'); skCard.className = 'loom-card';
+    const skHd = document.createElement('div'); skHd.className = 'sec-row';
+    skHd.innerHTML = `<span class="sec-label">17-Bone Skeleton</span>
+      <div class="sec-tools">
+        <button class="chip-btn" id="skMut" title="Subtle skeletal variation">${ICON.mutate} Nudge</button>
+        <button class="chip-btn spark" id="skRnd" title="Randomize skeleton proportions">${ICON.spark} Roll</button>
+        <button class="chip-btn" id="skRst" title="Reset skeleton">${ICON.reset}</button>
+      </div>`;
+    skHd.querySelector('#skMut').onclick = () => { randomizeSkeleton(true); ST.activeMorph=''; syncMorphBar(); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); };
+    skHd.querySelector('#skRnd').onclick = () => { randomizeSkeleton(false); ST.activeMorph=''; syncMorphBar(); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Rolled skeleton proportions'); };
+    skHd.querySelector('#skRst').onclick = () => {
+      E.resetParams(SCHEMA.filter(p => p.group === 'skeleton').map(p => p.key));
+      ST.activeMorph=''; syncMorphBar(); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Reset skeleton');
+    };
+    skCard.appendChild(skHd);
+
+    const skMain = ['skHeight','skLegLen','skTorsoLen','skShoulderW','skArmLen','skHeadScale'];
+    const skMore = ['skHipW','skNeckLen'];
+    const skList = document.createElement('div'); skList.className = 'chan-list';
+    for (const k of skMain) skList.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+    skCard.appendChild(skList);
+    skCard.appendChild(makeDisclosure('moreSkel', 'More skeleton', `${skMore.length} bones`, body => {
+      const mList = document.createElement('div'); mList.className = 'chan-list';
+      for (const k of skMore) mList.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+      body.appendChild(mList);
+    }));
+    box.appendChild(skCard);
+
+    // 2. Musculature, Tendons & Ligaments Card
+    const anCard = document.createElement('div'); anCard.className = 'loom-card';
+    const anHd = document.createElement('div'); anHd.className = 'sec-row';
+    anHd.innerHTML = `<span class="sec-label">Muscles, Tendons &amp; Pill</span>
+      <div class="sec-tools">
+        <button class="chip-btn" id="anMut" title="Subtle anatomy variation">${ICON.mutate} Nudge</button>
+        <button class="chip-btn spark" id="anRnd" title="Randomize muscles, tendons &amp; fat">${ICON.spark} Roll</button>
+        <button class="chip-btn" id="anRst" title="Reset anatomy">${ICON.reset}</button>
+      </div>`;
+    anHd.querySelector('#anMut').onclick = () => { randomizeAnatomy(true); ST.activeMorph=''; syncMorphBar(); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); };
+    anHd.querySelector('#anRnd').onclick = () => { randomizeAnatomy(false); ST.activeMorph=''; syncMorphBar(); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Rolled musculature &amp; tendons'); };
+    anHd.querySelector('#anRst').onclick = () => {
+      E.resetParams(SCHEMA.filter(p => p.group === 'anatomy').map(p => p.key));
+      ST.activeMorph=''; syncMorphBar(); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Reset anatomy');
+    };
+    anCard.appendChild(anHd);
+
+    const anMain = ['mMuscleMass','mUpperBulk','mArmBulk','mLegBulk','mWaistTaper','mChestShape'];
+    const anMore = ['mMuscleDef','mTendon','mVascular','mBodyFat','mLimbThick','mHandFoot','fHandPose','mPillBlend'];
+    const anList = document.createElement('div'); anList.className = 'chan-list';
+    for (const k of anMain) anList.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+    anCard.appendChild(anList);
+    anCard.appendChild(makeDisclosure('moreAnat', 'Tendons, hands &amp; pill', `${anMore.length} channels`, body => {
+      const mList = document.createElement('div'); mList.className = 'chan-list';
+      for (const k of anMore) mList.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+      body.appendChild(mList);
+    }));
+    box.appendChild(anCard);
+
+    // 3. Divine Regalia, Face, Material & Outfit Style Card
+    const stCard = document.createElement('div'); stCard.className = 'loom-card';
+    const stHd = document.createElement('div'); stHd.className = 'sec-row';
+    stHd.innerHTML = `<span class="sec-label">Divine Regalia, Face &amp; Outfit</span>
+      <div class="sec-tools">
+        <button class="chip-btn spark" id="stRnd" title="Randomize divine aura, face, material &amp; outfit">${ICON.spark} Roll</button>
+        <button class="chip-btn" id="stRst" title="Reset style">${ICON.reset}</button>
+      </div>`;
+    stHd.querySelector('#stRnd').onclick = () => { randomizeStyle(); ST.activeMorph=''; syncMorphBar(); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Rolled divine style &amp; outfit'); };
+    stHd.querySelector('#stRst').onclick = () => {
+      E.resetParams(SCHEMA.filter(p => p.group === 'style').map(p => p.key));
+      ST.activeMorph=''; syncMorphBar(); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Reset style');
+    };
+    stCard.appendChild(stHd);
+
+    const stList = document.createElement('div'); stList.className = 'chan-list';
+    for (const k of ['fEnhance','fDivineAura','fEyeStyle','fEyeScale','fDecoMode','fSkinMat','fInkOutline','fOutfit','fHeadShape','fEarStyle']) {
+      stList.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+    }
+    stCard.appendChild(stList);
+    box.appendChild(stCard);
+    return;
+  }
+
+  if (ST.subTab === 'look') {
+    // Surface & Shading Card
+    const card = document.createElement('div'); card.className = 'loom-card';
+    const hd = document.createElement('div'); hd.className = 'sec-row';
+    hd.innerHTML = `<span class="sec-label">Surface &amp; Material</span>
+      <div class="sec-tools">
+        <button class="chip-btn" id="surfMut" title="Subtle surface variation">${ICON.mutate} Nudge</button>
+        <button class="chip-btn spark" id="surfRnd" title="Randomize surface material">${ICON.spark} Roll</button>
+        <button class="chip-btn" id="surfRst" title="Reset surface">${ICON.reset}</button>
+      </div>`;
+    hd.querySelector('#surfMut').onclick = () => { randomizeSurface(true); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); };
+    hd.querySelector('#surfRnd').onclick = () => { randomizeSurface(false); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Rolled surface material'); };
+    hd.querySelector('#surfRst').onclick = () => {
+      E.resetParams(SCHEMA.filter(p => p.group === 'shading').map(p => p.key));
+      syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Reset surface');
+    };
+    card.appendChild(hd);
+
+    const primaryKeys = ['skinBlend','aoStrength','specGain','fresnelGain','sssGain'];
+    const moreKeys = ['envGain','glitterGain','glowGain','pumpGain','toneMap'];
+    const list = document.createElement('div'); list.className = 'chan-list';
+    for (const k of primaryKeys) list.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+    card.appendChild(list);
+
+    card.appendChild(makeDisclosure('moreSurf', 'More surface', `${moreKeys.length} channels`, body => {
+      const mList = document.createElement('div'); mList.className = 'chan-list';
+      for (const k of moreKeys) mList.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+      body.appendChild(mList);
+    }));
+    box.appendChild(card);
+
+    // Theme Palette Card (with Harmony / Wild randomizers + per-swatch lock!)
+    const pCard = document.createElement('div'); pCard.className = 'loom-card';
+    const phd = document.createElement('div'); phd.className = 'sec-row';
+    phd.innerHTML = `<span class="sec-label">Palette · ${ST.theme}</span>
+      <div class="sec-tools">
+        <button class="chip-btn spark" id="colHarm" title="Generate harmonious color palette">${ICON.spark} Harmony</button>
+        <button class="chip-btn" id="colWild" title="Wild unconstrained palette">${ICON.dice} Wild</button>
+        <button class="chip-btn" id="colRst" title="Reset theme colors">${ICON.reset}</button>
+      </div>`;
+    phd.querySelector('#colHarm').onclick = () => { randomizeColors(false); renderBody(); updateDirtyIndicators(); pushHistory(); toast('Rolled harmonious palette'); };
+    phd.querySelector('#colWild').onclick = () => { randomizeColors(true); renderBody(); updateDirtyIndicators(); pushHistory(); toast('Rolled wild palette'); };
+    phd.querySelector('#colRst').onclick = () => { E.resetThemeColors(ST.theme); renderBody(); updateDirtyIndicators(); pushHistory(); toast('Reset theme palette'); };
+    pCard.appendChild(phd);
+
+    const cols = E.getThemeColors(ST.theme), defs = DEF_COLORS[ST.theme];
+    const cList = document.createElement('div'); cList.className = 'chan-list';
+    for (const ck of COLOR_KEYS) {
+      const c = cols[ck], d = defs[ck], lkKey = ST.theme + ':' + ck, locked = !!ST.swatchLocks[lkKey];
+      const mod = Math.abs(c[0]-d[0])>0.002 || Math.abs(c[1]-d[1])>0.002 || Math.abs(c[2]-d[2])>0.002;
+      const row = document.createElement('div');
+      row.className = 'col-chan' + (mod ? ' modified' : '') + (locked ? ' locked' : '');
+      row.innerHTML = `<span class="chan-lbl" title="Double-click to reset swatch">${COLOR_LABELS[ck]}</span>
+        <div class="col-mid"><input type="color" value="${rgbToHex(c)}"><span class="col-rgb">[${c.map(x=>x.toFixed(2)).join(', ')}]</span></div>
+        <button class="col-lock ${locked?'locked':''}" title="${locked?'Unlock swatch':'Lock swatch from randomizer'}">${locked ? ICON.lock : ICON.unlock}</button>`;
+      const inp = row.querySelector('input'), txt = row.querySelector('.col-rgb');
+      inp.oninput = () => {
+        const rgb = hexToRgb(inp.value);
+        E.setThemeColors(ST.theme, {[ck]: rgb});
+        txt.textContent = `[${rgb.map(x=>x.toFixed(2)).join(', ')}]`;
+        row.classList.add('modified'); updateDirtyIndicators();
+      };
+      inp.onchange = () => pushHistory();
+      row.querySelector('.chan-lbl').ondblclick = () => {
+        E.setThemeColors(ST.theme, {[ck]: d.slice()});
+        renderBody(); updateDirtyIndicators(); pushHistory();
+      };
+      row.querySelector('.col-lock').onclick = () => {
+        ST.swatchLocks[lkKey] = !ST.swatchLocks[lkKey];
+        renderBody();
+      };
+      cList.appendChild(row);
+    }
+    pCard.appendChild(cList);
+    box.appendChild(pCard);
+    return;
+  }
+
+  if (ST.subTab === 'fluid') {
+    // SPH Physics Card
+    const fCard = document.createElement('div'); fCard.className = 'loom-card';
+    const fhd = document.createElement('div'); fhd.className = 'sec-row';
+    fhd.innerHTML = `<span class="sec-label">SPH Fluid Dynamics</span>
+      <div class="sec-tools">
+        <button class="chip-btn" id="flTest" title="Trigger Jump + Splash to feel fluid">${ICON.drop} Splash</button>
+        <button class="chip-btn spark" id="flRnd" title="Randomize fluid physics">${ICON.spark} Roll</button>
+        <button class="chip-btn" id="flRst" title="Reset fluid">${ICON.reset}</button>
+      </div>`;
+    fhd.querySelector('#flTest').onclick = () => { ST.pose = '4'; poseSel.value = '4'; ST.t = 0.65; ST.playing = true; syncPlayBtn(); toast('Testing splash physics'); };
+    fhd.querySelector('#flRnd').onclick = () => { randomizeFluid(false); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Rolled SPH fluid parameters'); };
+    fhd.querySelector('#flRst').onclick = () => {
+      E.resetParams(SCHEMA.filter(p => p.group === 'physics' || p.group === 'fluid').map(p => p.key));
+      syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Reset fluid physics');
+    };
+    fCard.appendChild(fhd);
+
+    const pMain = ['spring','damp','grav','fluidBlend','splatSig'];
+    const pMore = ['proj','kpr','knr','vmax','lagMax','splatW','fluidIso','fluidScale'];
+    const list = document.createElement('div'); list.className = 'chan-list';
+    for (const k of pMain) list.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+    fCard.appendChild(list);
+
+    fCard.appendChild(makeDisclosure('moreFluid', 'More SPH & volume', `${pMore.length} channels`, body => {
+      const mList = document.createElement('div'); mList.className = 'chan-list';
+      for (const k of pMore) mList.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+      body.appendChild(mList);
+    }));
+    box.appendChild(fCard);
+
+    // Muscle Jiggle & Ponytail Card
+    const jCard = document.createElement('div'); jCard.className = 'loom-card';
+    const jhd = document.createElement('div'); jhd.className = 'sec-row';
+    jhd.innerHTML = `<span class="sec-label">Muscle Jiggle &amp; Ponytail</span>
+      <div class="sec-tools">
+        <button class="chip-btn" id="jgPoke" title="Test bounce">Poke</button>
+        <button class="chip-btn spark" id="jgRnd" title="Randomize jiggle &amp; bounce">${ICON.spark} Roll</button>
+        <button class="chip-btn" id="jgRst" title="Reset jiggle">${ICON.reset}</button>
+      </div>`;
+    jhd.querySelector('#jgPoke').onclick = () => E.poke(1.3);
+    jhd.querySelector('#jgRnd').onclick = () => { randomizeJiggle(false); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Rolled jiggle dynamics'); };
+    jhd.querySelector('#jgRst').onclick = () => {
+      E.resetParams(SCHEMA.filter(p => p.group === 'jiggle').map(p => p.key));
+      syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Reset jiggle');
+    };
+    jCard.appendChild(jhd);
+
+    const jList = document.createElement('div'); jList.className = 'chan-list';
+    for (const k of ['jiggleScale','jk','jd','wobK','wobD']) jList.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+    jCard.appendChild(jList);
+
+    jCard.appendChild(makeDisclosure('ponytail', 'Liquid ponytail', cur.showPonytail ? 'on' : 'off', body => {
+      const tList = document.createElement('div'); tList.className = 'chan-list';
+      for (const k of ['showPonytail','tailLen','tailDamp','tailGrav']) tList.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+      body.appendChild(tList);
+    }));
+    box.appendChild(jCard);
+    return;
+  }
+
+  if (ST.subTab === 'stage') {
+    // Lighting Card
+    const lCard = document.createElement('div'); lCard.className = 'loom-card';
+    const lhd = document.createElement('div'); lhd.className = 'sec-row';
+    lhd.innerHTML = `<span class="sec-label">Studio Lighting</span>
+      <div class="sec-tools">
+        <button class="chip-btn spark" id="ltRnd" title="Randomize key &amp; rim lights">${ICON.spark} Roll</button>
+        <button class="chip-btn" id="ltRst" title="Reset lighting">${ICON.reset}</button>
+      </div>`;
+    lhd.querySelector('#ltRnd').onclick = () => { randomizeLighting(false); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Rolled studio lighting'); };
+    lhd.querySelector('#ltRst').onclick = () => {
+      E.resetParams(['keyAz','keyEl','fillAz','fillEl','fillGain']);
+      syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); toast('Reset lighting');
+    };
+    lCard.appendChild(lhd);
+    const lList = document.createElement('div'); lList.className = 'chan-list';
+    for (const k of ['keyAz','keyEl','fillAz','fillEl','fillGain']) lList.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+    lCard.appendChild(lList);
+    box.appendChild(lCard);
+
+    // Camera & Resolution Card
+    const cCard = document.createElement('div'); cCard.className = 'loom-card';
+    const chd = document.createElement('div'); chd.className = 'sec-row';
+    chd.innerHTML = `<span class="sec-label">Camera &amp; Render</span>
+      <div class="sec-tools">
+        <button class="chip-btn spark" id="cmRnd" title="Explore random camera angle">${ICON.spark} Angle</button>
+        <button class="chip-btn" id="cmRst" title="Stock framing">${ICON.reset}</button>
+      </div>`;
+    chd.querySelector('#cmRnd').onclick = () => { randomizeCamera(); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); };
+    chd.querySelector('#cmRst').onclick = () => { E.resetCamera(); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); };
+    cCard.appendChild(chd);
+
+    const vPills = document.createElement('div'); vPills.className = 'pill-wrap';
+    const views = [
+      ['Stock', {camYaw:-0.50,camEl:0.15,camDist:3.0,camFocal:3.04,camTx:0,camTy:0.115,camTz:0}],
+      ['Front', {camYaw:0,camEl:0.08,camDist:2.85,camFocal:3.04,camTx:0,camTy:0.10,camTz:0}],
+      ['Side', {camYaw:1.52,camEl:0.10,camDist:2.9,camFocal:3.04,camTx:0,camTy:0.11,camTz:0}],
+      ['Back', {camYaw:3.10,camEl:0.15,camDist:2.95,camFocal:3.04,camTx:0,camTy:0.12,camTz:0}],
+      ['Face', {camYaw:-0.25,camEl:0.08,camDist:1.55,camFocal:3.6,camTx:0,camTy:0.45,camTz:0}],
+      ['Wide', {camYaw:-0.42,camEl:0.12,camDist:3.75,camFocal:2.8,camTx:0.05,camTy:0.14,camTz:0}]
+    ];
+    for (const [lbl, vp] of views) {
+      const b = document.createElement('button'); b.className = 'choice-pill'; b.textContent = lbl;
+      b.onclick = () => { E.setParams(vp); syncVisibleInputs(); updateDirtyIndicators(); pushHistory(); };
+      vPills.appendChild(b);
+    }
+    cCard.appendChild(vPills);
+
+    // Resolution segmented pills (Loom Window All/1h/6h/24h style)
+    const resRow = document.createElement('div'); resRow.className = 'seg-row';
+    resRow.innerHTML = `<span class="seg-row-lbl">Scale</span><div class="seg-inline" id="resSeg"></div>`;
+    const rSeg = resRow.querySelector('#resSeg');
+    for (const s of [0.5, 1, 1.5, 2]) {
+      const b = document.createElement('button'); b.textContent = s + '×';
+      if (Math.abs(ST.resScale - s) < 0.01) b.className = 'active';
+      b.onclick = () => {
+        ST.resScale = s;
+        E.setSize(Math.round(384 * s), Math.round(416 * s));
+        rSeg.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      };
+      rSeg.appendChild(b);
+    }
+    cCard.appendChild(resRow);
+
+    cCard.appendChild(makeDisclosure('moreCam', 'Manual camera axes', '7 channels', body => {
+      const mList = document.createElement('div'); mList.className = 'chan-list';
+      for (const k of ['camYaw','camEl','camDist','camFocal','camTx','camTy','camTz']) mList.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+      body.appendChild(mList);
+    }));
+    box.appendChild(cCard);
+
+    // Shader Debug Overlays (Loom's stacked Tooltip Style option cards!)
+    const dCard = document.createElement('div'); dCard.className = 'loom-card';
+    dCard.appendChild(makeDisclosure('overlays', 'Debug overlays', DEBUG_OPTS[cur.debugMode]?.name || '', body => {
+      const stack = document.createElement('div'); stack.className = 'opt-stack';
+      for (const op of DEBUG_OPTS) {
+        const b = document.createElement('button');
+        b.className = 'opt-card' + (cur.debugMode === op.v ? ' active' : '');
+        b.innerHTML = `<span class="opt-card-l">${op.icon}<span>${op.name}</span></span><span class="opt-tag">${op.tag}</span>`;
+        b.onclick = () => {
+          E.setParams({debugMode: op.v});
+          renderBody(); updateDirtyIndicators(); pushHistory();
+        };
+        stack.appendChild(b);
+      }
+      body.appendChild(stack);
+    }));
+    box.appendChild(dCard);
+    return;
+  }
+
+  if (ST.subTab === 'face') {
+    const card = document.createElement('div'); card.className = 'loom-card';
+    const hd = document.createElement('div'); hd.className = 'sec-row';
+    hd.innerHTML = `<span class="sec-label">Expression Override</span>
+      <div class="sec-tools">
+        <button class="chip-btn spark" id="fcRnd" title="Roll random expression">${ICON.spark} Roll</button>
+        <button class="chip-btn" id="fcRst" title="Return control to animation">${ICON.reset}</button>
+      </div>`;
+    hd.querySelector('#fcRnd').onclick = () => { randomizeFace(); renderBody(); updateDirtyIndicators(); pushHistory(); toast('Rolled expression'); };
+    hd.querySelector('#fcRst').onclick = () => {
+      ST.faceOverrideOn = false;
+      Object.assign(ST.face, {smile:0.4,open:0,brow:0.35,browUp:0,blush:0,hornGlow:0,pump:0.15,blink:0,happy:0,sad:0});
+      E.clearFaceOverride(); renderBody(); updateDirtyIndicators(); pushHistory(); toast('Cleared expression lock');
+    };
+    card.appendChild(hd);
+
+    // Quick mood pills
+    const mRow = document.createElement('div'); mRow.className = 'pill-wrap';
+    const moods = [
+      ['Smirk', {smile:0.65,open:0,brow:0.45,browUp:0.15,blush:0,happy:0,sad:0,blink:0}],
+      ['Happy', {smile:0.95,open:0.4,brow:0.1,browUp:0.5,blush:0.4,happy:1,sad:0,blink:0}],
+      ['Fierce', {smile:-0.2,open:0.75,brow:0.95,browUp:-0.35,blush:0,hornGlow:0.9,pump:1.0,happy:0,sad:0,blink:0}],
+      ['Blush', {smile:0.7,open:0,brow:-0.25,browUp:0.3,blush:0.95,happy:0,sad:0,blink:0}],
+      ['Zen', {smile:0.35,open:0,brow:0,browUp:0.1,blush:0,hornGlow:0.4,happy:0,sad:0,blink:1}],
+      ['Worried', {smile:-0.65,open:0.15,brow:-0.75,browUp:0.45,blush:0,happy:0,sad:1,blink:0}]
+    ];
+    for (const [lbl, mv] of moods) {
+      const b = document.createElement('button'); b.className = 'choice-pill'; b.textContent = lbl;
+      b.onclick = () => {
+        ST.faceOverrideOn = true; Object.assign(ST.face, mv);
+        E.setFaceOverride(ST.face); renderBody(); updateDirtyIndicators(); pushHistory();
+      };
+      mRow.appendChild(b);
+    }
+    card.appendChild(mRow);
+
+    const fList = document.createElement('div'); fList.className = 'chan-list';
+    // Override toggle
+    const ovr = document.createElement('div'); ovr.className = 'chan chan-bool' + (ST.faceOverrideOn ? ' modified' : '');
+    ovr.innerHTML = `<span class="chan-lbl">Lock custom face over pose</span>
+      <label class="switch"><input type="checkbox" ${ST.faceOverrideOn?'checked':''}><span class="slider"></span></label>`;
+    ovr.querySelector('input').onchange = e => {
+      ST.faceOverrideOn = e.target.checked;
+      if (ST.faceOverrideOn) E.setFaceOverride(ST.face); else E.clearFaceOverride();
+      ovr.classList.toggle('modified', ST.faceOverrideOn); updateDirtyIndicators(); pushHistory();
+    };
+    fList.appendChild(ovr);
+
+    const fSliders = [
+      ['smile','Smile Curve',-1,1,0.05],['open','Mouth Open',0,1,0.05],
+      ['brow','Brow Tilt',-1,1,0.05],['browUp','Brow Height',-1,1,0.05],
+      ['blush','Cheek Blush',0,1,0.05],['hornGlow','Horn Glow',0,1.5,0.05],['pump','Muscle Pump',0,1.5,0.05]
+    ];
+    for (const [k, lbl, mn, mx, stp] of fSliders) {
+      const row = document.createElement('div'); row.className = 'chan';
+      row.innerHTML = `<span class="chan-lbl">${lbl}</span>
+        <div class="chan-mid"><input type="range" min="${mn}" max="${mx}" step="${stp}" value="${ST.face[k]}"></div>
+        <input type="number" class="chan-num" min="${mn}" max="${mx}" step="${stp}" value="${ST.face[k].toFixed(2)}">`;
+      const rng = row.querySelector('input[type="range"]'), num = row.querySelector('input[type="number"]');
+      const apply = (v, commit = false) => {
+        ST.face[k] = +v; rng.value = ST.face[k]; num.value = ST.face[k].toFixed(2);
+        if (!ST.faceOverrideOn) { ST.faceOverrideOn = true; ovr.querySelector('input').checked = true; ovr.classList.add('modified'); }
+        E.setFaceOverride(ST.face); updateDirtyIndicators();
+        if (commit) pushHistory();
+      };
+      rng.oninput = () => apply(rng.value, false);
+      rng.onchange = () => pushHistory();
+      num.onchange = () => apply(num.value, true);
+      fList.appendChild(row);
+    }
+    for (const [k, lbl] of [['blink','Closed Eyes (Blink)'],['happy','Happy Arc (^ ^)'],['sad','Worried Lids']]) {
+      const row = document.createElement('div'); row.className = 'chan chan-bool';
+      row.innerHTML = `<span class="chan-lbl">${lbl}</span>
+        <label class="switch"><input type="checkbox" ${ST.face[k]>0.5?'checked':''}><span class="slider"></span></label>`;
+      row.querySelector('input').onchange = e => {
+        ST.face[k] = e.target.checked ? 1 : 0;
+        if (!ST.faceOverrideOn) { ST.faceOverrideOn = true; ovr.querySelector('input').checked = true; ovr.classList.add('modified'); }
+        E.setFaceOverride(ST.face); updateDirtyIndicators(); pushHistory();
+      };
+      fList.appendChild(row);
+    }
+    card.appendChild(fList);
+    box.appendChild(card);
+  }
+}
+
+function updateDirtyIndicators(){
+  const dp = diffParams(), dc = diffColors();
+  const nP = Object.keys(dp).length;
+  const nC = Object.values(dc).reduce((a, o) => a + Object.keys(o).length, 0);
+  const total = nP + nC + (ST.faceOverrideOn ? 1 : 0);
+
+  document.getElementById('modCount').textContent = `${total} modified`;
+  document.getElementById('footMeta').classList.toggle('dirty', total > 0);
+  document.getElementById('footHint').textContent = ST.comparing
+    ? 'Comparing stock defaults'
+    : (total > 0 ? `${nP} params · ${nC} colors` : 'Stock defaults active');
+
+  const subDirty = {
+    body: SCHEMA.some(p => (p.group === 'skeleton' || p.group === 'anatomy' || p.group === 'style') && p.key in dp),
+    look: nC > 0 || SCHEMA.some(p => p.group === 'shading' && p.key in dp),
+    fluid: SCHEMA.some(p => (p.group === 'physics' || p.group === 'fluid' || p.group === 'jiggle') && p.key in dp),
+    stage: SCHEMA.some(p => (p.group === 'camera' || p.group === 'lighting' || p.group === 'debug') && p.key in dp),
+    face: ST.faceOverrideOn
+  };
+  document.querySelectorAll('.sub-tab').forEach(t => t.classList.toggle('dirty', !!subDirty[t.dataset.sub]));
+
+  const shaderDirty = nC > 0 || SCHEMA.some(p => (p.group==='skeleton'||p.group==='anatomy'||p.group==='style'||p.group==='shading'||p.group==='lighting'||p.group==='camera'||p.group==='debug'||p.key==='fluidIso'||p.key==='fluidScale'||p.key==='fluidBlend') && p.key in dp);
+  const dot = document.getElementById('statusDot');
+  dot.className = 'status-dot ' + (ST.comparing ? 'cmp' : (shaderDirty ? 'tuned' : ''));
+  document.getElementById('sbShader').textContent = ST.comparing ? 'COMPARE' : (shaderDirty ? 'TUNED' : 'BASE');
+}
+
+// ═══════════════ SIMULATION & RENDER LOOP ═══════════════
+function parsePose(id){
+  if (id.startsWith('fidget:')) return {row:'fidget', arg: +id.split(':')[1]};
+  return {row: isNaN(+id) ? id : +id, arg: undefined};
+}
+function stepPoseAt(t, steps){
+  const {row, arg} = parsePose(ST.pose);
+  for (let k = 0; k < steps; k++) {
+    if (row === 'explode' && !ST.explodeBursted && t >= 0.12) { ST.explodeBursted = true; E.burst(1.5); }
+    E.simulate(E.rowPose(row, t, arg, 0, 0));
+  }
+}
+
+const hist = new Float32Array(120); let histI = 0;
+function drawSpark(ms){
+  hist[histI] = ms; histI = (histI + 1) % hist.length;
+  const spCv = document.getElementById('spark');
+  if (!spCv) return;
+  const g = spCv.getContext('2d'), W = spCv.width, H = spCv.height;
+  g.clearRect(0, 0, W, H);
+  const yOf = v => H - Math.min(H - 3, (v / 14) * H);
+  g.strokeStyle = 'rgba(52,211,153,0.28)'; g.beginPath(); g.moveTo(0, yOf(5)); g.lineTo(W, yOf(5)); g.stroke();
+  g.strokeStyle = 'rgba(240,93,108,0.34)'; g.beginPath(); g.moveTo(0, yOf(8)); g.lineTo(W, yOf(8)); g.stroke();
+  g.strokeStyle = '#8b7cff'; g.lineWidth = 1.6; g.beginPath();
+  for (let k = 0; k < hist.length; k++) {
+    const x = (k / (hist.length - 1)) * W, y = yOf(hist[(histI + k) % hist.length]);
+    if (k === 0) g.moveTo(x, y); else g.lineTo(x, y);
+  }
+  g.stroke();
+}
+
+// Boot (enable Enhanced Sculpt by default so Oni & all Pantheon gods get 5-finger hands, 5-toe feet/3D footwear & studio lighting!)
+E.setParams({fEnhance:true, fPhysical:true, fHandPose:0.38});
+E.setSize(Math.round(384 * ST.resScale), Math.round(416 * ST.resScale));
+updateHudHeader();
+updateViewBadge();
+renderBody();
+updateDirtyIndicators();
+pushHistory();
+
+let lastT = performance.now(), acc = 0, fpsAcc = 0, fpsFrames = 0, fpsShow = 0, hudLast = 0;
+function tick(now){
+  requestAnimationFrame(tick);
+  const dt = Math.min((now - lastT) / 1000, 0.08); lastT = now;
+  stepMorphTween(now);
+  const info = POSE_MAP[ST.pose] || {dur: 1.1};
+  if (ST.playing) {
+    acc += dt * ST.speed;
+    let n = 0;
+    while (acc >= E.DT && n < 4) {
+      ST.t += E.DT / info.dur;
+      if (ST.t >= 1) { ST.t -= Math.floor(ST.t); ST.explodeBursted = false; }
+      stepPoseAt(ST.t, 1);
+      acc -= E.DT; n++;
+    }
+    if (n >= 4) acc = 0;
+    scrub.value = ST.t; scrubVal.textContent = ST.t.toFixed(2);
+  }
+  E.draw();
+  const s = E.stats();
+  const totalMs = s.simMs + s.drawMs;
+  drawSpark(totalMs);
+
+  fpsAcc += dt; fpsFrames++;
+  if (fpsAcc >= 0.4) { fpsShow = Math.round(fpsFrames / fpsAcc); fpsAcc = 0; fpsFrames = 0; }
+  if (now - hudLast > 130) {
+    hudLast = now;
+    document.getElementById('sbFps').textContent = fpsShow || '--';
+    document.getElementById('sbMs').textContent = totalMs.toFixed(1);
+    document.getElementById('sbSph').textContent = s.nAct;
+    document.getElementById('sbRes').textContent = `${cv.width}×${cv.height}`;
+    if (ST.topTab === 'stats') {
+      const fEl = document.getElementById('stFps');
+      if (fEl) {
+        fEl.textContent = fpsShow || '--';
+        document.getElementById('stMs').textContent = `${s.simMs.toFixed(1)} / ${s.drawMs.toFixed(1)}`;
+        document.getElementById('stAct').textContent = s.nAct;
+        document.getElementById('stVol').textContent = (s.uploadBytes / 1024).toFixed(1) + ' KB';
+      }
+    }
+  }
+}
+for (let k = 0; k < 24; k++) stepPoseAt(0, 1);
+requestAnimationFrame(tick);
+
+window.WORKBENCH = { E, ST, HIST, applyPreset, morphToPreset, MORPH_PRESETS, randomizeMorph, diffParams, diffColors, BUILTIN_PRESETS, setCompare, randomizeAll, randomizeSurface, randomizeFluid, randomizeJiggle, randomizeColors, randomizeLighting, randomizeFace, undo, redo };
+</script>
+</body>
+</html>

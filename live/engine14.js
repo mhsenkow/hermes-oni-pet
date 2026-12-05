@@ -172,7 +172,102 @@ const S=new Float32Array(N),SE=new Float32Array(N).fill(1),SOFT=new Float32Array
 let BW=[],ROOTS=1,ROOTMAX=1,simT=0,PCX=0,PCZ=0;
 // per-muscle damped springs driven by the bone's acceleration (pecs/glutes bounce on landings & strides)
 const JO=new Float32Array(NP*3),JV=new Float32Array(NP*3),JC=new Float32Array(NP*3),JC2=new Float32Array(NP*3);
-const JK=800,JD=12.5;
+// Tunable engine parameters (defaults match the approved look & physics exactly)
+const KEY_AZ_DEF=Math.atan2(-0.55,0.45)*180/Math.PI, KEY_EL_DEF=Math.asin(0.80/Math.hypot(-0.55,0.80,0.45))*180/Math.PI;
+const FILL_AZ_DEF=Math.atan2(0.75,-0.55)*180/Math.PI, FILL_EL_DEF=Math.asin(0.15/Math.hypot(0.75,0.15,-0.55))*180/Math.PI;
+const PARAM_SCHEMA=[
+  // Physics & SPH fluid
+  {key:'spring',group:'physics',label:'Skinning Spring',min:50,max:2500,step:10,def:900,desc:'Spring stiffness pulling fluid particles toward the skeleton'},
+  {key:'damp',group:'physics',label:'Spring Damping',min:1,max:80,step:0.5,def:26,desc:'Velocity damping on bound particles'},
+  {key:'proj',group:'physics',label:'Skeleton Projection',min:0,max:0.45,step:0.005,def:0.10,desc:'Position-based pull toward skinned targets each substep'},
+  {key:'grav',group:'physics',label:'Fluid Gravity',min:-20,max:5,step:0.1,def:-6.5,desc:'Gravity acting on released fluid particles'},
+  {key:'kpr',group:'physics',label:'SPH Pressure',min:0,max:0.005,step:0.0001,def:0.0009,desc:'Incompressibility pressure force between free fluid neighbors'},
+  {key:'knr',group:'physics',label:'SPH Near-Pressure',min:0,max:0.008,step:0.0001,def:0.0016,desc:'Short-range repulsion preventing particle clumping'},
+  {key:'vmax',group:'physics',label:'Max Particle Speed',min:1,max:20,step:0.5,def:7.0,desc:'Velocity clamp for numerical stability'},
+  {key:'lagMax',group:'physics',label:'Max Skin Follow Lag',min:0,max:0.15,step:0.002,def:0.045,desc:'Maximum world-space lag offset the SDF skin inherits from fluid'},
+  {key:'splatSig',group:'fluid',label:'Fluid Splat Radius',min:0.008,max:0.05,step:0.0005,def:0.0215,desc:'Gaussian radius for splatting free particles into the 3D density volume'},
+  {key:'splatW',group:'fluid',label:'Fluid Splat Weight',min:0.1,max:2.0,step:0.05,def:0.80,desc:'Density contribution per splatted particle'},
+  {key:'fluidIso',group:'fluid',label:'Fluid Iso-Surface',min:0.15,max:0.9,step:0.01,def:0.50,desc:'Volume density threshold for the liquid surface'},
+  {key:'fluidScale',group:'fluid',label:'Fluid SDF Scale',min:0.01,max:0.09,step:0.002,def:0.036,desc:'Distance scaling of the voxel fluid field'},
+  {key:'fluidBlend',group:'fluid',label:'Fluid-Skin Blend',min:0.002,max:0.09,step:0.002,def:0.022,desc:'Smooth union radius merging free fluid into the SDF body'},
+  // Jiggle & ponytail
+  {key:'jk',group:'jiggle',label:'Muscle Jiggle Stiffness',min:50,max:2000,step:10,def:800,desc:'Spring stiffness for muscle secondary motion (pecs, glutes, etc.)'},
+  {key:'jd',group:'jiggle',label:'Muscle Jiggle Damping',min:1,max:40,step:0.5,def:12.5,desc:'Damping on muscle secondary motion'},
+  {key:'jiggleScale',group:'jiggle',label:'Muscle Jiggle Amplitude',min:0,max:3.0,step:0.05,def:1.0,desc:'Overall amplitude multiplier for muscle bounce'},
+  {key:'wobK',group:'jiggle',label:'Poke Jelly Stiffness',min:50,max:1200,step:10,def:380,desc:'Whole-body squash-and-stretch spring stiffness on poke'},
+  {key:'wobD',group:'jiggle',label:'Poke Jelly Damping',min:0.5,max:25,step:0.5,def:6.0,desc:'Whole-body squash-and-stretch damping on poke'},
+  {key:'showPonytail',group:'jiggle',label:'Liquid Ponytail',type:'bool',def:false,desc:'Enable the Verlet-simulated liquid ponytail behind the head'},
+  {key:'tailLen',group:'jiggle',label:'Ponytail Segment Len',min:0.015,max:0.075,step:0.001,def:0.036,desc:'Distance between Verlet nodes along the ponytail'},
+  {key:'tailDamp',group:'jiggle',label:'Ponytail Damping',min:0.85,max:0.998,step:0.001,def:0.975,desc:'Per-substep velocity retention on the ponytail'},
+  {key:'tailGrav',group:'jiggle',label:'Ponytail Gravity',min:-25,max:5,step:0.2,def:-9.8,desc:'Gravity acting on the ponytail chain'},
+  // Surface & shading
+  {key:'skinBlend',group:'shading',label:'Muscle Smooth Blend',min:0.25,max:2.2,step:0.05,def:1.0,desc:'Multiplier on SDF smooth-union radius across all anatomy primitives'},
+  {key:'pumpGain',group:'shading',label:'Muscle Pump Gain',min:0,max:0.45,step:0.01,def:0.16,desc:'How much muscle primitives inflate when FX.pump is active'},
+  {key:'aoStrength',group:'shading',label:'Ambient Occlusion',min:0,max:24,step:0.5,def:10.0,desc:'Crevice darkening intensity'},
+  {key:'specGain',group:'shading',label:'Specular Intensity',min:0,max:2.5,step:0.05,def:1.0,desc:'Highlight brightness multiplier'},
+  {key:'fresnelGain',group:'shading',label:'Fresnel Rim Gain',min:0,max:2.5,step:0.05,def:1.0,desc:'Grazing-angle rim glow intensity'},
+  {key:'sssGain',group:'shading',label:'Subsurface / Translucency',min:0,max:2.5,step:0.05,def:1.0,desc:'Refracted liquid transmission (oni) or warm SSS (gods)'},
+  {key:'envGain',group:'shading',label:'Sky Reflection Gain',min:0,max:2.5,step:0.05,def:1.0,desc:'Environment sky reflection intensity'},
+  {key:'glitterGain',group:'shading',label:'Suspended Glitter',min:0,max:2.5,step:0.05,def:0.9,desc:'Sparkle intensity of suspended glitter inside the liquid oni'},
+  {key:'glowGain',group:'shading',label:'Volumetric Glow Gain',min:0,max:16,step:0.25,def:6.0,desc:'Brightness of glowing fluid wisps, orbs, and chakra spheres'},
+  {key:'toneMap',group:'shading',label:'Highlight Compression',min:0,max:1.5,step:0.02,def:0.30,desc:'Reinhard highlight roll-off (0 = raw linear, higher = softer)'},
+  // Lighting & camera
+  {key:'keyAz',group:'lighting',label:'Key Light Azimuth',min:-180,max:180,step:1,def:KEY_AZ_DEF,desc:'Horizontal angle of the primary key light (degrees)'},
+  {key:'keyEl',group:'lighting',label:'Key Light Elevation',min:-30,max:88,step:1,def:KEY_EL_DEF,desc:'Vertical angle of the primary key light (degrees)'},
+  {key:'fillAz',group:'lighting',label:'Fill Light Azimuth',min:-180,max:180,step:1,def:FILL_AZ_DEF,desc:'Horizontal angle of the secondary rim/fill light (degrees)'},
+  {key:'fillEl',group:'lighting',label:'Fill Light Elevation',min:-45,max:88,step:1,def:FILL_EL_DEF,desc:'Vertical angle of the secondary rim/fill light (degrees)'},
+  {key:'fillGain',group:'lighting',label:'Fill Light Intensity',min:0,max:2.5,step:0.05,def:1.0,desc:'Brightness multiplier for the secondary rim/fill light'},
+  {key:'camYaw',group:'camera',label:'Camera Yaw',min:-3.1416,max:3.1416,step:0.01,def:-0.50,desc:'Orbit angle around the character (radians)'},
+  {key:'camEl',group:'camera',label:'Camera Elevation',min:-0.75,max:1.15,step:0.01,def:0.15,desc:'Vertical camera tilt (radians)'},
+  {key:'camDist',group:'camera',label:'Camera Distance',min:1.2,max:6.0,step:0.05,def:3.0,desc:'Distance from orbit target'},
+  {key:'camFocal',group:'camera',label:'Camera Focal Length',min:1.4,max:6.0,step:0.02,def:3.04,desc:'Perspective zoom / lens length'},
+  {key:'camTx',group:'camera',label:'Target X',min:-0.8,max:0.8,step:0.01,def:0.0,desc:'Camera look-at X offset'},
+  {key:'camTy',group:'camera',label:'Target Y',min:-0.5,max:0.9,step:0.01,def:0.115,desc:'Camera look-at Y height'},
+  {key:'camTz',group:'camera',label:'Target Z',min:-0.8,max:0.8,step:0.01,def:0.0,desc:'Camera look-at Z offset'},
+  // Skeleton proportions (hierarchical 17-bone FK rig, feet anchored to FLOOR)
+  {key:'skHeight',group:'skeleton',label:'Overall Stature',min:0.55,max:1.45,step:0.01,def:1.0,desc:'Global stature multiplier anchored at the floor'},
+  {key:'skLegLen',group:'skeleton',label:'Leg Length',min:0.22,max:1.65,step:0.02,def:1.0,desc:'Femur and tibia bone length (0.30 stubby Minion to 1.40 realistic human)'},
+  {key:'skTorsoLen',group:'skeleton',label:'Torso Length',min:0.55,max:1.60,step:0.02,def:1.0,desc:'Pelvis, spine, and ribcage vertical length'},
+  {key:'skShoulderW',group:'skeleton',label:'Shoulder Width',min:0.48,max:1.45,step:0.02,def:1.0,desc:'Clavicle and shoulder joint span'},
+  {key:'skHipW',group:'skeleton',label:'Hip & Stance Width',min:0.65,max:1.45,step:0.02,def:1.0,desc:'Pelvis width and leg stance separation'},
+  {key:'skArmLen',group:'skeleton',label:'Arm Length',min:0.35,max:1.55,step:0.02,def:1.0,desc:'Humerus and forearm bone length'},
+  {key:'skNeckLen',group:'skeleton',label:'Neck Length',min:0.0,max:1.90,step:0.02,def:1.0,desc:'Cervical spine length (0 = fused to torso, 1.35 = realistic human)'},
+  {key:'skHeadScale',group:'skeleton',label:'Head Proportion',min:0.52,max:1.65,step:0.02,def:1.0,desc:'Cranium scale (0.66 realistic 7.5-head human to 1.45 chibi/minion)'},
+  // Musculature, regional hypertrophy, tendons, ligaments & body composition
+  {key:'mMuscleMass',group:'anatomy',label:'Overall Muscle Mass',min:0.0,max:2.2,step:0.02,def:1.0,desc:'Global hypertrophy across all muscle bellies'},
+  {key:'mUpperBulk',group:'anatomy',label:'Chest & Traps Bulk',min:0.2,max:2.2,step:0.02,def:1.0,desc:'Regional hypertrophy of pillowy pecs, lats & towering traps'},
+  {key:'mArmBulk',group:'anatomy',label:'Arms & Forearms Bulk',min:0.2,max:2.2,step:0.02,def:1.0,desc:'Regional hypertrophy of boulder delts, biceps, triceps & Popeye forearms'},
+  {key:'mLegBulk',group:'anatomy',label:'Quads & Calves Bulk',min:0.2,max:2.2,step:0.02,def:1.0,desc:'Regional hypertrophy of sweeping quads & flared gastrocnemius calves'},
+  {key:'mWaistTaper',group:'anatomy',label:'Waist V-Taper',min:0.55,max:1.55,step:0.02,def:1.0,desc:'Narrow hourglass/bodybuilder waist (<1) to strongman core (>1)'},
+  {key:'mChestShape',group:'anatomy',label:'Torso Form (Goddess↔Shelf)',min:-1.0,max:1.0,step:0.02,def:0.0,desc:'-1 sculpted goddess curves/bust, 0 neutral, +1 massive square bodybuilder pecs'},
+  {key:'mMuscleDef',group:'anatomy',label:'Muscle Definition',min:0.0,max:2.0,step:0.02,def:1.0,desc:'Sharpness of anatomical separation between muscle bellies'},
+  {key:'mTendon',group:'anatomy',label:'Tendons & Landmarks',min:0.0,max:2.2,step:0.02,def:1.0,desc:'Prominence of SCM cords, clavicles, patellae, knuckles, Achilles & wrist tendons'},
+  {key:'mVascular',group:'anatomy',label:'Vascularity & Veins',min:0.0,max:2.0,step:0.05,def:0.0,desc:'Subcutaneous branching veins & muscle fiber relief'},
+  {key:'mBodyFat',group:'anatomy',label:'Body Softness / Fat',min:-0.4,max:1.5,step:0.02,def:0.0,desc:'Subcutaneous fullness & waist softness (negative = lean & shredded)'},
+  {key:'mLimbThick',group:'anatomy',label:'Limb Girth',min:0.45,max:1.75,step:0.02,def:1.0,desc:'Core bone & limb shaft thickness independent of length'},
+  {key:'mHandFoot',group:'anatomy',label:'Hands & Feet Scale',min:0.55,max:1.65,step:0.02,def:1.0,desc:'Relative size of hands and feet'},
+  {key:'fHandPose',group:'anatomy',label:'Finger Curl (Open↔Fist)',min:0.0,max:1.0,step:0.02,def:0.42,desc:'Articulates all 5 fingers from open splayed (0) to relaxed heroic (0.42) to clenched fist (1)'},
+  {key:'mPillBlend',group:'anatomy',label:'Pill Body Fusion',min:0.0,max:1.0,step:0.02,def:0.0,desc:'Fuses head, neck, torso, and pelvis into a continuous capsule/Minion body'},
+  // Head, eyes, headgear, divine regalia, surface material & outfit
+  {key:'fEyeStyle',group:'style',label:'Eye & Face Style',type:'int',min:0,max:6,step:1,def:0,desc:'0 Theme, 1 Realistic Human, 2 Anime Oni, 3 Minion 2-Eye, 4 Minion Cyclops, 5 Cute Chibi Himbo, 6 Glowing Celestial God'},
+  {key:'fEyeScale',group:'style',label:'Eye / Goggle Scale',min:0.45,max:2.0,step:0.02,def:1.0,desc:'Scale multiplier for eyes, irises, and goggles'},
+  {key:'fHeadShape',group:'style',label:'Skull Shape (Chisel↔Round)',min:-1.0,max:1.0,step:0.02,def:0.0,desc:'-1 chiseled realistic skull/jaw, +1 soft round cartoon dome'},
+  {key:'fEarStyle',group:'style',label:'Ear Style',type:'int',min:0,max:3,step:1,def:0,desc:'0 Theme Default, 1 Human Ears, 2 Pointed Oni/Elf, 3 Hidden/Smooth'},
+  {key:'fDecoMode',group:'style',label:'Headgear / Hair',type:'int',min:0,max:6,step:1,def:0,desc:'0 Theme, 1 Swept Hair, 2 Bald, 3 Minion Sprout, 4 Fluffy Chibi Spikes, 5 Laurel God Mane, 6 Solar Diadem + Locks'},
+  {key:'fDivineAura',group:'style',label:'Divine Regalia / Aura',type:'int',min:0,max:6,step:1,def:0,desc:'0 None, 1 Solar Halo + Runes, 2 Seraphim Wings, 3 Storm Crown + Lightning, 4 Raijin Chakram Ring, 5 God Ram Horns + Halo, 6 Celestial Silk Sash'},
+  {key:'fSkinMat',group:'style',label:'Surface Material',type:'int',min:0,max:5,step:1,def:0,desc:'0 Theme, 1 Realistic Satin SSS, 2 Liquid Jelly, 3 Matte Pixar Vinyl, 4 Chrome, 5 Painted Cel-SSS Bodybuilder'},
+  {key:'fInkOutline',group:'style',label:'Graphic Ink Contour',min:0.0,max:1.5,step:0.05,def:0.0,desc:'Warm dark painterly outline & muscle-crevice ink shading'},
+  {key:'fOutfit',group:'style',label:'Outfit / Anatomy Mode',type:'int',min:0,max:6,step:1,def:0,desc:'0 Theme, 1 Minion Overalls, 2 Athletic Shorts, 3 Bare Écorché, 4 Chibi Shorts + Sneakers, 5 Olympian Gold Armor, 6 Astral Wraps + Tattoos'},
+  {key:'fEnhance',group:'style',label:'Enhanced Sculpt & Light',type:'bool',def:false,desc:'Articulated 5-finger hands, 5-toe feet/3D footwear, smooth V-taper & studio lighting on all themes'},
+  {key:'fPhysical',group:'style',label:'Sculpted Physical Finish',type:'bool',def:false,desc:'Cohesive anatomy, satin skin, light-responsive eyes and individual foot contact shadows'},
+  // Debug visualization
+  {key:'debugMode',group:'debug',label:'Debug View',type:'int',min:0,max:6,step:1,def:0,desc:'0 Shaded, 1 Normals, 2 AO, 3 Fluid Field, 4 Raymarch Cost, 5 Material Masks, 6 Depth'},
+];
+const PARAM_MAP=Object.fromEntries(PARAM_SCHEMA.map(p=>[p.key,p]));
+const PARAM_DEF=Object.fromEntries(PARAM_SCHEMA.map(p=>[p.key,p.def]));
+const CFG=Object.assign({},PARAM_DEF);
+const FACE_OVR={};
+let lightL1=[-0.55,0.80,0.45],lightL2=[0.75,0.15,-0.55];
 // ---------- body shapes ----------
 // Every shape keeps the oni's 87 primitives in the same order (the shader's NP is fixed) and only moves or resizes
 // them. 'oni' is his own and never changes. Particles are re-sampled from each shape (cached), so a melt or a burst
@@ -215,6 +310,15 @@ const BODIES={
    for(const i of [8,9,10,11,12,13,14,15,16,17,20,26,24,30,37,49,38,50,40,41,52,53,43,55])scR(L,i,.68);
    for(const i of [8,9])L[i].a[2]=.025;
    for(const i of [0,1,2,39,51,42,54])scR(L,i,.87);},
+ // Animal heads retain the primitive topology, so their silhouettes also dissolve into particles.
+ elephant:L=>{BODIES.elder(L);scR(L,2,[1.16,1.12,1.13]);
+   Object.assign(L[31],{a:[0,.50,-.012],b:[.137,.135,.130]});
+   Object.assign(L[32],{a:[0,.447,.055],b:[.114,.082,.107]});
+   Object.assign(L[33],{a:[0,.414,.062],b:[.092,.048,.08]});
+   both(L,35,36,(P,t)=>Object.assign(P,{t:0,a:[.166*t,.474,-.014],b:[.100,.117,.032],k:.022}));},
+ monkey:L=>{BODIES.lean(L);
+   Object.assign(L[32],{a:[0,.440,.064],b:[.099,.063,.102]});
+   both(L,35,36,(P,t)=>Object.assign(P,{t:0,a:[.153*t,.478,-.006],b:[.043,.049,.027],k:.013}));},
  // the jackal head of Anubis on a lean body: long muzzle, lower jaw, tall upright ears
  jackal:L=>{BODIES.lean(L);
    Object.assign(L[31],{a:[0,0.492,-0.018],b:[0.106,0.116,0.118]});
@@ -225,6 +329,390 @@ const BODIES={
 };
 const bodyCache={oni:{P:PRIMS_ONI,S:PBS_ONI,part:{BP:BP.slice(),B1:B1.slice(),B2:B2.slice(),W2:W2.slice(),SPARK:SPARK.slice()}}};
 let curBody='oni';
+const H_BASE=BDEF.map(b=>b[2].slice());
+const H_CUR=BDEF.map(b=>b[2].slice());
+// Bind-space transforms shared by new theme attachments, clipping bounds and cloth panels.
+const THEME_POS=BDEF.map(()=>[1,1,1]),THEME_IA=new Float32Array(NB*3),THEME_IB=new Float32Array(NB*3);
+let themeMetric=1;
+function updateThemeBind(){themeMetric=1;
+  for(let b=0;b<NB;b++)for(let k=0;k<3;k++){const sc=THEME_POS[b][k];
+    THEME_IA[b*3+k]=1/sc;THEME_IB[b*3+k]=H_BASE[b][k]-H_CUR[b][k]/sc;themeMetric=Math.min(themeMetric,sc);}}
+function themeBindPt(b,q){const i=BI[b];return q.map((v,k)=>H_CUR[i][k]+(v-H_BASE[i][k])*THEME_POS[i][k]);}
+updateThemeBind();
+const headXform=[0,0.472,0.012,1];
+const LAND1=[-0.10,-0.04,0.08,0.27],LAND2=[-0.140,-0.385,-0.595,0.228],LAND3=[0.200,0.068,-0.082,0.092];
+const EXT1=[1.0,1.0,0.110,0.42],EXT2=[-0.595,-0.010,0.280,-0.082],EXT3=[0.020,0.0,0.0,0.0];
+const MORPH_KEYS=['skHeight','skLegLen','skTorsoLen','skShoulderW','skHipW','skArmLen','skNeckLen','skHeadScale',
+  'mMuscleMass','mUpperBulk','mArmBulk','mLegBulk','mWaistTaper','mChestShape','mMuscleDef','mTendon','mVascular','mBodyFat','mLimbThick','mHandFoot','fHandPose','mPillBlend',
+  'fEyeStyle','fEyeScale','fHeadShape','fEarStyle','fDecoMode','fDivineAura','fSkinMat','fInkOutline','fOutfit','fEnhance','fPhysical'];
+const MORPH_GEOM_KEYS=['skHeight','skLegLen','skTorsoLen','skShoulderW','skHipW','skArmLen','skNeckLen','skHeadScale',
+  'mMuscleMass','mUpperBulk','mArmBulk','mLegBulk','mWaistTaper','mChestShape','mMuscleDef','mTendon','mBodyFat','mLimbThick','mHandFoot','mPillBlend','fHeadShape','fEarStyle','fOutfit','fEnhance','fPhysical'];
+let morphRev=0;
+function morphActive(){for(let i=0;i<MORPH_KEYS.length;i++){const k=MORPH_KEYS[i];if(CFG[k]!==PARAM_DEF[k])return true;}return false;}
+function geomMorphActive(){for(let i=0;i<MORPH_GEOM_KEYS.length;i++){const k=MORPH_GEOM_KEYS[i];if(CFG[k]!==PARAM_DEF[k])return true;}return false;}
+function applyMorph(){
+  const B=bodyCache[curBody];if(!B)return;
+  if(!geomMorphActive()){
+    for(let b=0;b<NB;b++){H_CUR[b][0]=H_BASE[b][0];H_CUR[b][1]=H_BASE[b][1];H_CUR[b][2]=H_BASE[b][2];}
+    for(const a of THEME_POS)a.fill(1);updateThemeBind();
+    for(let i=0;i<NP;i++){PRIMS[i]=B.P[i];PBS[i]=B.S[i];}
+    if(B.part)BP.set(B.part.BP);
+    headXform[0]=0;headXform[1]=0.472;headXform[2]=0.012;headXform[3]=1;
+    LAND1[0]=-0.10;LAND1[1]=-0.04;LAND1[2]=0.08;LAND1[3]=0.27;
+    LAND2[0]=-0.140;LAND2[1]=-0.385;LAND2[2]=-0.595;LAND2[3]=0.228;
+    LAND3[0]=0.200;LAND3[1]=0.068;LAND3[2]=-0.082;LAND3[3]=0.092;
+    EXT1[0]=1.0;EXT1[1]=1.0;EXT1[2]=0.110;EXT1[3]=CFG.fHandPose;
+    EXT2[0]=-0.595;EXT2[1]=-0.010;EXT2[2]=0.280;EXT2[3]=-0.082;
+    EXT3[0]=0.020;
+    morphRev++;
+    if(BW.length){for(let i=0;i<NP;i++){const c=affApply(BW[PRIMS[i].bone],PBS[i].c);JC.set(c,i*3);JC2.set(c,i*3);}JO.fill(0);JV.fill(0);}
+    return;
+  }
+  const H=CFG.skHeight,pill=CFG.mPillBlend,fat=CFG.mBodyFat;
+  const legY=H*CFG.skLegLen,torsoY=H*CFG.skTorsoLen,armL=H*CFG.skArmLen;
+  const neckY=H*CFG.skNeckLen*(1-pill*0.72),headS=H*CFG.skHeadScale;
+  const limbG=H*CFG.mLimbThick,handS=H*CFG.mHandFoot,footS=H*CFG.mHandFoot;
+  const shW=H*CFG.skShoulderW,hipW=H*CFG.skHipW;
+  const rPill=0.137*headS,zPill=0.012*headS;
+  // 1. Hierarchical joint pivots solved bottom-up from FLOOR = -0.65
+  const yFoot=FLOOR+0.055*footS;
+  const yKnee=yFoot+0.210*legY;
+  const yHip=yKnee+0.245*legY;
+  const yPelvis=yHip+0.040*torsoY;
+  const ySpine=yPelvis+0.060*torsoY;
+  const yChest=ySpine+0.120*torsoY;
+  const yNeck=yChest+0.190*torsoY;
+  const yHead=yNeck+0.065*neckY;
+  const xHip=mix(0.092*hipW,rPill*0.46,pill);
+  const xKnee=mix(0.106*hipW,rPill*0.48,pill);
+  const xFoot=mix(0.110*hipW,rPill*0.50,pill);
+  const xSh=mix(0.162*shW+0.038*limbG,rPill+0.014*limbG,pill);
+  const ySh=yChest+0.148*torsoY-pill*0.160*torsoY;
+  const xElb=xSh+0.055*armL,yElb=ySh-0.160*armL,zElb=-0.010*armL;
+  const xHnd=xElb+0.025*armL,yHnd=yElb-0.150*armL,zHnd=zElb+0.030*armL;
+  const setH=(b,x,y,z)=>{H_CUR[b][0]=x;H_CUR[b][1]=y;H_CUR[b][2]=z;};
+  setH(0,0,yPelvis,0);setH(1,0,ySpine,0);setH(2,0,yChest,0);setH(3,0,yNeck,0);setH(4,0,yHead,0.01*headS);
+  setH(5,xSh,ySh,0);setH(6,xElb,yElb,zElb);setH(7,xHnd,yHnd,zHnd);
+  setH(8,-xSh,ySh,0);setH(9,-xElb,yElb,zElb);setH(10,-xHnd,yHnd,zHnd);
+  setH(11,xHip,yHip,0);setH(12,xKnee,yKnee,0.010*legY);setH(13,xFoot,yFoot,-0.010*footS);
+  setH(14,-xHip,yHip,0);setH(15,-xKnee,yKnee,0.010*legY);setH(16,-xFoot,yFoot,-0.010*footS);
+  LAND1[0]=yPelvis;LAND1[1]=ySpine;LAND1[2]=yChest;LAND1[3]=yNeck;
+  LAND2[0]=yHip;LAND2[1]=yKnee;LAND2[2]=yFoot;LAND2[3]=ySh;
+  LAND3[0]=xSh;LAND3[1]=yElb;LAND3[2]=yHnd;LAND3[3]=xHip;
+  EXT1[0]=handS;EXT1[1]=footS;EXT1[2]=xFoot;EXT1[3]=CFG.fHandPose;
+  EXT2[0]=yFoot;EXT2[1]=-0.010*footS;EXT2[2]=xHnd;EXT2[3]=yHnd;
+  EXT3[0]=zHnd;
+  // Per-bone position scales (psx,psy,psz) and cross-section radius scales (rsx,rsy,rsz)
+  const midW=mix(hipW,shW,0.45),torsoZ=mix(shW,H,0.35),neckR=mix(shW,headS,0.45);
+  const bPos=[
+    [hipW,torsoY,hipW], [midW,torsoY,midW], [shW,torsoY,torsoZ], [neckR,Math.max(0.12,neckY),neckR], [headS,headS,headS],
+    [armL,armL,armL], [armL,armL,armL], [handS,handS,handS],
+    [armL,armL,armL], [armL,armL,armL], [handS,handS,handS],
+    [hipW,legY,legY], [hipW,legY,legY], [footS,footS,footS],
+    [hipW,legY,legY], [hipW,legY,legY], [footS,footS,footS]
+  ];
+  const bRad=[
+    [hipW,torsoY,hipW], [midW,torsoY,midW], [shW,torsoY,torsoZ], [neckR,Math.max(0.15,neckY),neckR], [headS,headS,headS],
+    [limbG,armL,limbG], [limbG,armL,limbG], [handS,handS,handS],
+    [limbG,armL,limbG], [limbG,armL,limbG], [handS,handS,handS],
+    [limbG,legY,limbG], [limbG,legY,limbG], [footS,footS,footS],
+    [limbG,legY,limbG], [limbG,legY,limbG], [footS,footS,footS]
+  ];
+  for(let b=0;b<NB;b++)for(let k=0;k<3;k++)THEME_POS[b][k]=bPos[b][k];updateThemeBind();
+  const xPt=(b,p)=>{const o0=H_BASE[b],o1=H_CUR[b],s=bPos[b];return [o1[0]+(p[0]-o0[0])*s[0],o1[1]+(p[1]-o0[1])*s[1],o1[2]+(p[2]-o0[2])*s[2]];};
+  // 2. Clone base body primitives and apply ear override before bone transform
+  const L=B.P.map(P=>({bone:P.bone,t:P.t,a:P.a.slice(),b:P.b.slice(),r1:P.r1,r2:P.r2,k:P.k,m:P.m,j:P.j}));
+  if(CFG.fEarStyle===1)humanEars(L);
+  else if(CFG.fEarStyle===2){L[35]=Object.assign({},PRIMS_ONI[35],{a:PRIMS_ONI[35].a.slice(),b:PRIMS_ONI[35].b.slice()});L[36]=Object.assign({},PRIMS_ONI[36],{a:PRIMS_ONI[36].a.slice(),b:PRIMS_ONI[36].b.slice()});}
+  else if(CFG.fEarStyle===3){for(const ei of EAR_I){L[ei].a=[0,0.472,0.012];L[ei].b=[0,0.472,0.012];L[ei].r1=0.001;L[ei].r2=0.001;L[ei].k=0.002;}}
+  // 3. Transform all 87 primitives by their bone frames + sculpt regional muscles, tendons, fat, head, pill
+  const mMass=CFG.mMuscleMass*(1-pill*0.93);
+  const upB=CFG.mUpperBulk,armB=CFG.mArmBulk,legB=CFG.mLegBulk,wTap=CFG.mWaistTaper,cShp=CFG.mChestShape;
+  const defK=Math.max(0.18,Math.pow(Math.max(0.15,2.0-CFG.mMuscleDef),0.9)*(1+Math.max(0,fat)*0.55-Math.min(0,fat)*0.32));
+  const ten=CFG.mTendon*(1-pill*0.92);
+  const fatTorso=1+fat*0.32,fatZ=1+fat*0.42;
+  const hc=[H_CUR[4][0]+(0-H_BASE[4][0])*headS,H_CUR[4][1]+(0.472-H_BASE[4][1])*headS,H_CUR[4][2]+(0.012-H_BASE[4][2])*headS];
+  headXform[0]=hc[0];headXform[1]=hc[1];headXform[2]=hc[2];headXform[3]=headS;
+  for(let i=0;i<NP;i++){
+    const P=L[i],b=P.bone,rs=bRad[b];
+    if(P.t===0){
+      P.a=xPt(b,P.a);
+      P.b=[P.b[0]*rs[0],P.b[1]*rs[1],P.b[2]*rs[2]];
+      P.k*=Math.max(0.25,(rs[0]+rs[1]+rs[2])/3);
+    }else{
+      P.a=xPt(b,P.a);P.b=xPt(b,P.b);
+      const rSc=(b===5||b===6||b===8||b===9||b===11||b===12||b===14||b===15)?limbG:((rs[0]+rs[2])*0.5);
+      P.r1*=rSc;P.r2*=rSc;P.k*=rSc;
+    }
+    // Waist V-taper, heroic neck thickness & smooth torso flow (no pinched toy-waist!)
+    if(i===18&&pill<0.5){ // neck cylinder -> thicker base into traps on muscular builds, never pencil-neck!
+      const nb=Math.max(0,upB-0.95);
+      P.r1*=1+0.26*Math.min(1.0,nb);
+      P.r2*=1+0.12*Math.min(1.0,nb);
+      if(cShp<0){P.r1*=0.90;P.r2*=0.88;}
+      P.k=Math.max(P.k,0.030*H);
+    }else if(i===2){ // waist -> smooth continuous transition between ribcage & pelvis
+      P.b[0]*=mix(0.88,wTap,0.78);P.b[2]*=mix(0.92,wTap,0.62);
+      if(cShp<0){P.b[0]*=1+0.08*cShp;P.b[2]*=1+0.06*cShp;}
+      P.k=Math.max(P.k,0.042*H);
+    }else if(i===0||i===1){ // ribcage / upper back (lift slightly for clean athletic rib-to-waist taper!)
+      if(pill<0.5&&i===0){P.a[1]+=0.018*torsoY;P.b[1]*=0.88;}
+      if(cShp<0){P.b[0]*=1+0.12*cShp;P.b[2]*=1+0.06*cShp;}
+      else if(upB>1){const ub=1+(upB-1)*0.16;P.b[0]*=ub;P.b[2]*=1+(upB-1)*0.12;}
+      P.k=Math.max(P.k,0.040*H);
+    }else if(i===3){ // pelvis / hips
+      if(cShp<0){P.b[0]*=1-0.14*cShp;P.b[2]*=1-0.10*cShp;}
+      P.k=Math.max(P.k,0.042*H);
+    }
+    // Regional Muscle bellies (P.m===1 plus glutes 4,5)
+    if(P.m===1||i===4||i===5){
+      const isPec=(i===8||i===9);
+      const isLat=(i===6||i===7);
+      const isTrap=(i===10||i===11);
+      const isDelt=(i===37||i===49||i===38||i===50);
+      const isArmM=(i===40||i===41||i===52||i===53||i===43||i===55);
+      const isForeM=(i===43||i===55);
+      const isQuad=(i===62||i===73);
+      const isCalf=(i===65||i===76);
+      const isGlute=(i===4||i===5);
+      const isSerr=(i>=21&&i<=23)||(i>=27&&i<=29);
+      const isAbs=(i>=12&&i<=17);
+      const isFine=isAbs||isSerr;
+      // Regional multiplier (bounded smoothly so limbs flow organically instead of turning into round beads!)
+      let reg=1.0;
+      if(isPec||isTrap)reg=upB;
+      else if(isLat)reg=mix(1.0,upB,0.45);
+      else if(isDelt||isArmM)reg=armB;
+      else if(isQuad||isCalf||isGlute)reg=legB;
+      else if(isAbs)reg=mix(1,upB,0.38);
+      else if(i===24||i===30)reg=mix(1,wTap,0.5)*mix(1,upB,0.35);
+      let rawSc=mMass*Math.pow(reg,0.68)*(1+Math.max(0,fat)*0.12);
+      let sc=rawSc>1.24?1.24+(rawSc-1.24)*0.30:Math.max(0.008,rawSc);
+      if((i===37||i===49)&&pill<0.5)sc=Math.max(sc,0.56*(1-pill*1.8));
+      if(isTrap&&pill<0.5)sc=Math.max(sc,0.72*(1-pill*1.8));
+      if(isFine&&mMass<0.95)sc=Math.pow(Math.max(0.01,mMass),1.55);
+      if(isSerr&&mMass<0.95){P.a[0]*=mix(0.78,1.0,clamp(mMass,0,1));P.a[2]*=mix(0.55,1.0,clamp(mMass,0,1));}
+      if(P.t===0){
+        P.b[0]*=mix(1,sc,isDelt?0.72:isPec?0.84:isLat?0.55:isQuad?0.74:isCalf?0.74:0.82);
+        P.b[1]*=mix(1,sc,isPec?0.72:isTrap?0.88:isLat?0.65:isQuad?0.92:isCalf?0.86:isArmM?0.88:0.65);
+        P.b[2]*=mix(1,sc,isPec?0.86:isAbs?0.95:isFine?0.90:0.78);
+      }else{P.r1*=sc;P.r2*=sc;}
+      // Keep lats HIGH & TUCKED under armpits for a sleek V-taper (kills the mushroom/muffin-top flank bulge!)
+      if(isLat&&pill<0.5){
+        P.a[0]*=0.78;
+        P.a[1]+=0.052*torsoY;
+        P.a[2]-=0.014*H;
+        P.b[0]*=0.66;P.b[1]*=0.76;P.b[2]*=0.82;
+        P.k=Math.max(P.k,0.044*H);
+      }
+      // Smooth athletic obliques bridging ribcage down cleanly into pelvis (no pinched gap!)
+      if((i===24||i===30)&&pill<0.5){
+        P.a[0]*=0.92;
+        P.b[0]*=1.08;P.b[1]*=1.12;
+        P.k=Math.max(P.k,0.036*H);
+      }
+      // Sculpted bodybuilder pecs (broad cohesive cushions above clean abs) vs flat athletic pecs vs graceful goddess bust
+      if(isPec&&pill<0.5){
+        if(cShp>0){
+          P.a[0]*=1+0.02*cShp;
+          P.a[1]+=0.005*cShp*torsoY;
+          P.a[2]+=0.010*cShp*H;
+          P.b[0]*=1+0.11*cShp;P.b[1]*=1+0.08*cShp;P.b[2]*=1+0.10*cShp;
+          P.k*=Math.max(0.52,1-0.36*cShp);
+          if(upB<=1.10){P.b[2]*=0.74;P.b[0]*=1.06;P.k=Math.max(P.k,0.030*H);}
+        }else if(cShp<0){
+          const g=-cShp;
+          P.a[0]*=1-0.16*g;P.a[1]-=0.020*g*torsoY;P.a[2]+=0.014*g*H;
+          P.b=[0.052*H*(1+0.12*g),0.048*H*(1+0.12*g),0.046*H*(1+0.18*g)];
+          P.k=0.036*H;
+        }else if(CFG.fEnhance&&curBody==='elder'){
+          // Noble mature Titan chest on Zeus (broad & cohesive, never round spheres!)
+          P.b[0]*=1.06;P.b[2]*=0.82;P.k=Math.max(P.k,0.032*H);
+        }else if(CFG.fEnhance){
+          P.k=Math.max(P.k,0.024*H);
+        }
+      }
+      // Keep 6-pack abs clean & tiled (zero flattened-ellipsoid rings!) — cleanly hidden on lean/soft/goddess builds!
+      if(isAbs&&pill<0.5){
+        if(cShp<-0.25||mMass<0.75){
+          P.a[2]-=0.045*H;P.b=[0.002,0.002,0.002];P.k=0.002;
+        }else if(mMass<0.95&&CFG.fOutfit!==3){
+          P.a[2]-=0.004*H;P.k=Math.max(P.k,0.022*H);
+        }else if(mMass>=0.95){
+          P.a[2]+=0.008*Math.min(1,mMass-0.95+Math.max(0,upB-1)*0.5)*H;
+          P.b[0]*=1.08;P.b[1]*=1.06;P.b[2]*=0.88;
+          P.k=Math.max(P.k*0.82,0.015*H);
+        }
+      }
+      // Tuck serratus cleanly onto the ribcage wall (crisp on Anatomy Écorché, smooth & never sticking out like gills!)
+      if(isSerr&&pill<0.5){
+        if(cShp<-0.25||mMass<0.75||CFG.fOutfit!==3){
+          P.a[0]*=0.72;P.a[2]-=0.025*H;P.b=[0.002,0.002,0.002];P.k=0.002;
+        }else{
+          P.a[0]*=0.84;P.b[0]*=0.78;P.k=Math.max(P.k,0.018*H);
+        }
+      }
+      // Heroic traps sloping smoothly from neck/jaw out into delts
+      if(isTrap&&upB>1.02&&pill<0.5){
+        const tb=Math.min(1.0,upB-1.0);
+        P.a[1]+=0.022*tb*torsoY;
+        P.a[0]*=1-0.08*tb;
+        P.b[0]*=1+0.14*tb;P.b[1]*=1+0.24*tb;
+      }
+      // Sweeping heroic forearm, quad & calf curves (elongated athletic flow, never round balloons!)
+      if(isForeM&&armB>1.02&&pill<0.5){
+        const fb=Math.min(1.0,armB-1.0);
+        P.b[0]*=1+0.12*fb;P.b[1]*=1+0.14*fb;P.b[2]*=1+0.12*fb;P.a[1]+=0.008*fb*armL;
+      }
+      if(isQuad&&legB>1.02&&pill<0.5){
+        const qb=Math.min(1.0,legB-1.0);
+        P.b[0]*=1+0.07*qb;P.b[1]*=1+0.12*qb;P.b[2]*=1+0.08*qb;
+        P.a[0]*=1+0.02*qb;
+      }
+      if(isCalf&&legB>1.02&&pill<0.5){
+        const cb=Math.min(1.0,legB-1.0);
+        P.b[0]*=1+0.12*cb;P.b[1]*=1+0.12*cb;P.b[2]*=1+0.10*cb;
+      }
+      // Goddess curves: fuller glutes, softer traps
+      if(cShp<0&&pill<0.5){
+        const g=-cShp;
+        if(isGlute){P.b[0]*=1+0.20*g;P.b[1]*=1+0.14*g;P.b[2]*=1+0.20*g;}
+        else if(isTrap){P.b[0]*=1-0.25*g;P.b[1]*=1-0.30*g;}
+      }
+      P.k*=isFine&&mMass<0.85?Math.max(1.2,defK):defK;
+      // Keep major limb & torso blends organic so muscles read as one sculpted body (except sharp Anatomy Écorché!)
+      if(CFG.fOutfit!==3&&pill<0.5){
+        if(isDelt||isArmM||isQuad||isCalf||isGlute||isTrap)P.k=Math.max(P.k,0.028*H);
+        else if(isLat)P.k=Math.max(P.k,0.034*H);
+      }else if(isLat&&CFG.mMuscleDef>1.2){P.a[0]*=0.90;P.k=Math.max(P.k,0.030*H);}
+      if(mMass<0.06&&i!==37&&i!==49&&!isTrap){P.k=0.003;if(P.t===0){P.b[0]=0.001;P.b[1]=0.001;P.b[2]=0.001;}}
+      else if(mMass<0.06&&pill>=0.5){P.k=0.003;if(P.t===0){P.b[0]=0.001;P.b[1]=0.001;P.b[2]=0.001;}}
+    }
+    // Chunky sneakers foot volume when fOutfit == 4 (Chibi Gym Shorts + Sneakers!)
+    if(CFG.fOutfit===4&&pill<0.5){
+      if(i===66||i===77){P.b[0]*=1.18;P.b[1]*=1.22;P.b[2]*=1.18;} // sneaker heel
+      else if(i===67||i===78){P.b[0]*=1.24;P.b[1]*=1.35;P.b[2]*=1.22;P.a[1]+=0.006*footS;P.k=Math.max(P.k,0.026*footS);} // puffy toe box
+      else if((i>=68&&i<=71)||(i>=79&&i<=82)){P.b[0]*=0.5;P.b[1]*=0.5;P.b[2]*=0.5;P.a[2]-=0.014*footS;} // tuck bare toes inside sneaker cap
+    }
+    // Tendons, ligaments & bony landmarks
+    if(i===19||i===25){ // sternocleidomastoid cords
+      const ts=Math.max(0.005,0.35+0.65*Math.min(ten,1.65));P.r1*=ts;P.r2*=ts;
+      if(ten>1)P.k*=Math.max(0.55,1-0.30*(ten-1));
+    }else if(i===20||i===26){ // clavicles / collarbones (embedded cleanly along upper chest/traps)
+      const ts=Math.max(0.005,0.30+0.50*Math.min(ten,1.5));P.r1*=ts;P.r2*=ts;
+      const drop=0.018*torsoY*(1-clamp(mMass,0,1));
+      P.a[1]-=drop;P.b[1]-=drop*1.15;
+      P.b[0]=mix(P.b[0],(i===20?1:-1)*xSh*0.92,0.55);
+      P.k=Math.max(P.k,0.024*H);
+    }else if(i===63||i===74){ // kneecaps / patellae (flush with limb girth)
+      const ts=Math.max(0.005,0.52+0.38*Math.min(ten,1.6));
+      P.b[0]*=ts*0.92;P.b[1]*=ts;P.b[2]*=ts*0.75;
+      P.k=Math.max(P.k,0.016*limbG);
+    }else if((i>=45&&i<=48)||(i>=57&&i<=60)){ // metacarpal knuckle ridges
+      const ts=Math.max(0.005,0.35+0.65*Math.min(ten,1.6));P.b[0]*=ts;P.b[1]*=ts;P.b[2]*=ts;
+    }else if(i===64||i===75){ // shin core -> Achilles tendon taper at ankle
+      if(ten>1)P.r2*=Math.max(0.66,1-0.18*(ten-1));
+      if(fat>0){P.r1*=1+fat*0.18;P.r2*=1+fat*0.22;}
+    }else if(i===65||i===76){ // calf -> lifts slightly for longer Achilles reveal
+      if(ten>1)P.a[1]+=0.014*(ten-1)*legY;
+    }else if(i===42||i===54){ // forearm core -> wrist flexor taper
+      if(ten>1)P.r2*=Math.max(0.68,1-0.16*(ten-1));
+      if(fat>0){P.r1*=1+fat*0.18;P.r2*=1+fat*0.20;}
+    }else if(i===39||i===51){ // upper arm core -> tuck shoulder socket inward + gentle elbow taper
+      const sgn=i===39?1:-1;
+      if(pill<0.5)P.a[0]-=sgn*0.022*H*(1-pill*2);
+      if(ten>1)P.r2*=Math.max(0.76,1-0.12*(ten-1));
+      if(fat>0){P.r1*=1+fat*0.16;P.r2*=1+fat*0.14;}
+    }else if(i===61||i===72){ // thigh core
+      if(fat>0){P.r1*=1+fat*0.20;P.r2*=1+fat*0.16;}
+    }
+    // Body fat on core torso
+    if(fat!==0){
+      if(i===0){P.b[0]*=1+fat*0.12;P.b[2]*=1+fat*0.18;}
+      else if(i===2){P.b[0]*=fatTorso;P.b[2]*=fatZ;if(fat>0)P.a[2]+=0.028*fat*H;}
+      else if(i===3){P.b[0]*=1+fat*0.18;P.b[2]*=1+fat*0.20;}
+      else if(i===32){P.b[0]*=1+Math.max(0,fat)*0.12;P.b[2]*=1+Math.max(0,fat)*0.10;}
+    }
+  }
+  // Head shape sculpting (fHeadShape: -1 chiseled human skull <-> +1 round cartoon dome)
+  const hs=CFG.fHeadShape;
+  if(Math.abs(hs)>1e-4){
+    L[31].b[0]*=1+0.10*hs;L[31].b[1]*=1-0.06*hs;L[31].b[2]*=1+0.06*hs;
+    if(hs<0){L[32].b[0]*=1+0.12*hs;L[32].k*=1+0.25*hs;L[33].b[0]*=1+0.15*hs;L[33].k*=1+0.25*hs;}
+    else{L[32].b[0]*=1-0.22*hs;L[32].b[1]*=1-0.20*hs;L[32].b[2]*=1-0.25*hs;L[32].a[1]=mix(L[32].a[1],hc[1]-0.03*headS,hs*0.5);
+      L[33].b[0]*=1-0.45*hs;L[33].b[1]*=1-0.45*hs;L[33].b[2]*=1-0.45*hs;L[33].a[1]=mix(L[33].a[1],hc[1]-0.05*headS,hs*0.55);}
+  }
+  // 4. Pill / Minion body fusion (mPillBlend 0..1)
+  if(pill>1e-4){
+    const pK=0.052*headS;
+    // Cranium dome
+    L[31].b=[mix(L[31].b[0],rPill,pill),mix(L[31].b[1],rPill*1.02,pill),mix(L[31].b[2],rPill,pill)];
+    L[31].k=mix(L[31].k,pK,pill);
+    // Tuck skull top, jaw, chin smoothly inside the dome
+    for(const hi of [32,33,34]){
+      L[hi].a=[mix(L[hi].a[0],hc[0],pill*0.9),mix(L[hi].a[1],hc[1]-(hi===34?-0.02:0.04)*headS,pill*0.9),mix(L[hi].a[2],zPill,pill*0.9)];
+      const sh=1-pill*0.80;L[hi].b=[L[hi].b[0]*sh,L[hi].b[1]*sh,L[hi].b[2]*sh];
+    }
+    // Neck becomes full-width pill bridge between chest and cranium
+    L[18].a=[0,mix(L[18].a[1],yChest+0.02*torsoY,pill),mix(L[18].a[2],zPill,pill)];
+    L[18].b=[0,mix(L[18].b[1],hc[1],pill),mix(L[18].b[2],zPill,pill)];
+    L[18].r1=mix(L[18].r1,rPill*0.985,pill);L[18].r2=mix(L[18].r2,rPill*0.985,pill);
+    L[18].k=mix(L[18].k,pK*1.1,pill);
+    // Ribcage -> upper pill cylinder
+    L[0].a=[0,mix(L[0].a[1],mix(yChest,hc[1],0.40),pill),mix(L[0].a[2],zPill,pill)];
+    L[0].b=[mix(L[0].b[0],rPill,pill),mix(L[0].b[1],Math.max(0.09*torsoY,(hc[1]-yChest)*0.68),pill),mix(L[0].b[2],rPill,pill)];
+    L[0].k=mix(L[0].k,pK,pill);
+    // Upper back -> tuck inside
+    L[1].a=[0,mix(L[1].a[1],yChest,pill),mix(L[1].a[2],zPill,pill)];
+    L[1].b=[L[1].b[0]*(1-pill*0.65),L[1].b[1]*(1-pill*0.65),L[1].b[2]*(1-pill*0.65)];
+    // Waist -> mid pill cylinder
+    L[2].a=[0,mix(L[2].a[1],mix(yPelvis,yChest,0.52),pill),mix(L[2].a[2],zPill,pill)];
+    L[2].b=[mix(L[2].b[0],rPill,pill),mix(L[2].b[1],Math.max(0.08*torsoY,(yChest-yPelvis)*0.78),pill),mix(L[2].b[2],rPill,pill)];
+    L[2].k=mix(L[2].k,pK,pill);
+    // Pelvis -> rounded hemispherical bottom of the pill
+    L[3].a=[0,mix(L[3].a[1],yPelvis-0.010*headS,pill),mix(L[3].a[2],zPill,pill)];
+    L[3].b=[mix(L[3].b[0],rPill,pill),mix(L[3].b[1],rPill*0.92,pill),mix(L[3].b[2],rPill,pill)];
+    L[3].k=mix(L[3].k,pK,pill);
+    // Pull thigh tops inward cleanly under the pill bottom
+    for(const ti of [61,72]){L[ti].a[2]=mix(L[ti].a[2],zPill,pill*0.8);L[ti].b[2]=mix(L[ti].b[2],zPill,pill*0.6);}
+    for(const ai of [39,51]){L[ai].a[2]=mix(L[ai].a[2],zPill,pill*0.8);}
+  }
+  if(CFG.fPhysical&&pill<.5)refinePhysicalAnatomy(L,H);
+  for(let i=0;i<NP;i++){PRIMS[i]=L[i];PBS[i]=sphereOf(L[i]);}
+  // 5. Remap bind-space particles via their primary bone transform so fluid tracks the morphed body
+  if(B.part){
+    const src=B.part.BP;
+    for(let i=0;i<N;i++){
+      const b=B1[i],o0=H_BASE[b],o1=H_CUR[b],s=bPos[b],o3=i*3;
+      BP[o3]=o1[0]+(src[o3]-o0[0])*s[0];
+      BP[o3+1]=o1[1]+(src[o3+1]-o0[1])*s[1];
+      BP[o3+2]=o1[2]+(src[o3+2]-o0[2])*s[2];
+    }
+  }
+  morphRev++;
+  if(BW.length){for(let i=0;i<NP;i++){const c=affApply(BW[PRIMS[i].bone],PBS[i].c);JC.set(c,i*3);JC2.set(c,i*3);}JO.fill(0);JV.fill(0);}
+}
+// A finish pass over the existing body, not a new archetype or a change to the SPH solver.
+function refinePhysicalAnatomy(L,H){
+  const robed=curBody==='robed',feminine=curBody==='goddess'||robed;
+  for(let i=0;i<L.length;i++){const P=L[i];
+    if(P.m)P.j*=.42; // fascia-bound secondary motion: heavy muscles settle, rather than wobble independently
+    if(P.t!==0)continue;
+    if(i===0&&!feminine){P.a[1]-=.010*H;P.b[1]*=1.08;P.k=Math.max(P.k,.055*H);
+    }else if(i===2&&!feminine){P.a[1]+=.040*H;P.b[0]*=1.12;P.b[1]*=1.35;P.b[2]*=1.08;P.k=Math.max(P.k,.050*H);
+    }else if(i===8||i===9){
+      if(!feminine){P.b[0]*=1.07;P.b[1]*=.94;P.b[2]*=.86;P.a[2]-=.005*H;}
+      P.k=Math.max(P.k,.038*H);
+    }else if(i===37||i===49||i===38||i===50){
+      P.b[2]*=.90;P.b[1]*=1.04;P.k=Math.max(P.k,.043*H);
+    }else if(i===40||i===41||i===52||i===53){
+      P.b[1]*=1.10;P.b[2]*=.91;P.k=Math.max(P.k,.037*H);
+    }else if(i===43||i===55||i===62||i===73||i===65||i===76){
+      P.b[1]*=1.06;P.k=Math.max(P.k,.037*H);
+    }else if(i>=12&&i<=17){P.b[2]*=.88;P.b[1]*=1.08;P.a[2]+=.004*H;P.k=Math.max(P.k,.022*H);
+    }else if(i===10||i===11){P.b[1]*=.87;P.k=Math.max(P.k,.040*H);}
+  }
+}
 function setBody(key){if(key!=='oni'&&!BODIES[key])key='hero';if(key===curBody)return;
   let B=bodyCache[key];
   if(!B){const L=PRIMS_ONI.map(P=>Object.assign({},P,{a:P.a.slice(),b:P.b.slice()}));BODIES[key](L);B=bodyCache[key]={P:L,S:L.map(sphereOf),part:null};}
@@ -232,28 +720,31 @@ function setBody(key){if(key!=='oni'&&!BODIES[key])key='hero';if(key===curBody)r
   if(B.part){BP.set(B.part.BP);B1.set(B.part.B1);B2.set(B.part.B2);W2.set(B.part.W2);SPARK.set(B.part.SPARK);}
   else{sampleParticles();B.part={BP:BP.slice(),B1:B1.slice(),B2:B2.slice(),W2:W2.slice(),SPARK:SPARK.slice()};}
   buildGroups();curBody=key;
-  if(BW.length){for(let i=0;i<NP;i++){const c=affApply(BW[PRIMS[i].bone],PBS[i].c);JC.set(c,i*3);JC2.set(c,i*3);}JO.fill(0);JV.fill(0);}}
+  if(geomMorphActive())applyMorph();
+  else{morphRev++;if(BW.length){for(let i=0;i<NP;i++){const c=affApply(BW[PRIMS[i].bone],PBS[i].c);JC.set(c,i*3);JC2.set(c,i*3);}JO.fill(0);JV.fill(0);}}}
 const WOB={x:0,v:0};            // whole-body jelly squash (poke)
 const LOOK={x:0,y:0,w:0};       // look-at target in screen space [-1,1], weight
 let HOOK=null;
 let FAX=0,FAY=0;                // acceleration of the pet's frame on screen (world u/s², screen axes)
 const LAG=new Float32Array(NB*3),COH=new Float32Array(NB).fill(1),WM=new Float64Array(NB*12);
+const LAG_SUM=new Float32Array(NB*3),LAG_CNT=new Float32Array(NB),LAG_SSUM=new Float32Array(NB);
 const FX={blink:0,happy:0,sad:0,smile:0.3,open:0,glowK:1,hornGlow:0,pump:0,brow:0.35,browUp:0,blush:0};
-const H=0.062,H2=H*H,VMAX=7.0,GZ=-0.17,POSTX=0.46,GX=0.075;
+const H=0.062,H2=H*H,GZ=-0.17,POSTX=0.46,GX=0.075;
 // the gate in THIS canvas's world: draw it here (sprite bake) or only collide with it (live: it has its own canvas)
 const SCENE={draw:true,collide:true,x:GX,y:0,z:GZ};let drawOnly=false;
-let RHO0=1;const KPR=0.0009,KNR=0.0016,SPRING=900,DAMPK=26,PROJ=0.10,GRAV=-6.5;
+let RHO0=1,lastSimMs=0,lastDrawMs=0,lastUploadBytes=0;
 // ---------- liquid ponytail: verlet chain from the back of the head ----------
-const PTN=7,PTL=0.036,PTP=new Float32Array(PTN*3),PTO=new Float32Array(PTN*3);
+const PTN=7,PTP=new Float32Array(PTN*3),PTO=new Float32Array(PTN*3);
 const bonePt=(b,p)=>affApply(BW[BI[b]],p);
 const boneDir=(b,d)=>app3(BW[BI[b]].M,d);
-const tailAnchor=()=>bonePt('head',[0,0.575,-0.122]);
-function tailReset(){const a=tailAnchor();for(let k=0;k<PTN;k++){PTP[k*3]=a[0];PTP[k*3+1]=a[1]-k*PTL*0.75;PTP[k*3+2]=a[2]-k*PTL*0.66;}PTO.set(PTP);}
-function tailStep(dt,wind){const a=tailAnchor(),hc=bonePt('head',[0,0.472,0.012]);PTP[0]=a[0];PTP[1]=a[1];PTP[2]=a[2];PTO[0]=a[0];PTO[1]=a[1];PTO[2]=a[2];
-  for(let k=1;k<PTN;k++){for(let j=0;j<3;j++){const p=PTP[k*3+j],v=(p-PTO[k*3+j])*0.975;PTO[k*3+j]=p;PTP[k*3+j]=p+v+((j===1?-9.8:0)+wind[j])*dt*dt;}}
-  for(let it=0;it<6;it++)for(let k=1;k<PTN;k++){const i=k*3,h=i-3;let dx=PTP[i]-PTP[h],dy=PTP[i+1]-PTP[h+1],dz=PTP[i+2]-PTP[h+2];const d=Math.hypot(dx,dy,dz)+1e-9,c=(d-PTL)/d;
+const tailAnchor=()=>bonePt('head',[headXform[0],headXform[1]+0.103*headXform[3],headXform[2]-0.134*headXform[3]]);
+function tailReset(){const a=tailAnchor(),ptl=CFG.tailLen;for(let k=0;k<PTN;k++){PTP[k*3]=a[0];PTP[k*3+1]=a[1]-k*ptl*0.75;PTP[k*3+2]=a[2]-k*ptl*0.66;}PTO.set(PTP);}
+function tailStep(dt,wind){const a=tailAnchor(),hc=bonePt('head',[headXform[0],headXform[1],headXform[2]]),ptl=CFG.tailLen,td=CFG.tailDamp,tg=CFG.tailGrav,hr=0.18*headXform[3];
+  PTP[0]=a[0];PTP[1]=a[1];PTP[2]=a[2];PTO[0]=a[0];PTO[1]=a[1];PTO[2]=a[2];
+  for(let k=1;k<PTN;k++){for(let j=0;j<3;j++){const p=PTP[k*3+j],v=(p-PTO[k*3+j])*td;PTO[k*3+j]=p;PTP[k*3+j]=p+v+((j===1?tg:0)+wind[j])*dt*dt;}}
+  for(let it=0;it<6;it++)for(let k=1;k<PTN;k++){const i=k*3,h=i-3;let dx=PTP[i]-PTP[h],dy=PTP[i+1]-PTP[h+1],dz=PTP[i+2]-PTP[h+2];const d=Math.hypot(dx,dy,dz)+1e-9,c=(d-ptl)/d;
     if(k===1){PTP[i]-=dx*c;PTP[i+1]-=dy*c;PTP[i+2]-=dz*c;}else{PTP[i]-=dx*c*0.5;PTP[i+1]-=dy*c*0.5;PTP[i+2]-=dz*c*0.5;PTP[h]+=dx*c*0.5;PTP[h+1]+=dy*c*0.5;PTP[h+2]+=dz*c*0.5;}
-    dx=PTP[i]-hc[0];dy=PTP[i+1]-hc[1];dz=PTP[i+2]-hc[2];const r=Math.hypot(dx,dy,dz)+1e-9;if(r<0.18){const m=0.18/r;PTP[i]=hc[0]+dx*m;PTP[i+1]=hc[1]+dy*m;PTP[i+2]=hc[2]+dz*m;}}}
+    dx=PTP[i]-hc[0];dy=PTP[i+1]-hc[1];dz=PTP[i+2]-hc[2];const r=Math.hypot(dx,dy,dz)+1e-9;if(r<hr){const m=hr/r;PTP[i]=hc[0]+dx*m;PTP[i+1]=hc[1]+dy*m;PTP[i+2]=hc[2]+dz*m;}}}
 function tailTargets(){const n=G.tail.length;G.tail.forEach((i,k)=>{const u=k/(n-1)*(PTN-1.001),s=Math.floor(u),f=u-s;
   const c=[mix(PTP[s*3],PTP[s*3+3],f),mix(PTP[s*3+1],PTP[s*3+4],f),mix(PTP[s*3+2],PTP[s*3+5],f)];const rad=(0.021*(1-u/(PTN-1))+0.007)*TAILR[i*2+1],a=TAILR[i*2];
   OX[i]=c[0]+Math.cos(a)*rad;OY[i]=c[1]+Math.sin(a)*rad*0.7;OZ[i]=c[2]+Math.sin(a)*rad*0.7;OW[i]=1;CTL.bind[i]=Math.max(CTL.bind[i],0.999);GLW[i]=0;});}
@@ -272,7 +763,7 @@ function computeBones(P){
   const S3=Float64Array.of(R.sx,0,0,0,R.sy,0,0,0,R.sz);
   const rootA=affMul({M:Float64Array.of(1,0,0,0,1,0,0,0,1),t:[R.x,R.y,R.z]},about(mul3(euler([R.pitch,R.yaw,R.roll]),S3),piv));
   const W=new Array(NB);
-  for(let b=0;b<NB;b++){const [name,par,h]=BDEF[b];const L=about(euler(P.rot[name]),h);W[b]=affMul(par<0?rootA:W[par],L);}
+  for(let b=0;b<NB;b++){const [name,par]=BDEF[b];const L=about(euler(P.rot[name]),H_CUR[b]);W[b]=affMul(par<0?rootA:W[par],L);}
   ROOTS=Math.min(R.sx,R.sy,R.sz);ROOTMAX=Math.max(R.sx,R.sy,R.sz);return W;}
 function skinTargets(W){
   for(let b=0;b<NB;b++){WM.set(W[b].M,b*12);WM[b*12+9]=W[b].t[0];WM[b*12+10]=W[b].t[1];WM[b*12+11]=W[b].t[2];}
@@ -283,17 +774,17 @@ function skinTargets(W){
       ax+=(bx-ax)*w;ay+=(by-ay)*w;az+=(bz-az)*w;}
     TX[i]=ax;TY[i]=ay;TZ[i]=az;}}
 // ---------- SPH on the ACTIVE particles only (free, re-targeted, ponytail); bound ones ride their springs ----------
-const CELL=H,HS=1<<14,head_=new Int32Array(HS),next_=new Int32Array(N),ACT=new Int32Array(N);
+const CELL=H,HS=1<<14,head_=new Int32Array(HS),next_=new Int32Array(N),ACT=new Int32Array(N),SEEN_=new Int32Array(27);
 const dens=new Float32Array(N),ndens=new Float32Array(N);
 let NBR=new Int32Array(N*40),nbrN=0,nAct=0;
 const hkey=(cx,cy,cz)=>((cx*73856093^cy*19349663^cz*83492791)>>>0)&(HS-1);
 function neighbors(all){
   nAct=0;for(let i=0;i<N;i++)if(all||SE[i]<0.97||OW[i]>0.01)ACT[nAct++]=i;
   head_.fill(-1);for(let k=0;k<nAct;k++){const i=ACT[k];const h=hkey(Math.floor(px[i]/CELL),Math.floor(py[i]/CELL),Math.floor(pz[i]/CELL));next_[i]=head_[h];head_[h]=i;}
-  nbrN=0;const seen=new Int32Array(27);
+  nbrN=0;
   for(let k=0;k<nAct;k++){const i=ACT[k];const cx=Math.floor(px[i]/CELL),cy=Math.floor(py[i]/CELL),cz=Math.floor(pz[i]/CELL);let ns=0;
     for(let ax=-1;ax<=1;ax++)for(let ay=-1;ay<=1;ay++)for(let az=-1;az<=1;az++){
-      const h=hkey(cx+ax,cy+ay,cz+az);let dup=false;for(let q=0;q<ns;q++)if(seen[q]===h){dup=true;break;}if(dup)continue;seen[ns++]=h;
+      const h=hkey(cx+ax,cy+ay,cz+az);let dup=false;for(let q=0;q<ns;q++)if(SEEN_[q]===h){dup=true;break;}if(dup)continue;SEEN_[ns++]=h;
       for(let j=head_[h];j>=0;j=next_[j]){if(j<=i)continue;
         const dx=px[j]-px[i],dy=py[j]-py[i],dz=pz[j]-pz[i];if(dx*dx+dy*dy+dz*dz>=H2)continue;
         if(nbrN+2>NBR.length){const nn=new Int32Array(NBR.length*2);nn.set(NBR);NBR=nn;}
@@ -302,7 +793,8 @@ function measureDensity(all){neighbors(all);for(let k=0;k<nAct;k++){dens[ACT[k]]
   for(let e=0;e<nbrN;e+=2){const i=NBR[e],j=NBR[e+1];const r=Math.hypot(px[j]-px[i],py[j]-py[i],pz[j]-pz[i]);if(r<1e-9)continue;
     const q=1-r/H;dens[i]+=q*q;dens[j]+=q*q;ndens[i]+=q*q*q;ndens[j]+=q*q*q;}}
 function relax(){measureDensity(false);if(nAct<2)return;
-  for(let k=0;k<nAct;k++){const i=ACT[k];dens[i]=KPR*Math.max(dens[i]-RHO0,-0.5*RHO0);ndens[i]=KNR*ndens[i];}
+  const kpr=CFG.kpr,knr=CFG.knr;
+  for(let k=0;k<nAct;k++){const i=ACT[k];dens[i]=kpr*Math.max(dens[i]-RHO0,-0.5*RHO0);ndens[i]=knr*ndens[i];}
   for(let e=0;e<nbrN;e+=2){const i=NBR[e],j=NBR[e+1];
     let dx=px[j]-px[i],dy=py[j]-py[i],dz=pz[j]-pz[i];const r=Math.hypot(dx,dy,dz);if(r<1e-9)continue;
     const q=1-r/H,D=clamp(((dens[i]+dens[j])*0.5*q+(ndens[i]+ndens[j])*0.5*q*q)*0.5,-0.08*H,0.20*H);dx/=r;dy/=r;dz/=r;
@@ -310,15 +802,16 @@ function relax(){measureDensity(false);if(nAct<2)return;
 // ---------- row control ----------
 const CTL={bind:new Float32Array(N),rate:new Float32Array(N),wind:[0,0,0],windG:null,impulses:[],soft:new Float32Array(NB),tailWind:[0,0,0],noTail:false,skin:1,grow:[0,0,0,9]};
 // one rigid prop at a time (menu offerings): pinned to a point on a bone, oriented in world space
-// Themes: body palette, head pieces and gate per theme. oni = the default look, unchanged.
-// Gods refined: skin albedo + under-skin tint (deep), gold (accent), garment base (cloth), hair,
+// Themes: body palette, head pieces and gate. The default Oni appearance is unchanged.
+// Theme materials: skin albedo + under-skin tint (deep), gold (accent), garment base (cloth), hair,
 // gate stone/bark (gate), gate detail (trim), iris colour. The oni ignores iris; his values are unchanged.
+const THEME_COLS=['deep','skin','accent','cloth','hair','gate','trim','iris'];
 const THEMES={
  oni:{id:0,label:'Oni · vermilion shrine',deep:[.10,.04,.25],skin:[.42,.21,.82],accent:[1,.78,.35],cloth:[.05,.06,.17],hair:[.07,.05,.16],gate:[.8,.17,.08],trim:[.06,.05,.07],iris:[1,.88,.42]},
  lugh:{id:1,label:'Lugh Lámhfhada · standing stones',deep:[.95,.42,.30],skin:[.86,.64,.50],accent:[1,.77,.34],cloth:[.15,.24,.12],hair:[.66,.34,.13],gate:[.53,.53,.50],trim:[.30,.30,.28],iris:[.40,.52,.46]},
  ra:{id:2,label:'Ra · pylon of the sun',deep:[.90,.36,.18],skin:[.62,.38,.23],accent:[1,.74,.30],cloth:[.93,.91,.84],hair:[.08,.16,.50],gate:[.82,.66,.45],trim:[.10,.22,.55],iris:[.22,.13,.07]},
  woodland:{id:3,label:'Anishinaabe-inspired woodland guardian',deep:[.85,.32,.18],skin:[.56,.35,.22],accent:[.78,.14,.16],cloth:[.035,.035,.045],hair:[.032,.03,.034],gate:[.90,.88,.83],trim:[.10,.09,.085],iris:[.20,.11,.06]},
- // Pantheon: body = the build (see BODIES); bound = extra points [bone, bind-space point] the
+ // Theme geometry: body = the build (see BODIES); bound = extra points [bone, bind-space point] the
  // raymarch box must reach (hat brims, held attributes)
  hermes:{id:4,label:'Hermes · herms at the crossroads',body:'lean',deep:[.92,.40,.26],skin:[.80,.58,.42],accent:[1,.77,.34],cloth:[.62,.20,.12],hair:[.16,.09,.05],gate:[.90,.88,.84],trim:[.20,.20,.22],iris:[.30,.20,.10],
    bound:[['head',[0.23,0.61,-0.03]],['head',[-0.23,0.61,-0.03]],['head',[0,0.61,-0.26]],['head',[0,0.61,0.20]],['head',[0,0.74,-0.14]],['handL',[0.296,0.07,0.34]],['handL',[0.296,-0.18,-0.04]]]},
@@ -341,11 +834,73 @@ const THEMES={
  freyja:{id:13,label:'Freyja · falcon hall and cats',body:'robed',hem:-.565,deep:[.94,.45,.31],skin:[.94,.72,.57],accent:[1,.64,.22],cloth:[.10,.38,.35],hair:[.77,.43,.12],gate:[.38,.24,.12],trim:[.91,.65,.27],iris:[.22,.50,.42],
    bound:[['chest',[.24,.27,-.15]],['chest',[-.24,.27,-.15]]]},
  quetzalcoatl:{id:14,label:'Quetzalcoatl · feathered serpent portal',body:'hero',deep:[.69,.29,.13],skin:[.69,.43,.27],accent:[.94,.70,.30],cloth:[.72,.17,.11],hair:[.025,.07,.05],gate:[.37,.40,.35],trim:[.04,.61,.49],iris:[.31,.53,.26],
-   bound:[['head',[.30,.86,-.12]],['head',[-.30,.86,-.12]],['chest',[.24,.28,-.14]],['chest',[-.24,.28,-.14]]]}
+   bound:[['head',[.30,.86,-.12]],['head',[-.30,.86,-.12]],['chest',[.24,.28,-.14]],['chest',[-.24,.28,-.14]]]},
+ ganesha:{id:15,label:'Ganesha · lotus doorway',body:'elephant',deep:[.76,.38,.33],skin:[.73,.58,.57],accent:[1,.74,.25],cloth:[.77,.20,.10],hair:[.15,.06,.04],gate:[.63,.28,.20],trim:[.97,.66,.31],iris:[.28,.14,.06],
+   bound:[['head',[.28,.80,.18]],['head',[-.28,.80,.18]],['chest',[.49,.51,.15]],['chest',[-.49,.51,.15]]]},
+ isis:{id:16,label:'Isis · winged papyrus portal',body:'robed',hem:-.565,deep:[.80,.37,.23],skin:[.67,.44,.30],accent:[1,.76,.30],cloth:[.93,.90,.78],hair:[.025,.035,.065],gate:[.79,.64,.43],trim:[.06,.32,.55],iris:[.24,.12,.07],
+   bound:[['head',[0,.84,.03]],['chest',[.65,.46,-.20]],['chest',[-.65,.46,-.20]],['chest',[.60,-.38,-.20]],['chest',[-.60,-.38,-.20]]]},
+ wukong:{id:17,label:'Sun Wukong · cloud mountain',body:'monkey',deep:[.89,.43,.20],skin:[.81,.57,.33],accent:[1,.72,.26],cloth:[.65,.11,.08],hair:[.47,.23,.075],gate:[.41,.48,.49],trim:[.83,.91,.91],iris:[.63,.33,.07],
+   bound:[['pelvis',[.48,.10,-.25]],['pelvis',[.40,-.52,-.30]],['handL',[.30,.20,.59]],['handL',[.30,-.41,-.41]]]},
+ odin:{id:18,label:'Odin · raven hall',body:'elder',deep:[.75,.40,.30],skin:[.79,.64,.53],accent:[.82,.77,.60],cloth:[.16,.23,.32],hair:[.72,.75,.75],gate:[.29,.21,.15],trim:[.60,.67,.69],iris:[.34,.57,.68],
+   bound:[['head',[.26,.76,-.08]],['head',[-.26,.76,-.08]],['handL',[.30,.20,.59]],['handL',[.30,-.41,-.41]]]},
+ inanna:{id:19,label:'Inanna · lapis lion gate',body:'robed',hem:-.565,deep:[.82,.39,.23],skin:[.73,.51,.35],accent:[1,.77,.34],cloth:[.23,.16,.50],hair:[.055,.035,.025],gate:[.09,.22,.43],trim:[.92,.68,.25],iris:[.35,.22,.12],
+   bound:[['head',[.15,.89,-.05]],['head',[-.15,.89,-.05]]]},
+ shango:{id:20,label:'Shango · thunder court',body:'hero',deep:[.53,.24,.16],skin:[.37,.20,.13],accent:[.89,.76,.49],cloth:[.68,.075,.055],hair:[.045,.025,.018],gate:[.41,.21,.10],trim:[.86,.82,.69],iris:[.20,.09,.04],
+   bound:[['head',[.14,.79,.04]],['handL',[.44,.15,.47]],['handL',[.15,.15,.47]],['handL',[.30,-.26,-.12]]]}
 };
+const THEMES_DEF={};for(const k in THEMES){THEMES_DEF[k]={};for(const c of THEME_COLS)THEMES_DEF[k][c]=THEMES[k][c].slice();}
 let themeName='oni';
 function setTheme(name){if(!Object.prototype.hasOwnProperty.call(THEMES,name))return false;themeName=name;const T=THEMES[name];setBody(T.id?T.body||'hero':'oni');return true;}
 function themeState(){return {name:themeName,label:THEMES[themeName].label,available:Object.keys(THEMES)};}
+function getThemeColors(name){const k=name||themeName;if(!Object.prototype.hasOwnProperty.call(THEMES,k))return null;const o={};for(const c of THEME_COLS)o[c]=THEMES[k][c].slice();return o;}
+function setThemeColors(name,patch){const k=name||themeName;if(!Object.prototype.hasOwnProperty.call(THEMES,k)||!patch)return false;for(const c of THEME_COLS){const v=patch[c];if(Array.isArray(v)&&v.length===3)THEMES[k][c]=[clamp(+v[0]||0,0,2),clamp(+v[1]||0,0,2),clamp(+v[2]||0,0,2)];}return true;}
+function resetThemeColors(name){const keys=name?[name]:Object.keys(THEMES);for(const k of keys)if(Object.prototype.hasOwnProperty.call(THEMES,k)&&THEMES_DEF[k])for(const c of THEME_COLS)THEMES[k][c]=THEMES_DEF[k][c].slice();}
+function syncDerived(){
+  if(Math.abs(CFG.keyAz-KEY_AZ_DEF)<1e-4&&Math.abs(CFG.keyEl-KEY_EL_DEF)<1e-4)lightL1=[-0.55,0.80,0.45];
+  else{const a=CFG.keyAz*Math.PI/180,e=CFG.keyEl*Math.PI/180;lightL1=[Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)];}
+  if(Math.abs(CFG.fillAz-FILL_AZ_DEF)<1e-4&&Math.abs(CFG.fillEl-FILL_EL_DEF)<1e-4)lightL2=[0.75,0.15,-0.55];
+  else{const a=CFG.fillAz*Math.PI/180,e=CFG.fillEl*Math.PI/180;lightL2=[Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)];}
+  if(typeof CAMR!=='undefined'){
+    const y=CFG.camYaw,e=CFG.camEl;
+    CAMR[0]=Math.cos(y);CAMR[1]=0;CAMR[2]=-Math.sin(y);
+    const dx=Math.sin(y)*Math.cos(e),dy=Math.sin(e),dz=Math.cos(y)*Math.cos(e);
+    const fx=-dx,fy=-dy,fz=-dz;
+    CAMU[0]=CAMR[1]*fz-CAMR[2]*fy;CAMU[1]=CAMR[2]*fx-CAMR[0]*fz;CAMU[2]=CAMR[0]*fy-CAMR[1]*fx;
+  }
+}
+const MORPH_GEOM_SET=new Set(MORPH_GEOM_KEYS);
+function setParams(patch){
+  if(!patch||typeof patch!=='object')return Object.assign({},CFG);
+  const wasTail=CFG.showPonytail;let geomDirty=false;
+  for(const k in patch){const m=PARAM_MAP[k];if(!m)continue;const v=patch[k],prev=CFG[k];
+    if(m.type==='bool')CFG[k]=!!v;
+    else if(m.type==='int'){const n=Math.round(+v);if(isFinite(n))CFG[k]=clamp(n,m.min,m.max);}
+    else{const n=+v;if(isFinite(n))CFG[k]=clamp(n,m.min,m.max);}
+    if(CFG[k]!==prev&&MORPH_GEOM_SET.has(k))geomDirty=true;}
+  syncDerived();
+  if(geomDirty)applyMorph();
+  if(CFG.showPonytail&&!wasTail&&BW&&BW.length)tailReset();
+  return Object.assign({},CFG);
+}
+function resetParams(keys){
+  let geomDirty=false;
+  if(Array.isArray(keys)){for(const k of keys)if(k in PARAM_DEF){if(CFG[k]!==PARAM_DEF[k]&&MORPH_GEOM_SET.has(k))geomDirty=true;CFG[k]=PARAM_DEF[k];}}
+  else{for(const k of MORPH_GEOM_KEYS)if(CFG[k]!==PARAM_DEF[k])geomDirty=true;Object.assign(CFG,PARAM_DEF);}
+  syncDerived();
+  if(geomDirty)applyMorph();
+  return Object.assign({},CFG);
+}
+function getParams(){return Object.assign({},CFG);}
+function getDefaultParams(){return Object.assign({},PARAM_DEF);}
+function getParamSchema(){return PARAM_SCHEMA.map(p=>Object.assign({},p));}
+function setCamera(p){if(!p)return;const m={};
+  if(p.yaw!==undefined)m.camYaw=p.yaw;if(p.el!==undefined)m.camEl=p.el;if(p.dist!==undefined)m.camDist=p.dist;if(p.focal!==undefined)m.camFocal=p.focal;
+  if(p.tx!==undefined)m.camTx=p.tx;if(p.ty!==undefined)m.camTy=p.ty;if(p.tz!==undefined)m.camTz=p.tz;
+  return setParams(m);}
+function resetCamera(){return resetParams(['camYaw','camEl','camDist','camFocal','camTx','camTy','camTz']);}
+function setFaceOverride(p){if(!p||typeof p!=='object')return;for(const k in p){if(!(k in FX))continue;if(p[k]===null||p[k]===undefined)delete FACE_OVR[k];else FACE_OVR[k]=+p[k];}}
+function clearFaceOverride(){for(const k in FACE_OVR)delete FACE_OVR[k];}
+function getFaceOverride(){return Object.assign({},FACE_OVR);}
 const PROP={type:0,bone:0,off:[0,0,0],rot:[0,0,0],s:1,a:0},PROPT={rice:1,sake:2,bell:3,incense:4};
 function setProp(type,bone,off,rot,s,a){PROP.type=PROPT[type]||0;PROP.bone=bone===null?-1:BI[bone];PROP.off=off;PROP.rot=rot||[0,0,0];PROP.s=s===undefined?1:s;PROP.a=a||0;}
 function resetCtl(){CTL.bind.fill(1);CTL.rate.fill(0.10);CTL.wind=[0,0,0];CTL.windG=null;CTL.impulses.length=0;CTL.soft.fill(1);CTL.tailWind=[0,0,0];CTL.noTail=true;CTL.skin=1;CTL.grow=[0,0,0,9];PROP.type=0;
@@ -359,20 +914,26 @@ function resetSim(){resetCtl();const W=computeBones(neutral());BW=W;skinTargets(
   LAG.fill(0);COH.fill(1);simT=0;tailReset();
   for(let i=0;i<NP;i++){const c=affApply(W[PRIMS[i].bone],PBS[i].c);JC.set(c,i*3);JC2.set(c,i*3);}JO.fill(0);JV.fill(0);WOB.x=WOB.v=0;}
 function jiggle(dt,fa){
+  const jk=CFG.jk,jd=CFG.jd,js=CFG.jiggleScale;
   for(let i=0;i<NP;i++){const P=PRIMS[i];const c=affApply(BW[P.bone],PBS[i].c);
+    const pj=P.j*js;
     for(let k=0;k<3;k++){const o=i*3+k;let a=(c[k]-2*JC[o]+JC2[o])/(dt*dt)+fa[k];a=a>60?60:a<-60?-60:a;JC2[o]=JC[o];JC[o]=c[k];
-      if(!P.j)continue;JV[o]+=(-JK*JO[o]-JD*JV[o]-a*P.j)*dt;JO[o]+=JV[o]*dt;}
-    if(P.j){const L=Math.hypot(JO[i*3],JO[i*3+1],JO[i*3+2]),mx=0.018*P.j;if(L>mx){const m=mx/L;JO[i*3]*=m;JO[i*3+1]*=m;JO[i*3+2]*=m;}}}}
+      if(!pj){if(JO[o]||JV[o]){JO[o]=0;JV[o]=0;}continue;}
+      JV[o]+=(-jk*JO[o]-jd*JV[o]-a*pj)*dt;JO[o]+=JV[o]*dt;}
+    if(pj){const L=Math.hypot(JO[i*3],JO[i*3+1],JO[i*3+2]),mx=0.018*pj;if(L>mx){const m=mx/L;JO[i*3]*=m;JO[i*3+1]*=m;JO[i*3+2]*=m;}}}}
 function physics(P){
+  const t0=performance.now();
   if(HOOK)HOOK(P,FX,CTL);
+  for(const k in FACE_OVR)FX[k]=FACE_OVR[k];
   if(LOOK.w>0){const w=LOOK.w;addR(P,'head',[-0.24*LOOK.y*w,0.50*LOOK.x*w,0.05*LOOK.x*w]);addR(P,'chest',[-0.04*LOOK.y*w,0.12*LOOK.x*w,0]);}
-  WOB.v+=(-380*WOB.x-6*WOB.v)*DT;WOB.x+=WOB.v*DT;
+  WOB.v+=(-CFG.wobK*WOB.x-CFG.wobD*WOB.v)*DT;WOB.x+=WOB.v*DT;
   if(Math.abs(WOB.x)>1e-4){const q=1+WOB.x,r=1/Math.sqrt(q);P.root.sy*=q;P.root.sx*=r;P.root.sz*=r;}
   const FA=[FAX*CAMR[0],FAY,FAX*CAMR[2]];
   if(FAX||FAY){CTL.tailWind=[CTL.tailWind[0]-FA[0]*0.8,CTL.tailWind[1]-FA[1]*0.8,CTL.tailWind[2]-FA[2]*0.8];}
   BW=computeBones(P);jiggle(DT,FA);skinTargets(BW);
-  tailStep(DT,CTL.tailWind);if(!CTL.noTail)tailTargets();
-  const dt=DT;
+  const tailOn=!CTL.noTail||CFG.showPonytail;
+  if(tailOn){tailStep(DT,CTL.tailWind);tailTargets();}
+  const dt=DT,spK=CFG.spring,dmK=CFG.damp,prK=CFG.proj,grV=CFG.grav,vmx=CFG.vmax,lmax=CFG.lagMax;
   for(let i=0;i<N;i++){const bt=CTL.bind[i];S[i]+=(bt-S[i])*(bt<S[i]?0.55:CTL.rate[i]);SOFT[i]=CTL.soft[B1[i]];}
   for(const [g,f] of CTL.impulses)for(const i of G[g]){const v=typeof f==='function'?f(i):f;vx[i]+=v[0];vy[i]+=v[1];vz[i]+=v[2];}
   if(FAX||FAY){const fx=FA[0]*DT,fy=FA[1]*DT,fz=FA[2]*DT;for(let i=0;i<N;i++){const k=0.30+0.70*(1-SE[i]);vx[i]-=fx*k;vy[i]-=fy*k;vz[i]-=fz*k;}}
@@ -383,8 +944,8 @@ function physics(P){
     let tx=TX[i],ty=TY[i],tz=TZ[i];const ow=OW[i];
     if(ow>0){tx=mix(tx,OX[i],ow);ty=mix(ty,OY[i],ow);tz=mix(tz,OZ[i],ow);}
     const s=S[i]*(ty<FLOOR?clamp(1+(ty-FLOOR)/0.10,0,1):1);if(ty<FLOOR+0.014)ty=FLOOR+0.014;SE[i]=s;
-    const k=SPRING*s/SOFT[i],c=DAMPK*s;
-    vx[i]+=((tx-px[i])*k-vx[i]*c)*dt;vy[i]+=((ty-py[i])*k-vy[i]*c+GRAV*(1-s))*dt;vz[i]+=((tz-pz[i])*k-vz[i]*c)*dt;
+    const k=spK*s/SOFT[i],c=dmK*s;
+    vx[i]+=((tx-px[i])*k-vx[i]*c)*dt;vy[i]+=((ty-py[i])*k-vy[i]*c+grV*(1-s))*dt;vz[i]+=((tz-pz[i])*k-vz[i]*c)*dt;
     if(wg===null||wg.has(i)){const wv=1-s;vx[i]+=CTL.wind[0]*wv*dt;vy[i]+=CTL.wind[1]*wv*dt;vz[i]+=CTL.wind[2]*wv*dt;}
     const dmp=1-0.6*dt*(1-s);vx[i]*=dmp;vy[i]*=dmp;vz[i]*=dmp;
     px[i]+=vx[i]*dt;py[i]+=vy[i]*dt;pz[i]+=vz[i]*dt;}
@@ -393,20 +954,21 @@ function physics(P){
     let tx=TX[i],ty=TY[i],tz=TZ[i];const ow=OW[i];
     if(ow>0){tx=mix(tx,OX[i],ow);ty=mix(ty,OY[i],ow);tz=mix(tz,OZ[i],ow);}
     if(ty<FLOOR+0.014)ty=FLOOR+0.014;
-    const k=PROJ*SE[i]*SE[i]/SOFT[i];px[i]+=(tx-px[i])*k;py[i]+=(ty-py[i])*k;pz[i]+=(tz-pz[i])*k;
+    const k=prK*SE[i]*SE[i]/SOFT[i];px[i]+=(tx-px[i])*k;py[i]+=(ty-py[i])*k;pz[i]+=(tz-pz[i])*k;
     if(py[i]<FLOOR+0.012){py[i]=FLOOR+0.012;const fr=1-0.35*(1-SE[i]);vx[i]*=fr;vz[i]*=fr;}
     if(SE[i]<0.97){
       if(py[i]<FLOOR+0.08){const dx=px[i]-PCX,dz=pz[i]-PCZ,d=Math.hypot(dx,dz);if(d>0.30){const m=0.30/d;px[i]=PCX+dx*m;pz[i]=PCZ+dz*m;}}
       if(SCENE.collide)for(const sx of [SCENE.x+POSTX,SCENE.x-POSTX]){const dx=px[i]-sx,dz=pz[i]-SCENE.z,d=Math.hypot(dx,dz);if(d<0.062&&py[i]<0.84+SCENE.y&&py[i]>FLOOR+SCENE.y-0.02){const m=0.062/(d+1e-6);px[i]=sx+dx*m;pz[i]=SCENE.z+dz*m;}}}
     vx[i]=(px[i]-pxo[i])/dt;vy[i]=(py[i]-pyo[i])/dt;vz[i]=(pz[i]-pzo[i])/dt;
-    const sp=Math.hypot(vx[i],vy[i],vz[i]);if(sp>VMAX){const m=VMAX/sp;vx[i]*=m;vy[i]*=m;vz[i]*=m;}}
-  const sum=new Float32Array(NB*3),cnt=new Float32Array(NB),ssum=new Float32Array(NB);
-  for(let i=0;i<N;i++){const b=B1[i];ssum[b]+=S[i];cnt[b]++;
-    if(S[i]>0.6&&OW[i]<0.5&&TY[i]>FLOOR+0.02){sum[b*3]+=px[i]-TX[i];sum[b*3+1]+=py[i]-TY[i];sum[b*3+2]+=pz[i]-TZ[i];}}
-  for(let b=0;b<NB;b++){const n=Math.max(1,cnt[b]);let lx=sum[b*3]/n,ly=sum[b*3+1]/n,lz=sum[b*3+2]/n;
-    const L=Math.hypot(lx,ly,lz),m=L>0.045?0.045/L:1;LAG[b*3]=lx*m;LAG[b*3+1]=ly*m;LAG[b*3+2]=lz*m;
-    COH[b]=sstep(0.12,0.85,ssum[b]/n)*CTL.skin;}
+    const sp=Math.hypot(vx[i],vy[i],vz[i]);if(sp>vmx){const m=vmx/sp;vx[i]*=m;vy[i]*=m;vz[i]*=m;}}
+  LAG_SUM.fill(0);LAG_CNT.fill(0);LAG_SSUM.fill(0);
+  for(let i=0;i<N;i++){const b=B1[i];LAG_SSUM[b]+=S[i];LAG_CNT[b]++;
+    if(S[i]>0.6&&OW[i]<0.5&&TY[i]>FLOOR+0.02){LAG_SUM[b*3]+=px[i]-TX[i];LAG_SUM[b*3+1]+=py[i]-TY[i];LAG_SUM[b*3+2]+=pz[i]-TZ[i];}}
+  for(let b=0;b<NB;b++){const n=Math.max(1,LAG_CNT[b]);let lx=LAG_SUM[b*3]/n,ly=LAG_SUM[b*3+1]/n,lz=LAG_SUM[b*3+2]/n;
+    const L=Math.hypot(lx,ly,lz),m=L>lmax?lmax/L:1;LAG[b*3]=lx*m;LAG[b*3+1]=ly*m;LAG[b*3+2]=lz*m;
+    COH[b]=sstep(0.12,0.85,LAG_SSUM[b]/n)*CTL.skin;}
   simT+=dt;
+  lastSimMs=performance.now()-t0;
 }
 function step(row,t){resetCtl();resetFX();physics(ROWS[row](t));}
 function rowPose(row,t,arg,ox,oz){resetCtl();resetFX();const P=ROWS[row](t,arg);
@@ -446,20 +1008,22 @@ function blurBox(a,b){ // separable [1,2,1]/4 within box b (inclusive)
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const o=y*NX+x,st=NX*NY;for(let z=z0;z<=z1;z++)btmp[z]=a[o+z*st];
     for(let z=z0;z<=z1;z++)a[o+z*st]=((z>z0?btmp[z-1]:0)+2*btmp[z]+(z<z1?btmp[z+1]:0))*0.25;}}
 function bakeVolume(){
-  fbox=null;
+  fbox=null;let hasLiquid=false;
+  const sW=CFG.splatW,sSig=CFG.splatSig;
   for(let i=0;i<N;i++){
     const se=SE[i]*(1-OW[i]);
     const off=Math.hypot(px[i]-TX[i],py[i]-TY[i],pz[i]-TZ[i]);
     const w=(1-se)+se*0.85*sstep(0.010,0.040,off),ghost=GLW[i]>=2.95;   // GLW>=3: pure light (smoke wisps), no liquid
-    if(w>0.02&&!ghost)splat(facc,px[i],py[i],pz[i],w*0.80,0.0215);
+    if(w>0.02&&!ghost){splat(facc,px[i],py[i],pz[i],w*sW,sSig);hasLiquid=true;}
     const g=OW[i]*(ghost?2.6:GLW[i])*0.55;
     if(g>0.02)splat(gacc,px[i],py[i],pz[i],g,ghost?0.013:GLW[i]>1.5?0.008+0.008*(GLW[i]-1.5):0.008);}   // strong emitters get a wider halo
   let box=null;
-  if(fbox){box=[Math.max(0,fbox[0]-1),Math.max(0,fbox[1]-1),Math.max(0,fbox[2]-1),Math.min(NX-1,fbox[3]+1),Math.min(NY-1,fbox[4]+1),Math.min(NZ-1,fbox[5]+1)];blurBox(facc,box);}
+  if(fbox){box=[Math.max(0,fbox[0]-1),Math.max(0,fbox[1]-1),Math.max(0,fbox[2]-1),Math.min(NX-1,fbox[3]+1),Math.min(NY-1,fbox[4]+1),Math.min(NZ-1,fbox[5]+1)];if(hasLiquid)blurBox(facc,box);}
   const ub=box&&prevBox?[Math.min(box[0],prevBox[0]),Math.min(box[1],prevBox[1]),Math.min(box[2],prevBox[2]),Math.max(box[3],prevBox[3]),Math.max(box[4],prevBox[4]),Math.max(box[5],prevBox[5])]:(box||prevBox);
   prevBox=box;fluidBox=box;
-  if(!ub)return null;
+  if(!ub){lastUploadBytes=0;return null;}
   const w=ub[3]-ub[0]+1,h=ub[4]-ub[1]+1,d=ub[5]-ub[2]+1,n=w*h*d*2;
+  lastUploadBytes=n;
   if(sub.length<n)sub=new Uint8Array(n*1.5|0);
   let q=0;const gk=FX.glowK*255;
   for(let z=ub[2];z<=ub[5];z++)for(let y=ub[1];y<=ub[4];y++){const o=(z*NY+y)*NX;for(let x=ub[0];x<=ub[3];x++){const v=o+x;
@@ -506,7 +1070,7 @@ vec3 headLocal(vec3 p){return (uInv[HEADB]*vec4(p-uBX[HEADB].xyz,1.0)).xyz;}
 float hornSeg(vec3 q,vec3 a,vec3 b,float r1,float r2){vec3 pa=q-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0);return length(pa-ba*h)-mix(r1,r2,h);}
 float sdBox(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.0))+min(max(q.x,max(q.y,q.z)),0.0);}
 #if GODS
-// ── the gods (uTheme 1..14). The oni never takes these paths. ──
+// ── the gods (uTheme 1..20). The oni never takes these paths. ──
 float gNose=1.0,gSh=1.0;     // gSh: how much of the key light reaches the point being shaded (soft self-shadow)
 float ellD(vec3 q,vec3 c,vec3 r){return (length((q-c)/r)-1.0)*min(r.x,min(r.y,r.z));}
 float rbox(vec3 p,vec3 b,float r){return sdBox(p,b-vec3(r))-r;}
@@ -553,7 +1117,68 @@ float wingD(vec3 w,float a0,float da,float L){float d=1.0;
   return d;}
 // Additional pantheon: silhouettes in head space, kept inside the gods-only program.
 // Attribute references and the deliberate fantasy adaptations are in PANTHEON.md.
+// Second expansion: animal anatomy, crowns and hats. All distances are canonical head space.
+float starEight(vec3 q,float r){float d=1.;
+  for(int k=0;k<8;k++){float a=float(k)*.785398;vec3 v=vec3(cos(a),sin(a),0);
+    d=min(d,hornSeg(q,vec3(0),v*r,.020,.001));}return d;}
+float worldsHead(vec3 q,vec3 a,inout float metal,inout float hp,inout float mp){
+  float hair=1.;
+  if(uTheme==15){
+    // A tapering trunk curls toward the avatar's left; the right tusk is broken.
+    hair=hornSeg(q,vec3(0,.466,.144),vec3(0,.360,.177),.044,.030);
+    hair=smin(hair,hornSeg(q,vec3(0,.360,.177),vec3(.014,.286,.193),.030,.022),.018);
+    hair=smin(hair,hornSeg(q,vec3(.014,.286,.193),vec3(.062,.275,.200),.022,.016),.012);
+    hair=smin(hair,hornSeg(q,vec3(.062,.275,.200),vec3(.080,.307,.200),.016,.010),.008);hp=40.;
+    float tusk=hornSeg(q,vec3(.069,.417,.120),vec3(.092,.371,.204),.016,.003);
+    tusk=min(tusk,hornSeg(q,vec3(-.069,.417,.120),vec3(-.080,.399,.162),.016,.010));
+    if(tusk<hair){hair=tusk;hp=41.;}
+    metal=max(length(q.xz-vec2(0,-.015))-(.108-.42*(q.y-.610)),abs(q.y-.677)-.067);
+    metal=min(metal,length(vec2(length(q.xz-vec2(0,-.015))-.117,q.y-.612))-.010);
+    metal=min(metal,ellD(q,vec3(0,.757,-.015),vec3(.025,.021,.025)));
+  }else if(uTheme==16){
+    hair=ellD(q,vec3(0,.553,-.040),vec3(.15,.108,.139));
+    hair=smin(hair,hornSeg(a,vec3(.118,.51,-.043),vec3(.146,.295,.018),.044,.035),.020);
+    hair+=.0018*sin(q.y*155.);
+    // The throne-sign crown is deliberately distinct from Ra's solar disc.
+    metal=rbox(q-vec3(0,.665,-.026),vec3(.072,.018,.060),.003);
+    metal=min(metal,rbox(q-vec3(-.048,.728,-.026),vec3(.018,.070,.060),.003));
+    metal=min(metal,rbox(q-vec3(.010,.728,.025),vec3(.055,.018,.011),.002));
+  }else if(uTheme==17){
+    hair=ellD(q,vec3(0,.56,-.038),vec3(.146,.112,.140));
+    hair=min(hair,hornSeg(a,vec3(.11,.53,-.035),vec3(.139,.395,.009),.036,.017));
+    for(int k=-2;k<=2;k++){float f=float(k);
+      hair=min(hair,hornSeg(q,vec3(f*.039,.60,-.03),vec3(f*.053,.705-.027*abs(f),-.065),.035,.002));}
+    hair+=.0018*sin(q.y*170.+q.x*90.);
+    metal=length(vec2(length(q.xz-vec2(0,-.03))-.150,q.y-.565))-.007;
+    metal=min(metal,length(vec2(length((q-vec3(.026,.575,.120)).xy)-.020,q.z-.120))-.005);
+    metal=min(metal,length(vec2(length((q-vec3(-.026,.575,.120)).xy)-.020,q.z-.120))-.005);
+  }else if(uTheme==18){
+    hair=min(ellD(q,vec3(0,.52,-.056),vec3(.15,.12,.12)),beardD(q,.115)+zeusBeard(q));
+    float hat=ellD(q,vec3(0,.600,-.025),vec3(.247,.025,.200));
+    hat=min(hat,hornSeg(q,vec3(0,.618,-.045),vec3(.043,.755,-.072),.115,.051));
+    if(hat<hair){hair=hat;hp=42.;}
+    metal=length(vec2(length(q.xz-vec2(0,-.045))-.116,q.y-.632))-.006;
+  }else if(uTheme==19){
+    hair=ellD(q,vec3(0,.554,-.040),vec3(.15,.105,.14));
+    hair=min(hair,hornSeg(a,vec3(.12,.51,-.04),vec3(.143,.285,.015),.038,.028));
+    hair+=curls(q,135.,.002);
+    metal=max(length(q.xz-vec2(0,-.03))-(.117-.45*(q.y-.60)),abs(q.y-.677)-.077);
+    for(int k=0;k<3;k++){float y=.62+float(k)*.047,x=.112-float(k)*.023;
+      metal=min(metal,hornSeg(a,vec3(x,y,-.005),vec3(x+.017,y+.037,.010),.012,.002));}
+    metal=min(metal,starEight(q-vec3(0,.821,-.030),.068));
+  }else{
+    hair=ellD(q,vec3(0,.557,-.036),vec3(.147,.100,.137));hp=42.;
+    hair+=.0015*sin(q.y*180.+q.x*70.);
+    metal=hornSeg(q,vec3(0,.645,-.015),vec3(0,.758,-.015),.006,.005);
+    vec3 h=q-vec3(0,.716,-.015);
+    float blade=max(abs(h.z)-.009,max(abs(h.x)-.085,abs(h.y)-(.015+.39*abs(h.x))));
+    blade=max(blade,.023-abs(h.x));metal=min(metal,blade);
+  }
+  return hair;
+}
+
 float pantheonHead(vec3 q,vec3 a,inout float metal,inout float hp,inout float mp){
+  if(uTheme>=15)return worldsHead(q,a,metal,hp,mp);
   float hair=ellD(q,vec3(0,.55,-.038),vec3(.150,.108,.146));
   if(uTheme==9){
     hair+=zeusLocks(q);
@@ -745,7 +1370,7 @@ float udTri(vec3 p,vec3 a,vec3 b,vec3 c){vec3 ba=b-a,pa=p-a,cb=c-b,pb=p-b,ac=a-c
 // (uDrs: hips, knees and hem of both legs in world space, from the CPU) so it stays a skirt when they part
 float godDress(vec3 p){
   vec3 qp=boneLocal(${BI.pelvis},p);float bs=length(qp-vec3(0.0,-0.30,0.0))-0.55;if(bs>0.02)return (bs+0.01)*uDS;
-  bool ath=uTheme==6||uTheme==11||uTheme==13;
+  bool ath=uTheme==6||uTheme==11||uTheme==13||uTheme==16||uTheme==19;
   float hem=ath?-0.565:-0.505;vec3 qz=vec3(qp.x,qp.y,qp.z*(ath?1.22:1.12));
   float d=max(hornSeg(qz,vec3(0.0,ath?-0.030:0.000,ath?-0.012:0.014),vec3(0.0,-0.150,-0.012),ath?0.094:0.134,ath?0.146:0.156),qp.y-(ath?-0.050:-0.008));
   for(int s=0;s<2;s++){int bt=s==0?${BI.thighL}:${BI.thighR},bn=s==0?${BI.shinL}:${BI.shinR};float sx=s==0?1.0:-1.0;
@@ -798,7 +1423,77 @@ float pantheonBodice(vec3 p){float d=1.;
   d=max(d,-.058-boneLocal(${BI.pelvis},p).y);
   return d*.82*uDS;
 }
+// Auxiliary chains attach to the primary chest/pelvis rig and disappear with it during a melt.
+// They keep the existing 17-bone particle ABI; they are not independent particle-simulated limbs.
+float worldsMetric(){return 1.;}
+float worldsLimb(vec3 p,out float m,out float part){float d=1.;m=2.;part=40.;
+  vec3 q=boneLocal(${BI.chest},p);bool chest=uBX[${BI.chest}].w>=.3;
+  if(uTheme==15&&chest){
+    // Two shoulder-elbow-wrist chains. Small phase offsets keep them subordinate to the main pose.
+    for(int k=0;k<2;k++){float s=k==0?1.:-1.,sway=.012*sin(uTime*.85+s*.6);
+      vec3 a=vec3(.16*s,.225,-.075),b=vec3(.330*s,.245+sway,-.065),c=vec3(.385*s,.375+sway,.010);
+      float arm=hornSeg(q,a,b,.048,.037);arm=smin(arm,hornSeg(q,b,c,.036,.027),.021);
+      arm=smin(arm,ellD(q,c+vec3(0,.025,.008),vec3(.031,.038,.019)),.012);
+      for(int j=0;j<4;j++){float x=(float(j)-1.5)*.013;
+        arm=min(arm,hornSeg(q,c+vec3(x,.043,.010),c+vec3(x,.069-.006*abs(float(j)-1.5),.017),.006,.004));}
+      if(arm*uDS<d){d=arm*uDS;part=40.;}
+      float band=length(vec2(length((q-b).xz)-.038,q.y-b.y))-.005;
+      // One upper hand carries a small axe, the other a loop of beads.
+      vec3 h=q-c-vec3(0,.075,.025);float prop;
+      if(k==0){prop=hornSeg(h,vec3(0,-.06,0),vec3(0,.09,0),.005,.005);
+        prop=min(prop,ellD(h,vec3(.026,.063,0),vec3(.035,.032,.008)));}
+      else{float an=atan(h.x,h.y),ak=floor(an*10./6.283185)*6.283185/10.;
+        prop=length(h-vec3(.035*sin(ak),.035*cos(ak),0))-.006;}
+      float g=min(band,prop)*uDS;if(g<d){d=g;part=44.;m=1.;}
+    }
+  }
+  if(uTheme==16||uTheme==19){d=godDress(p);part=20.;float b=pantheonBodice(p);if(b<d){d=b;part=36.;}}
+  if(uTheme==16&&chest){
+    vec3 a=vec3(abs(q.x),q.y,q.z);float wings=1.;
+    // Two ranks of tapered flight feathers, opening from a shoulder yoke behind the body.
+    for(int k=0;k<11;k++){float t=float(k)/10.;
+      vec3 root=vec3(.125+.12*t,.23-.08*t,-.115);
+      vec3 tip=vec3(.31+.30*t,-.30+.65*t,-.17-.028*sin(uTime*.7+t));
+      vec3 v=tip-root;float len=length(v);v/=len;vec3 side=normalize(cross(v,vec3(0,0,1))),up=cross(side,v);
+      vec3 f=a-(root+tip)*.5;
+      wings=min(wings,ellD(vec3(dot(f,side),dot(f,v),dot(f,up)),vec3(0),vec3(.034,len*.54,.013)));}
+    wings=min(wings,udTri(a,vec3(.12,.23,-.145),vec3(.575,.325,-.185),vec3(.305,-.265,-.185))-.012);
+    wings=min(wings,hornSeg(a,vec3(.10,.24,-.11),vec3(.59,.34,-.17),.040,.018));
+    if(wings*uDS<d){d=wings*uDS;part=42.;m=2.;}
+    float r=length(q.xz*vec2(1,1.3));float collar=max(abs(q.y-(.315-r*.64))-.011,max(.069-r,r-.15));
+    if(collar*uDS<d){d=collar*uDS;part=42.;m=1.;}
+  }
+  if(uTheme==17&&uBX[${BI.pelvis}].w>=.3){
+    vec3 t=boneLocal(${BI.pelvis},p);float tail=1.;vec3 prev=vec3(0,-.16,-.12);
+    for(int k=1;k<=10;k++){float f=float(k)/10.,an=-1.55+f*4.3;
+      vec3 cur=vec3(.23+.19*cos(an),-.20+.23*sin(an),-.19-.04*sin(f*3.14)+.012*sin(uTime*.8-f*2.));
+      tail=min(tail,hornSeg(t,prev,cur,.023-.011*(f-.1),.023-.011*f));prev=cur;}
+    if(tail*uDS<d){d=tail*uDS;part=41.;m=2.;}
+  }
+  if(uTheme==18&&chest){vec3 r=q;r.z+=.13;
+    float cape=max(hornSeg(r,vec3(0,.235,0),vec3(0,-.39,0),.15,.24),r.z-.01);
+    cape+=.003*sin(atan(r.x,r.z)*17.+q.y*11.);
+    if(cape*uDS<d){d=cape*uDS;part=43.;m=2.;}}
+  if(uTheme==20&&chest){
+    float beads=1.;for(int k=0;k<2;k++){float rr=.104+float(k)*.017,ph=atan(q.x,q.z),an=(floor(ph*22./6.283185)+.5)*6.283185/22.;
+      beads=min(beads,length(q-vec3(rr*sin(an),.22+.058*abs(sin(an))-.018*float(k),rr*.85*cos(an)))-.008);}
+    if(beads*uDS<d){d=beads*uDS;part=45.;m=2.;}}
+  if((uTheme==17||uTheme==18||uTheme==20)&&uProp.x<.5&&uBX[${BI.handL}].w>=.3){
+    vec3 w=boneLocal(${BI.handL},p)-vec3(.296,-.13,.03),ax=normalize(vec3(0,.62,1.));
+    vec3 h=vec3(w.x,dot(w,ax),dot(w,cross(ax,vec3(1,0,0))));
+    float weapon=hornSeg(h,vec3(0,-.43,0),vec3(0,.60,0),.009,.008);
+    if(uTheme==18)weapon=min(weapon,hornSeg(h,vec3(0,.58,0),vec3(0,.70,0),.029,.001));
+    if(uTheme==20){weapon=hornSeg(h,vec3(0,-.16,0),vec3(0,.39,0),.009,.008);
+      vec3 a=vec3(abs(h.x),h.y-.33,h.z);
+      float axe=max(abs(a.z)-.012,max(a.x-.115,abs(a.y)-(.018+.42*a.x)));
+      axe=max(axe,.019-a.x);weapon=min(weapon,axe);}
+    if(weapon*uDS<d){d=weapon*uDS;part=44.;m=1.;}
+  }
+  return d*worldsMetric();
+}
+
 float pantheonLimb(vec3 p,out float m,out float part){m=1.;part=30.;float d=1.;
+  if(uTheme>=15)return worldsLimb(p,m,part);
   if(uTheme==9||uTheme==12){if(uProp.x<.5)d=pantheonTrident(p);}
   if(uTheme==10){part=10.;return torcD(p);}
   if(uTheme==11||uTheme==13){d=godDress(p);m=2.;part=20.;float b=pantheonBodice(p);if(b<d){d=b;part=36.;}}
@@ -891,7 +1586,7 @@ float deco(vec3 p,out float m){float c=uBX[HEADB].w;m=1.0;if(c<0.3)return 1.0;ve
   float bs=length(q-vec3(0.0,0.60,-0.04))-(uTheme!=0?0.44:0.27);if(bs>0.02)return bs+0.01;
   vec3 a=vec3(abs(q.x),q.y,q.z);
 #if GODS
-  if(uTheme!=0){float part;float dh=godHead(q,m,part)*uDS;gNose=uTheme==8?1.0:godNose(q)*uDS;return dh;}
+  if(uTheme!=0){float part;float dh=godHead(q,m,part)*uDS;gNose=(uTheme==8||uTheme==15)?1.0:godNose(q)*uDS;return dh;}
 #endif
   float hn=hornSeg(a,vec3(0.068,0.585,0.0),vec3(0.108,0.668,-0.018),0.028*c,0.018*c);
   hn=min(hn,hornSeg(a,vec3(0.108,0.668,-0.018),vec3(0.118,0.744,-0.064),0.018*c,0.004));
@@ -1104,7 +1799,81 @@ float seatedCat(vec3 q){
 }
 // New gateways use the same post anchors and bounds as the existing director.
 // These are fantasy environments, not reconstructions of places of worship.
+float worldsGate(vec3 q,out float gm){vec3 a=vec3(abs(q.x),q.y,q.z),c=vec3(a.x-.46,q.y,q.z);gm=1.;float d=1.;
+  if(uTheme==15){
+    d=rbox(c-vec3(0,.01,0),vec3(.091,.66,.095),.014);
+    d=min(d,rbox(q-vec3(0,.69,0),vec3(.61,.052,.10),.012));
+    float petals=1.;for(int k=-3;k<=3;k++){float ang=float(k)*.39;vec3 v=vec3(sin(ang),cos(ang),0);
+      vec3 r=q-vec3(0,.70,0)-v*.13;
+      petals=min(petals,ellD(vec3(dot(r,vec3(v.y,-v.x,0)),dot(r,v),r.z),vec3(0),vec3(.044,.13,.035)));}
+    if(petals<d){d=petals;gm=2.;}
+    float stepD=rbox(q-vec3(0,FLOORY+.018,.02),vec3(.61,.018,.18),.006);
+    if(stepD<d){d=stepD;gm=3.;}
+    vec3 m=q-vec3(-.60,FLOORY,.10);float mouse=ellD(m,vec3(0,.022,0),vec3(.043,.023,.025));
+    mouse=min(mouse,ellD(m,vec3(.032,.035,.007),vec3(.020,.023,.020)));
+    mouse=min(mouse,ellD(m,vec3(.023,.055,.007),vec3(.014,.015,.007)));
+    if(mouse<d){d=mouse;gm=4.;}
+  }else if(uTheme==16){
+    d=max(length(c.xz)-.060,abs(c.y-.005)-.645);
+    d+=.002*sin(atan(c.x,c.z)*14.);
+    float cap=max(length(c.xz)-(.065+.15*max(0.,c.y-.51)),abs(c.y-.62)-.11);
+    d=min(d,cap);d=min(d,rbox(q-vec3(0,.77,0),vec3(.61,.033,.09),.005));
+    float reed=1.;for(int k=-1;k<=1;k++){float f=float(k);
+      reed=min(reed,hornSeg(a,vec3(.59,FLOORY,0),vec3(.59+f*.045,-.20+.06*abs(f),0),.007,.004));
+      reed=min(reed,ellD(a,vec3(.59+f*.045,-.18+.06*abs(f),0),vec3(.025,.045,.017)));}
+    if(reed<d){d=reed;gm=2.;}
+    float ornament=starEight(q-vec3(0,.78,.100),.077);
+    if(ornament<d){d=ornament;gm=3.;}
+  }else if(uTheme==17){
+    float an=clamp(atan(q.y-.28,q.x),0.,3.141593);
+    d=min(length(q-vec3(.46*cos(an),.28+.49*sin(an),0))-.072,rbox(c-vec3(0,-.18,0),vec3(.08,.47,.075),.045));
+    d+=.005*sin(q.x*31.+q.y*17.)*sin(q.y*37.+q.z*28.);
+    float cloud=1.;for(int k=-2;k<=2;k++){float f=float(k);
+      cloud=min(cloud,ellD(q,vec3(f*.16,.80+.045*cos(f*2.),.01),vec3(.13,.068,.07)));}
+    cloud=min(cloud,ellD(a,vec3(.48,FLOORY+.025,.05),vec3(.18,.035,.12)));
+    if(cloud<d){d=cloud;gm=2.;}
+    float ring=length(vec2(length((q-vec3(0,.68,.08)).xy)-.064,q.z-.08))-.009;
+    if(ring<d){d=ring;gm=3.;}
+  }else if(uTheme==18){
+    d=rbox(c-vec3(0,.01,0),vec3(.078,.66,.075),.010);
+    d=min(d,hornSeg(a,vec3(.62,.64,0),vec3(0,.85,0),.042,.033));
+    d=min(d,rbox(q-vec3(0,.60,0),vec3(.55,.028,.06),.004));
+    float band=max(rbox(c-vec3(0,.36,0),vec3(.081,.055,.077),.004),-rbox(c-vec3(0,.36,0),vec3(.075,.06,.071),.003));
+    if(band<d){d=band;gm=2.;}
+    vec3 r=a-vec3(.46,.70,.04);float bird=ellD(r,vec3(0,.04,0),vec3(.045,.068,.040));
+    bird=min(bird,ellD(r,vec3(-.012,.112,.008),vec3(.030,.029,.028)));
+    bird=min(bird,hornSeg(r,vec3(-.025,.11,.016),vec3(-.074,.108,.022),.013,.001));
+    bird=min(bird,hornSeg(r,vec3(.014,.027,-.01),vec3(.067,-.045,-.03),.022,.004));
+    if(bird<d){d=bird;gm=4.;}
+  }else if(uTheme==19){
+    d=rbox(c-vec3(0,.01,0),vec3(.13,.66,.105),.004);
+    d=min(d,rbox(q-vec3(0,.71,0),vec3(.60,.045,.10),.004));
+    d=min(d,rbox(c-vec3(0,.81,0),vec3(.14,.055,.113),.004));
+    float star=starEight(q-vec3(0,.81,.09),.112);
+    if(star<d){d=star;gm=3.;}
+    vec3 r=vec3(a.x-.62,q.y-FLOORY,q.z-.08)/1.28;
+    float lion=min(seatedCat(r),ellD(r,vec3(0,.127,0),vec3(.046,.045,.034)))*1.28;
+    if(lion<d){d=lion;gm=4.;}
+    float rosette=starEight(vec3(c.x,c.y-.39,c.z-.112),.058);
+    if(rosette<d){d=rosette;gm=2.;}
+  }else{
+    d=rbox(c-vec3(0,.01,0),vec3(.075,.66,.075),.012);
+    d=min(d,rbox(q-vec3(0,.68,0),vec3(.61,.036,.070),.009));
+    float carving=max(abs(c.z-.075)-.008,max(abs(c.x)-.055,abs(c.y-.04)-.51));
+    carving=max(carving,abs(c.x-.025*sin(c.y*44.))-.009);
+    if(carving<d){d=carving;gm=2.;}
+    vec3 h=q-vec3(0,.79,0);float axe=hornSeg(h,vec3(0,-.09,0),vec3(0,.12,0),.010,.008);
+    float blade=max(abs(h.z)-.016,max(abs(h.x)-.14,abs(h.y)-(.025+.4*abs(h.x))));
+    blade=max(blade,.03-abs(h.x));axe=min(axe,blade);
+    if(axe<d){d=axe;gm=3.;}
+    float cloth=max(rbox(c-vec3(0,-.22,.085),vec3(.065,.14,.010),.005),.02-abs(c.x));
+    if(cloth<d){d=cloth;gm=4.;}
+  }
+  return d;
+}
+
 float pantheonGate(vec3 q,out float gm){
+  if(uTheme>=15)return worldsGate(q,gm);
   vec3 a=vec3(abs(q.x),q.y,q.z);gm=1.;float d=1.;
   if(uTheme==9){
     vec3 c=vec3(a.x-.46,q.y,q.z);float fl=.003*cos(atan(c.x,c.z)*12.);
@@ -1404,6 +2173,20 @@ float bodyAO(vec3 p,vec3 n){float occ=0.0,sc=1.0;for(int k=1;k<=4;k++){float hh=
 // things carried on the body: torc, caduceus, wings, thunderbolt, Mjolnir, ankh, the long garment
 vec3 godLimbCol(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,float part){
   vec3 v=-rd;float fr=pow(1.0-max(dot(n,v),0.0),3.0);
+  if(part>=40.){
+    if(part<40.5)return lit(uSkin,n,rd,L1,L2,1.,28.,.12);
+    if(part<41.5)return lit(uHair*(.88+.12*sin(p.y*210.)),n,rd,L1,L2,1.,22.,.12);
+    vec3 q=boneLocal(${BI.chest},p);
+    if(part<42.5){vec2 w=vec2(abs(q.x)-.125,q.y-.23);float radius=length(w);
+      float stripe=step(.58,fract(radius*7.));vec3 c=mix(uGateTrim,uAccent,stripe);
+      c*=.88+.12*sin(atan(w.y,w.x)*75.);return metC(c,n,rd,L1,L2,1.);}
+    if(part<43.5)return clothLit(uCloth*(.86+.14*sin(q.y*75.+q.x*22.)),n,rd,L1,L2,1.);
+    if(part<44.5){vec3 c=uAccent;
+      if(uTheme==17){vec3 w=boneLocal(${BI.handL},p)-vec3(.296,-.13,.03);float y=dot(w,normalize(vec3(0,.62,1.)));
+        if(y>-.30&&y<.46)c=vec3(.12,.09,.07);}
+      return metC(c,n,rd,L1,L2,1.);}
+    return lit(mix(uCloth,vec3(.96,.90,.78),step(.5,sin(q.x*260.+q.y*110.))),n,rd,L1,L2,1.,38.,.28);
+  }
   if(part>=30.){
     if(part<30.5)return metC(uTheme==12?vec3(.52,.55,.59):uAccent,n,rd,L1,L2,1.);
     if(part<31.5){vec3 q=boneLocal(${BI.chest},p);
@@ -1438,10 +2221,13 @@ vec3 godLimbCol(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,float part){
   if(part<17.5){vec3 q=boneLocal(${BI.handL},p);return goldC(n,rd,L1,L2,1.0)*(0.72+0.28*step(0.5,fract(q.y*260.0+q.x*200.0)));}
   // the long garment, with a woven border at the hem
   vec3 qp=boneLocal(${BI.pelvis},p);int sb=qp.x>0.0?${BI.shinL}:${BI.shinR};vec3 qs=boneLocal(sb,p);
-  float hem=(uTheme==6||uTheme==11||uTheme==13)?-0.565:-0.505,bh=(qs.y-hem)/0.050;float ao=bodyAO(p,n);
+  float hem=(uTheme==6||uTheme==11||uTheme==13||uTheme==16||uTheme==19)?-0.565:-0.505,bh=(qs.y-hem)/0.050;float ao=bodyAO(p,n);
   vec3 c=uCloth*(0.93+0.07*sin(atan(qp.x,qp.z)*60.0+qp.y*20.0));
   if(uTheme==6&&qp.y>-0.090)return lit(mix(uGateTrim,uAccent,step(0.5,fract(atan(qp.x,qp.z)*6.0))),n,rd,L1,L2,ao,30.0,0.25);
   if(uTheme==5&&qp.y>-0.040)c*=0.80+0.20*sin(qp.y*260.0);
+  if(uTheme==16){if(bh<.16||abs(bh-.60)<.08)c=uAccent;else if(bh<.78)c=uGateTrim;return clothLit(c,n,rd,L1,L2,ao);}
+  if(uTheme==19){float tier=fract((qp.y+.06)*15.);c*=.80+.20*smoothstep(.08,.45,tier);
+    if(tier<.10||bh<.14)c=uAccent;return clothLit(c,n,rd,L1,L2,ao);}
   if(uTheme==11){if(bh<0.22)c=uAccent;return clothLit(c,n,rd,L1,L2,ao);}
   if(uTheme==13){if(bh<0.18||abs(bh-.65)<.08)c=uAccent;return clothLit(c,n,rd,L1,L2,ao);}
   if(bh<1.0&&qp.y<-0.33){float u=atan(qs.x-0.11*sign(qp.x),qs.z)*0.115/0.040;
@@ -1566,6 +2352,12 @@ vec3 godBody(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,int bb,vec3 lq,bool shorts,bo
         return clothLit(c*(.94+.06*sin(uv.y*100.)),n,rd,L1,L2,ao);}
       if(foot)return clothLit(vec3(.88,.85,.77),n,rd,L1,L2,ao);
     }
+    if((uTheme==16||uTheme==19)&&(torso||uarm))return clothLit(uCloth,n,rd,L1,L2,ao);
+    if(uTheme==17&&(chest||hips||uarm)){
+      float bands=step(.78,fract(lq.y*42.));return metC(mix(uCloth*.55,uAccent,bands),n,rd,L1,L2,ao);}
+    if(uTheme==18&&(torso||uarm))return clothLit(uCloth,n,rd,L1,L2,ao);
+    if(uTheme==20&&chest&&lq.y>.16&&lq.y<.24){float r=length(lq.xz);if(r>.09)
+      return lit(mix(uCloth,vec3(.95,.88,.74),step(.5,sin(lq.x*240.+lq.y*80.))),n,rd,L1,L2,ao,30.,.2);}
     if(uTheme==13&&(torso||uarm)){
       if(chest&&length(lq-vec3(.10,.25,.04))<.022)return goldC(n,rd,L1,L2,ao);
       return clothLit(uCloth*(.89+.11*sin(uv.x*110.)),n,rd,L1,L2,ao);}
@@ -1724,6 +2516,11 @@ vec3 godEye(vec2 e,inout float isEye,vec2 lk,vec3 sk){
   return sk;}
 vec3 godFace(vec3 hp,vec3 col){
   if(uTheme==8)return jackalFace(hp,col);
+  // Odin's missing eye is a closed socket, not a second painted iris.
+  if(uTheme==18&&hp.x<-.021&&hp.x>-.083&&abs(hp.y-.469)<.025){
+    float lid=abs(hp.y-.468-.04*(hp.x+.05));return lid<.003?uHair*.20:col*.90;}
+  if(uTheme==17&&hp.z>.07){float mask=length(vec2(hp.x/.103,(hp.y-.457)/.098));
+    col=mix(vec3(.92,.73,.47)*(.45+.55*length(col)),col,smoothstep(.88,1.02,mask));}
   if(uTheme==12&&hp.z>.09&&hp.y>.524&&hp.y<.555&&abs(hp.x)<.046){
     if(abs(hp.x)<.006&&abs(hp.y-.540)<.009)return vec3(.20,.11,.07);
     if(abs(fract((hp.y-.524)*100.)-.5)<.25)return mix(col,vec3(.91,.90,.84),.85);}
@@ -1734,6 +2531,7 @@ vec3 godFace(vec3 hp,vec3 col){
     vec2 bq=vec2((hp.x-0.052*sd)*sd/0.034,(hp.y-0.523-0.010*uFace2.w)/0.0062);     // slim arched brows in the hair colour
     float yc=uFace2.z*bq.x*1.9+0.9*(1.0-(bq.x-0.1)*(bq.x-0.1));
     if(bq.x>-1.0&&bq.x<1.05&&abs(bq.y-yc)<1.0-0.5*max(bq.x,0.0))return mix(col,uTheme==2?vec3(0.03,0.025,0.03):uHair*0.55,0.85);}
+  if(uTheme==15)return col;
   if(uFace3.x>0.01){vec2 cq=vec2((abs(hp.x)-0.064)/0.026,(hp.y-0.432)/0.014);col=mix(col,col*vec3(1.12,0.82,0.80),exp(-dot(cq,cq))*uFace3.x*0.7);}
   float sm=uFace.w,op=uFace2.x;vec3 lip=mix(col,col*vec3(0.92,0.62,0.58),0.6);
   if(op>0.05){vec2 m=vec2(hp.x/0.020,(hp.y-0.398)/(0.020*op));
@@ -1751,6 +2549,9 @@ vec3 godDecoCol(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2){
   vec3 q=headLocal(p);float m,part;float dh=godHead(q,m,part)*uDS;float ml,pl;float dl=godLimb(p,ml,pl);
   if(dl<dh)return godLimbCol(p,n,rd,L1,L2,pl);
   vec3 T=normalize(vec3(0.0,1.0,0.0)-n*n.y);float th=dot(T,h1),kk=pow(sqrt(max(1.0-th*th,0.0)),70.0)*gSh;   // hair sheen along the strands
+  if(uTheme>=15&&m>1.5&&part>=40.){
+    vec3 c=part<40.5?uSkin:part<41.5?vec3(.96,.89,.68):uCloth;
+    return lit(c,n,rd,L1,L2,1.,30.,.13);}
   if(uTheme>=9){
     if(m<1.5){
       if(uTheme==10)return lit(vec3(.63,.43,.23)*( .86+.14*sin(q.y*170.+q.x*70.)),n,rd,L1,L2,1.,15.,.08);
@@ -1834,6 +2635,17 @@ float triskele(vec2 f){float g=abs(length(f)-0.98);
   for(int k=0;k<3;k++){float an=1.5708+6.2832*float(k)/3.0;g=min(g,spiralG(f-0.47*vec2(cos(an),sin(an)),1.0));}return g;}
 vec3 pantheonGateCol(vec3 q,vec3 n,vec3 rd,float gm,vec3 L1,vec3 L2){
   vec3 c=uGateBase,emit=vec3(0);float sp=.15,sh=30.;
+  if(uTheme>=15){
+    if(uTheme==19){vec2 tile=fract(vec2(q.x*12.+floor(q.y*20.)*.5,q.y*20.));
+      c*=mix(.54,1.,step(.08,min(tile.x,tile.y)));sp=.42;}
+    else if(uTheme==18||uTheme==20)c*=.80+.20*sin(q.y*26.+q.x*140.);
+    else c*=.90+.10*hash3(floor(q*210.));
+    if(gm>1.5&&gm<2.5)c=uGateTrim;
+    if(gm>2.5&&gm<3.5)c=uAccent;
+    if(gm>3.5)c=uTheme==18?vec3(.035,.045,.065):uTheme==19?vec3(.75,.50,.23):uTheme==15?vec3(.53,.30,.23):uCloth;
+    if(uTheme==17&&gm>1.5&&gm<2.5){sp=.32;c=vec3(.80,.90,.94);}
+    return gateLit(c,n,rd,L1,L2,sp,sh,emit);
+  }
   if(uTheme==9){
     c=marble(q);
     if(gm>1.5&&gm<2.5)c=uGateTrim;
@@ -2094,70 +2906,1708 @@ void main(){
 }`;
 function sh(t,s){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);
   if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(h));return h;}
-// Two programs: the oni's has none of the gods' code (so nothing added for the gods can change how he renders);
-// the gods' is compiled the first time a god theme is drawn.
-function mkProg(god){const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));
-  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,god?FS.replace('#define GODS 0','#define GODS 1'):FS));gl.linkProgram(pr);
-  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));return {pr,loc:{},body:null,ready:false};}
-const PROG=[mkProg(false),null];let CUR=PROG[0];gl.useProgram(CUR.pr);
+// Four programs (lazily compiled): 0 = base oni (verbatim FS, pixel-identical), 1 = base gods,
+// 2 = tuned oni (camera/lights/shading/palette/morph/debug), 3 = tuned gods.
+function buildTunedFS(src,god){
+  const rep=(s,a,b)=>{const i=s.indexOf(a);if(i<0)throw new Error('tuned shader patch miss: '+a.slice(0,48));return s.slice(0,i)+b+s.slice(i+a.length);};
+  // Always compile tuned shaders with GODS=1 so human eyes/nose/SSS/shadows work on any theme (incl. oni)
+  let s=src.replace('#define GODS 0','#define GODS 1');
+  s=rep(s,'uniform int uTheme;uniform vec3 uSkinDeep,uSkin,uAccent,uCloth,uHair,uGateBase,uGateTrim,uIris;',
+    'uniform int uTheme;uniform vec3 uSkinDeep,uSkin,uAccent,uCloth,uHair,uGateBase,uGateTrim,uIris;\n'+
+    'uniform vec4 uCam;uniform vec3 uCamTgt,uL1,uL2;\n'+
+    'uniform vec4 uShade1,uShade2,uShade3,uFluidP;\n'+
+    'uniform vec4 uHeadXform,uLand1,uLand2,uLand3,uMorph1,uMorph2,uMorph3;\n'+
+    'uniform vec4 uExt1,uExt2,uExt3;\n'+
+    'uniform float uThemeCustom;uniform int uDebug;\n'+
+    'uniform vec3 uThemeIA[${NB}],uThemeIB[${NB}];uniform float uThemeMetric;\n'.replaceAll('${NB}',NB)+
+    'float gExtPart=0.0;\n'+
+    'float handDetailSDF(vec3 p,int side,out float part);\n'+
+    'float footDetailSDF(vec3 p,int side,out float part);');
+  s=rep(s,'float g=c*(1.0+0.16*uPump*I.w);','float g=c*(1.0+uShade1.w*uPump*I.w);');
+  s=rep(s,'float skin(vec3 p){\n  float d=1.0;\n  for(int i=0;i<NP;i++){vec4 bs=uPS[i];float bd=length(p-bs.xyz)-bs.w;\n    if(bd>d+uPI[i].z)continue;                 // cannot change the smooth union\n    if(uBX[int(uPI[i].y)].w<0.04)continue;\n    d=smin(d,primD(i,p),uPI[i].z);}\n  return d;}',
+    `float skin(vec3 p){\n  float d=1.0;float kb=uShade1.x;bool ext=uExt3.y>0.5;\n  for(int i=0;i<NP;i++){vec4 bs=uPS[i];int bi=int(uPI[i].y);\n    if(ext&&(bi==${BI.handL}||bi==${BI.handR}||bi==${BI.footL}||bi==${BI.footR}))continue;\n    float bd=length(p-bs.xyz)-bs.w;float ki=uPI[i].z*kb;\n    if(bd>d+ki)continue;\n    if(uBX[bi].w<0.04)continue;\n    d=smin(d,primD(i,p),ki);}\n  if(ext){\n    float ep;int om=int(uMorph2.y+0.5);\n    float hk=(om==1)?0.005:0.010;\n    float fk=(om==4||om==1)?0.004:0.011;\n    d=smin(d,handDetailSDF(p,1,ep),hk);\n    d=smin(d,handDetailSDF(p,-1,ep),hk);\n    d=smin(d,footDetailSDF(p,1,ep),fk);\n    d=smin(d,footDetailSDF(p,-1,ep),fk);\n  }\n  return d;}`);
+  s=rep(s,'int skinNearest(vec3 p){float best=1e9;int bi=0;\n  for(int i=0;i<NP;i++){vec4 bs=uPS[i];if(length(p-bs.xyz)-bs.w>best)continue;if(uBX[int(uPI[i].y)].w<0.04)continue;\n    float d=primD(i,p);if(d<best){best=d;bi=i;}}return bi;}',
+    `int skinNearest(vec3 p){float best=1e9;int bi=0;gExtPart=0.0;bool ext=uExt3.y>0.5;\n  for(int i=0;i<NP;i++){int bn=int(uPI[i].y);\n    if(ext&&(bn==${BI.handL}||bn==${BI.handR}||bn==${BI.footL}||bn==${BI.footR}))continue;\n    vec4 bs=uPS[i];if(length(p-bs.xyz)-bs.w>best)continue;if(uBX[bn].w<0.04)continue;\n    float d=primD(i,p);if(d<best){best=d;bi=i;}}\n  if(ext){\n    float ep,de;\n    de=handDetailSDF(p,1,ep);if(de<best){best=de;bi=44;gExtPart=ep;}\n    de=handDetailSDF(p,-1,ep);if(de<best){best=de;bi=56;gExtPart=ep;}\n    de=footDetailSDF(p,1,ep);if(de<best){best=de;bi=66;gExtPart=ep;}\n    de=footDetailSDF(p,-1,ep);if(de<best){best=de;bi=77;gExtPart=ep;}\n  }\n  return bi;}`);
+  // The six new themes normalize every attachment to the same bone morph as the body.
+  s=rep(s,'vec3 boneLocal(int b,vec3 p){return (uInv[b]*vec4(p-uBX[b].xyz,1.0)).xyz;}',
+    'vec3 boneLocal(int b,vec3 p){vec3 q=(uInv[b]*vec4(p-uBX[b].xyz,1.0)).xyz;return uTheme>=15?q*uThemeIA[b]+uThemeIB[b]:q;}');
+  s=rep(s,'float worldsMetric(){return 1.;}','float worldsMetric(){return uThemeMetric;}');
+  // Normalize headLocal into canonical head space via uHeadXform so face/hair/goggles track any head size & height
+  s=rep(s,'vec3 headLocal(vec3 p){return (uInv[HEADB]*vec4(p-uBX[HEADB].xyz,1.0)).xyz;}',
+    'vec3 headLocal(vec3 p){vec3 raw=(uInv[HEADB]*vec4(p-uBX[HEADB].xyz,1.0)).xyz;return (raw-uHeadXform.xyz)/uHeadXform.w+vec3(0.0,0.472,0.012);}');
+  // Patch deco() with custom headgear modes (hair-only, bald, Minion sprout hairs) + Minion chrome goggles & rubber strap
+  s=rep(s,
+`float deco(vec3 p,out float m){float c=uBX[HEADB].w;m=1.0;if(c<0.3)return 1.0;vec3 q=headLocal(p);
+  float bs=length(q-vec3(0.0,0.60,-0.04))-(uTheme!=0?0.44:0.27);if(bs>0.02)return bs+0.01;
+  vec3 a=vec3(abs(q.x),q.y,q.z);
+#if GODS
+  if(uTheme!=0){float part;float dh=godHead(q,m,part)*uDS;gNose=(uTheme==8||uTheme==15)?1.0:godNose(q)*uDS;return dh;}
+#endif
+  float hn=hornSeg(a,vec3(0.068,0.585,0.0),vec3(0.108,0.668,-0.018),0.028*c,0.018*c);
+  hn=min(hn,hornSeg(a,vec3(0.108,0.668,-0.018),vec3(0.118,0.744,-0.064),0.018*c,0.004));
+  float k=c;
+  float h=length((q-vec3(0.0,0.538,-0.028))/vec3(0.146,0.104,0.138))-1.0;h*=0.104;   // hair cap
+  h=smin(h,hornSeg(q,vec3(0.0,0.585,-0.07),vec3(0.0,0.715,-0.185),0.054*k,0.004),0.03);
+  h=smin(h,hornSeg(a,vec3(0.075,0.575,-0.075),vec3(0.185,0.655,-0.175),0.046*k,0.004),0.03);
+  h=smin(h,hornSeg(a,vec3(0.105,0.535,-0.030),vec3(0.205,0.565,-0.095),0.040*k,0.004),0.03);
+  h=smin(h,hornSeg(a,vec3(0.030,0.610,0.015),vec3(0.052,0.722,-0.010),0.040*k,0.004),0.03);
+  h=smin(h,hornSeg(a,vec3(0.110,0.560,0.010),vec3(0.190,0.600,0.030),0.032*k,0.004),0.025);
+  h=smin(h,hornSeg(q,vec3(0.0,0.585,0.085),vec3(-0.010,0.548,0.150),0.034*k,0.004),0.02);   // bangs
+  h=smin(h,hornSeg(a,vec3(0.058,0.580,0.080),vec3(0.088,0.540,0.140),0.030*k,0.004),0.02);
+  if(hn<h){m=1.0;return hn*uDS;}m=2.0;return h*uDS;}`,
+`float handDetailSDF(vec3 p,int side,out float part){
+  part=1.0;int b=side>0?${BI.handL}:${BI.handR};
+  float c=uBX[b].w;if(c<0.04)return 1.0;
+  float s=side>0?1.0:-1.0;
+  float hs=uExt1.x*1.12;
+  vec3 raw=(uInv[b]*vec4(p-uBX[b].xyz,1.0)).xyz;
+  vec3 h=vec3((raw.x-s*uExt2.z)*s,raw.y-uExt2.w,raw.z-uExt3.x)/hs;
+  float bs=length(h-vec3(0.0,-0.072,0.008))-0.155;
+  if(bs>0.02)return (bs+0.01)*hs*uDS;
+  int om=int(uMorph2.y+0.5);
+  float curl=clamp(uExt1.w,0.0,1.0);
+  // Automatic weapon grip curl for Pantheon held attributes (Hermes caduceus L, Zeus thunderbolt R, Thor Mjolnir R!)
+  if(om==0&&(((uTheme==4||uTheme==8||uTheme==9||uTheme==12||uTheme==17||uTheme==18||uTheme==20)&&side>0)||((uTheme==5||uTheme==7)&&side<0)))curl=max(curl,0.88);
+  // Minion 3-fingered chunky cartoon rubber glove + flared wrist cuff
+  if(om==1||uMorph2.w>0.65){
+    part=4.0;
+    float d=ellD(h,vec3(0.002,-0.044,0.002),vec3(0.028,0.044,0.042));
+    // Thumb
+    vec3 t0=vec3(-0.006,-0.036,0.034),t1=vec3(-0.016,-0.068,0.056),t2=vec3(-0.028,-0.092,0.046);
+    d=smin(d,hornSeg(h,t0,t1,0.015,0.013),0.012);
+    d=smin(d,hornSeg(h,t1,t2,0.013,0.011),0.008);
+    // 3 chunky articulated cartoon fingers
+    for(int k=0;k<3;k++){
+      float zf=(1.0-float(k))*0.028;
+      float fl=k==1?0.058:0.050;
+      vec3 f0=vec3(0.004,-0.078,zf);
+      float a1=0.18+curl*0.95,a2=a1+0.25+curl*0.85;
+      vec3 f1=f0+vec3(-sin(a1),-cos(a1),0.0)*(fl*0.54);
+      vec3 f2=f1+vec3(-sin(a2),-cos(a2),0.0)*(fl*0.48);
+      float fg=smin(hornSeg(h,f0,f1,0.0135,0.0122),hornSeg(h,f1,f2,0.0122,0.0108),0.005);
+      d=smin(d,fg,0.004);
+    }
+    // Thick flared rubber cuff ring at wrist
+    float cR=(length(vec2(h.x/0.036,h.z/0.038))-1.0)*0.036;
+    float cuff=max(cR,abs(h.y-0.004)-0.013)-0.003;
+    if(cuff<d){d=cuff;part=5.0;}
+    return d*hs*uDS;
+  }
+  // Full 5-Finger Articulated Anatomical Hand Skeleton + Muscles + Tendons!
+  float ten=clamp(uMorph2.z,0.0,2.2);
+  // Wrist carpal bridge + subtle ulnar styloid bone landmark
+  float d=hornSeg(h,vec3(-0.002,0.028,0.0),vec3(0.002,-0.018,0.0),0.032,0.029);
+  d=smin(d,ellD(h,vec3(0.015,0.005,-0.024),vec3(0.009,0.013,0.010)),0.012);
+  // Structured beveled metacarpal palm wedge (anatomical arch across knuckles!)
+  float palm=rbox(h-vec3(0.002,-0.044,0.002),vec3(0.018,0.040,0.042),0.013);
+  // Thenar (thumb base) & Hypothenar (pinky heel) palmar muscles
+  palm=smin(palm,ellD(h,vec3(-0.011,-0.042,0.028),vec3(0.020,0.033,0.023)),0.013);
+  palm=smin(palm,ellD(h,vec3(-0.009,-0.044,-0.025),vec3(0.017,0.034,0.019)),0.013);
+  d=smin(d,palm,0.014);
+  float dTen=1.0,dNail=1.0;
+  // 4 Individually Articulated Fingers (Index, Middle, Ring, Pinky) — 3 phalanges each!
+  for(int k=0;k<4;k++){
+    float zf=(k==0)?0.031:(k==1)?0.010:(k==2)?-0.011:-0.031;
+    float yk=(k==0)?-0.079:(k==1)?-0.084:(k==2)?-0.080:-0.073;
+    float xk=(k==0)?0.005:(k==1)?0.007:(k==2)?0.005:0.001; // natural transverse metacarpal arch!
+    float fl=(k==0)?0.068:(k==1)?0.076:(k==2)?0.068:0.054;
+    float fr=(k==0)?0.0102:(k==1)?0.0106:(k==2)?0.0097:0.0085;
+    float splay=(1.5-float(k))*0.062*(1.0-curl);
+    float fCurl=curl*(0.90+0.07*float(k)); // natural cascading finger curl (pinky curls slightly tighter)
+    float a1=0.14+fCurl*1.22;
+    float a2=a1+0.24+fCurl*1.26;
+    float a3=a2+0.16+fCurl*0.62;
+    vec3 p0=vec3(xk,yk,zf);
+    vec3 p1=p0+vec3(-sin(a1),-cos(a1),splay)*(fl*0.46);
+    vec3 p2=p1+vec3(-sin(a2),-cos(a2),splay*0.5)*(fl*0.31);
+    vec3 p3=p2+vec3(-sin(a3),-cos(a3),0.0)*(fl*0.24);
+    float fg=hornSeg(h,p0,p1,fr*1.08,fr*0.94);
+    fg=smin(fg,hornSeg(h,p1,p2,fr*0.95,fr*0.82),0.0028);
+    fg=smin(fg,hornSeg(h,p2,p3,fr*0.83,fr*0.68),0.0024);
+    // Subtle PIP knuckle joint articulation
+    fg=smin(fg,length(h-p1)-fr*0.94,0.0026);
+    d=smin(d,fg,0.0028);
+    // Anatomical MCP knuckle head (recessed cleanly into dorsum) & taut dorsal extensor tendon cord
+    float kn=ellD(h,p0+vec3(0.005,0.002,0.0),vec3(fr*0.72,fr*0.88,fr*0.76)*(0.88+0.10*min(ten,1.6)));
+    float tc=hornSeg(h,vec3(0.014,-0.008,zf*0.38),p0+vec3(0.006,0.003,0.0),0.0022*(0.45+0.55*min(ten,1.6)),0.0028*(0.45+0.55*min(ten,1.6)));
+    dTen=min(dTen,min(kn,tc));
+    // Subtle fingertip nail plate on dorsal side of distal phalanx
+    vec3 nPos=mix(p2,p3,0.62)+vec3(cos(a3)*fr*0.58,-sin(a3)*fr*0.58,0.0);
+    dNail=min(dNail,length(h-nPos)-fr*0.48);
+  }
+  // Articulated Opposable Thumb — wraps cleanly across curled index & middle phalanges when making a fist!
+  float tFist=smoothstep(0.35,0.95,curl);
+  vec3 t0=vec3(-0.006,-0.032,0.034);
+  vec3 t1=mix(vec3(-0.015,-0.064,0.056),vec3(-0.024,-0.066,0.044),tFist);
+  vec3 t2=mix(t1+vec3(-0.018,-0.032,0.014),vec3(-0.036,-0.088,0.006),tFist);
+  float th=smin(hornSeg(h,t0,t1,0.0142,0.0122),hornSeg(h,t1,t2,0.0122,0.0098),0.004);
+  d=smin(d,th,0.006);
+  dNail=min(dNail,length(h-(mix(t1,t2,0.68)+vec3(0.004,0.002,0.006*(1.0-0.6*tFist))))-0.0052);
+  // Union tendons smoothly into dorsum of hand
+  if(dTen<d+0.007){
+    if(dTen<d+0.0012)part=3.0;
+    d=smin(d,dTen,0.0065);
+  }
+  if(dNail<d+0.0010&&dNail<0.0022)part=2.0;
+  // Oni martial-arts linen palm/wrist wrap (overlapping forearm cleanly, leaving all 5 sculpted purple fingers & thumb free!)
+  if(om==0&&uTheme==0){
+    float wShell=max(abs(d-0.0020)-0.0024,max(h.y-0.036,-0.070-h.y));
+    if(wShell<d){d=wShell;part=6.0;}
+  }else if(om==0&&uTheme==7){
+    // Thor's Jarngreipr articulated 5-finger iron gauntlets
+    part=7.0;
+  }
+  return d*hs*uDS;
+}
+float footDetailSDF(vec3 p,int side,out float part){
+  part=1.0;int b=side>0?${BI.footL}:${BI.footR};
+  float c=uBX[b].w;if(c<0.04)return 1.0;
+  float s=side>0?1.0:-1.0;
+  float fs=uExt1.y;
+  vec3 raw=(uInv[b]*vec4(p-uBX[b].xyz,1.0)).xyz;
+  vec3 f=vec3((raw.x-s*uExt1.z)*s,raw.y-uExt2.x,raw.z-uExt2.y)/fs;
+  float bs=length(f-vec3(0.010,-0.015,0.055))-0.22;
+  if(bs>0.02)return (bs+0.01)*fs*uDS;
+  int om=int(uMorph2.y+0.5);
+  // Natural anatomical outward toe-splay (~10 deg athletic stance on bare feet, sneakers & sandals!)
+  if(om!=1){
+    float ang=-0.17;float ca=cos(ang),sa=sin(ang);
+    f.xz=mat2(ca,-sa,sa,ca)*f.xz;
+  }
+  // 1. REAL 3D SCULPTED CHUNKY ATHLETIC SNEAKERS (oMod == 4 — Chibi Bodybuilder reference!)
+  if(om==4){
+    // Wide, grounded chunky athletic midsole & rubber outsole resting flush on f.y = -0.055 (FLOORY!)
+    float fw=mix(0.052,0.066,smoothstep(-0.03,0.09,f.z))*mix(1.0,0.80,smoothstep(0.12,0.185,f.z));
+    float sole=rbox(f-vec3(0.002,-0.040,0.058),vec3(fw,0.016,0.122),0.011);
+    // Midsole sculpted bevel groove & heel wedge contour
+    sole+=0.0022*smoothstep(0.005,0.0,abs(f.y+0.045));
+    // Rounded rubber toe bumper wrapping cleanly up the front nose
+    float bump=ellD(f,vec3(0.002,-0.034,0.164),vec3(0.052,0.023,0.026));
+    sole=smin(sole,bump,0.009);
+    sole=max(sole,-0.055-f.y);
+    // Structured rounded leather sneaker upper + wide bulbous toe box + padded ankle collar
+    float up=ellD(f,vec3(0.002,-0.010,0.046),vec3(0.052,0.042,0.096));
+    up=smin(up,ellD(f,vec3(0.002,-0.019,0.126),vec3(0.054,0.031,0.054)),0.016);
+    // Curved padded ankle collar centered around ankle shaft f.z = 0 (rises at heel counter, dips at ankle sides!)
+    float collarY=0.015-0.016*smoothstep(-0.02,0.04,f.z)+0.016*smoothstep(-0.01,-0.048,f.z);
+    up=smin(up,hornSeg(f,vec3(0.0,collarY,-0.004),vec3(0.0,-0.030,-0.004),0.044,0.050),0.014);
+    // Soft rolled collar lip torus hugging the ankle
+    float cLip=length(vec2(length(f.xz-vec2(0.0,-0.004))-0.041,f.y-(collarY+0.004)))-0.009;
+    up=smin(up,cLip,0.006);
+    up=max(up,f.y-(collarY+0.014));
+    // Sculpted raised puffy sneaker tongue at front of ankle!
+    float tng=hornSeg(f,vec3(0.002,0.000,0.058),vec3(0.002,0.040,0.038),0.029,0.022);
+    tng=max(tng,abs(f.x-0.002)-0.027);
+    // 4 pairs of REAL 3D raised criss-cross shoelace cords sitting proudly on top of the vamp + top bow!
+    float lace=1.0;
+    for(int k=0;k<4;k++){
+      float fk=float(k)/3.0;
+      float zl=mix(0.052,0.118,fk);
+      float yl=mix(0.028,0.007,fk);
+      float xl=mix(0.027,0.032,fk);
+      lace=min(lace,hornSeg(f,vec3(-xl,yl,zl),vec3(xl,yl-0.003,zl+0.014),0.0048,0.0048));
+      lace=min(lace,hornSeg(f,vec3(xl,yl,zl),vec3(-xl,yl-0.003,zl+0.014),0.0048,0.0048));
+    }
+    // Cute 3D knotted lace bow at top of tongue
+    vec3 bowC=vec3(0.002,0.034,0.052);
+    lace=min(lace,ellD(f,bowC+vec3(0.021,0.002,0.005),vec3(0.017,0.0068,0.0068)));
+    lace=min(lace,ellD(f,bowC+vec3(-0.021,0.002,0.005),vec3(0.017,0.0068,0.0068)));
+    // Combine sneaker parts & tag exact sub-part ID for crisp material shading!
+    float d=sole;part=10.0;
+    if(up<d){d=up;part=11.0;}
+    if(tng<d){d=tng;part=12.0;}
+    if(lace<d){d=lace;part=13.0;}
+    return d*fs*uDS;
+  }
+  // 2. REAL 3D CHUNKY MINION BLACK WORK BOOTS (oMod == 1)
+  if(om==1){
+    float sole=rbox(f-vec3(0.0,-0.041,0.052),vec3(0.054,0.014,0.106),0.009);
+    // Arch heel notch in sole
+    sole=max(sole,-rbox(f-vec3(0.0,-0.052,0.014),vec3(0.064,0.008,0.022),0.004));
+    sole=max(sole,-0.055-f.y);
+    float bt=ellD(f,vec3(0.0,-0.013,0.078),vec3(0.052,0.038,0.072));
+    bt=smin(bt,hornSeg(f,vec3(0.0,-0.026,0.0),vec3(0.0,0.026,0.0),0.046,0.043),0.016);
+    float cuff=length(vec2(length(f.xz)-0.044,f.y-0.024))-0.008;
+    bt=smin(bt,cuff,0.005);
+    if(sole<bt){part=10.0;return sole*fs*uDS;}
+    part=14.0;return bt*fs*uDS;
+  }
+  // 2b. REAL 3D WOODLAND SMOKED-HIDE MOCCASINS (uTheme==3) & THOR VIKING LEATHER BOOTS (uTheme==7) when om==0!
+  if(om==0&&(uTheme==3||uTheme==7)){
+    float fw=mix(0.044,0.054,smoothstep(-0.03,0.09,f.z))*mix(1.0,0.78,smoothstep(0.11,0.165,f.z));
+    float sole=rbox(f-vec3(0.001,-0.047,0.054),vec3(fw,0.009,0.112),0.007);
+    sole=max(sole,-0.055-f.y);
+    float up=ellD(f,vec3(0.001,-0.020,0.050),vec3(0.047,0.033,0.092));
+    up=smin(up,ellD(f,vec3(0.001,-0.026,0.116),vec3(0.046,0.024,0.046)),0.016);
+    up=smin(up,hornSeg(f,vec3(0.0,0.032,-0.002),vec3(0.0,-0.028,-0.002),0.039,0.044),0.014);
+    if(uTheme==3){
+      // Folded soft suede moccasin cuff rim around ankle
+      float cuff=length(vec2(length(f.xz)-0.040,f.y-0.020))-0.007;
+      up=smin(up,cuff,0.006);
+    }else{
+      // Turned leather Viking boot collar + subtle toe cap seam
+      float cuff=length(vec2(length(f.xz)-0.042,f.y-0.028))-0.0075;
+      up=smin(up,cuff,0.005);
+    }
+    up=max(up,-0.055-f.y);
+    float d=smin(sole,up,0.006);
+    part=(sole<up-0.002&&uTheme==7)?10.0:19.0;
+    return d*fs*uDS;
+  }
+  // 3. FULL ANATOMICAL 5-TOE BARE FOOT (Ankle malleoli, Achilles, Calcaneus, Medial Arch, Instep, 5 Toes & Tendons!)
+  float ten=clamp(uMorph2.z,0.0,2.2);
+  // Ankle shaft centered on f.z = 0 + sculpted vertical-oval inner (higher) & outer (lower) malleoli + Achilles cord
+  float d=hornSeg(f,vec3(0.0,0.048,0.0),vec3(0.0,-0.025,-0.004),0.035,0.038);
+  float mal=min(ellD(f,vec3(-0.029,0.011,0.003),vec3(0.011,0.016,0.013)),ellD(f,vec3(0.030,0.002,-0.005),vec3(0.011,0.015,0.013)));
+  float ach=hornSeg(f,vec3(0.0,0.058,-0.026),vec3(0.0,-0.028,-0.040),0.011*(0.65+0.35*min(ten,1.6)),0.017);
+  // Calcaneus heel + sloped tarsal instep bridge + wide forefoot metatarsal ball
+  float heel=ellD(f,vec3(0.0,-0.031,-0.032),vec3(0.036,0.024,0.038));
+  float instep=hornSeg(f,vec3(-0.002,-0.012,0.010),vec3(0.001,-0.033,0.088),0.040,0.038);
+  float ball=ellD(f,vec3(0.002,-0.035,0.086),vec3(0.048,0.021,0.038));
+  float body=smin(d,heel,0.016);
+  body=smin(body,instep,0.018);
+  body=smin(body,ball,0.016);
+  // Carve genuine concave medial plantar arch underneath the inner midfoot!
+  float archCut=ellD(f,vec3(-0.038,-0.060,0.028),vec3(0.038,0.019,0.040));
+  body=max(body,-archCut);
+  // Flatten plantar sole flush at f.y = -0.055 (FLOORY!)
+  body=max(body,-0.055-f.y);
+  // 5 INDIVIDUAL ARTICULATED GROUNDED TOES (tightly packed along natural anatomical cascade!)
+  float dNail=1.0,dTen=min(mal,ach);
+  for(int k=0;k<5;k++){
+    float tx=(k==0)?-0.028:(k==1)?-0.0085:(k==2)?0.0075:(k==3)?0.022:0.035;
+    float tz0=(k==0)?0.106:(k==1)?0.109:(k==2)?0.105:(k==3)?0.098:0.089;
+    float tlen=(k==0)?0.042:(k==1)?0.040:(k==2)?0.034:(k==3)?0.027:0.021;
+    float tr=(k==0)?0.0148:(k==1)?0.0102:(k==2)?0.0092:(k==3)?0.0084:0.0076;
+    vec3 a0=vec3(tx,-0.042,tz0);
+    vec3 a1=vec3(tx,-0.045,tz0+tlen*0.56);
+    vec3 a2=vec3(tx,-0.046,tz0+tlen);
+    float toe=smin(hornSeg(f,a0,a1,tr*1.06,tr*0.92),hornSeg(f,a1,a2,tr*0.93,tr*0.86),0.003);
+    toe=max(toe,-0.055-f.y);
+    body=smin(body,toe,0.0026);
+    // Dorsal extensor tendon fanning across bridge of foot to each toe
+    dTen=min(dTen,hornSeg(f,vec3(tx*0.32,-0.002,0.018),vec3(tx,-0.030,tz0),0.0028*(0.45+0.55*min(ten,1.6)),0.0024*(0.45+0.55*min(ten,1.6))));
+    // Subtle flat toenail plate
+    dNail=min(dNail,ellD(f,vec3(tx,-0.045+tr*0.76,tz0+tlen*0.80),vec3(tr*0.52,tr*0.24,tr*0.52)));
+  }
+  if(dTen<body+0.009){
+    if(dTen<body+0.0010)part=3.0;
+    body=smin(body,dTen,0.0085);
+  }
+  if(dNail<body+0.0010&&dNail<0.0020)part=2.0;
+  // 4. REAL 3D OLYMPIAN GOLDEN SANDALS (oMod==5) & PANTHEON GREEK LEATHER SANDALS (oMod==0, Hermes/Zeus/Athena!)
+  bool greekSan=(om==0&&(uTheme==4||uTheme==5||uTheme==6));
+  if(om==5||greekSan){
+    // Anatomically contoured sole (narrow heel -> arched waist -> rounded wide forefoot!)
+    float sHeel=ellD(f,vec3(0.0,-0.051,-0.016),vec3(0.042,0.007,0.054));
+    float sMid=rbox(f-vec3(0.002,-0.051,0.046),vec3(0.040,0.006,0.052),0.006);
+    float sFore=ellD(f,vec3(0.003,-0.051,0.106),vec3(0.055,0.007,0.058));
+    float sSole=smin(smin(sHeel,sMid,0.018),sFore,0.018);
+    sSole=max(sSole,-0.055-f.y);
+    sSole=max(sSole,f.y+0.045);
+    // Raised big-toe ring + form-fitting 3D shell straps hugging the exact instep contour + ankle ring!
+    float rRing=(length((f.xy-vec2(-0.028,-0.042))/vec2(0.0175,0.0145))-1.0)*0.015;
+    float st=length(vec2(rRing,f.z-0.122))-0.0040;
+    float shell=abs(body-0.0028)-0.0030;
+    // Forefoot vamp strap wrapping over the metatarsal arch
+    float bFore=max(abs(f.z-0.084)-0.0085,-0.047-f.y);
+    // Crisscross diagonal gladiator straps over the instep
+    float bX=max(min(abs((f.z-0.048)-f.x*0.75),abs((f.z-0.048)+f.x*0.75))-0.0058,max(-0.047-f.y,max(0.014-f.z,f.z-0.086)));
+    // Center T-strap running from vamp band up to ankle cuff
+    float bT=max(abs(f.x-0.001)-0.0058,max(-0.008-f.y,max(0.016-f.z,f.z-0.086)));
+    st=min(st,max(shell,min(bFore,min(bX,bT))));
+    // Raised medallion boss at X-strap intersection + ankle cuff band
+    st=min(st,length(f-vec3(0.001,0.020,0.050))-0.0105);
+    st=min(st,length(vec2(length(f.xz)-0.042,f.y-0.018))-0.0062);
+    if(sSole<body){body=sSole;part=greekSan?17.0:15.0;}
+    if(st<body){body=st;part=greekSan?18.0:16.0;}
+  }
+  return body*fs*uDS;
+}
+float minionGoggle(vec3 q,out float gm){
+  float es=clamp(uMorph1.y,0.5,1.8);bool cyc=uMorph1.x>3.5;
+  vec3 a=vec3(abs(q.x),q.y,q.z);float gy=cyc?0.482:0.476;
+  vec2 sxz=(q.xz-vec2(0.0,0.012))/vec2(0.141,0.138);
+  float sr=(length(sxz)-1.0)*0.139;
+  float strap=max(max(abs(sr)-0.0065,abs(q.y-gy)-0.021),q.z-0.118)-0.002;
+  float rim=1.0;float dep=0.026*clamp(es,0.7,1.3);
+  if(cyc){
+    float R=0.068*es,r=length(q.xy-vec2(0.0,gy));
+    rim=max(abs(r-R)-0.0105*es,abs(q.z-0.142)-dep)-0.003;
+    rim=min(rim,rbox(a-vec3(0.140,gy,0.086),vec3(0.011,0.024,0.016),0.004));
+  }else{
+    float sep=0.052*clamp(es,0.72,1.25),R=0.048*es;
+    float r=length(a.xy-vec2(sep,gy));
+    rim=max(abs(r-R)-0.0085*es,abs(q.z-0.140)-dep)-0.0025;
+    rim=min(rim,rbox(q-vec3(0.0,gy,0.148),vec3(0.013,0.011,0.013),0.003));
+    rim=min(rim,rbox(a-vec3(0.140,gy,0.086),vec3(0.011,0.024,0.016),0.004));
+  }
+  if(rim<strap){gm=4.0;return rim;}gm=5.0;return strap;
+}
+float sproutHair(vec3 q){
+  vec3 a=vec3(abs(q.x),q.y,q.z);
+  float d=hornSeg(q,vec3(0.0,0.605,0.012),vec3(0.006,0.692,0.004),0.0048,0.0018);
+  d=min(d,hornSeg(a,vec3(0.018,0.602,0.018),vec3(0.064,0.676,0.026),0.0044,0.0016));
+  d=min(d,hornSeg(a,vec3(0.032,0.594,-0.008),vec3(0.088,0.652,-0.034),0.0042,0.0015));
+  d=min(d,hornSeg(a,vec3(0.012,0.600,-0.024),vec3(0.036,0.674,-0.062),0.0040,0.0015));
+  return d;
+}
+float humanHair(vec3 q){
+  vec3 a=vec3(abs(q.x),q.y,q.z);
+  // Natural sculpted modern athletic haircut (full crown, swept side-parted wave, natural temple tapers — NO bowl cut!)
+  float h=ellD(q,vec3(0.0,0.556,-0.022),vec3(0.148,0.104,0.148));
+  h=smin(h,ellD(q,vec3(0.0,0.486,-0.072),vec3(0.132,0.096,0.100)),0.032);
+  // Natural swept side-parted front wave arching cleanly UP off the brow
+  h=smin(h,hornSeg(q,vec3(-0.084,0.576,0.044),vec3(0.076,0.614,0.088),0.040,0.032),0.024);
+  h=smin(h,hornSeg(q,vec3(0.015,0.606,0.076),vec3(0.118,0.556,0.056),0.034,0.016),0.020);
+  h=smin(h,hornSeg(q,vec3(-0.080,0.574,0.050),vec3(-0.122,0.526,0.046),0.028,0.014),0.018);
+  // Clean tapered temple hair & short sideburns framing the ears
+  h=smin(h,hornSeg(a,vec3(0.116,0.532,0.026),vec3(0.122,0.458,0.008),0.024,0.012),0.018);
+  // Carve only the smooth face & forehead opening so hair frames temples naturally (no bowl slice!)
+  float faceMask=ellD(q,vec3(0.0,0.450,0.088),vec3(0.110,0.102,0.098));
+  h=max(h,-faceMask);
+  h+=0.0005*sin(atan(q.x,q.z+0.02)*48.0+q.y*22.0);
+  return h;
+}
+float chibiFluffyHair(vec3 q){
+  vec3 a=vec3(abs(q.x),q.y,q.z);
+  // Plush full-coverage chibi anime hair cap wrapping crown, back, and sides cleanly!
+  float h=ellD(q,vec3(0.0,0.562,-0.018),vec3(0.160,0.112,0.158));
+  h=smin(h,ellD(q,vec3(0.0,0.486,-0.068),vec3(0.144,0.100,0.110)),0.032);
+  // Feathered layered bangs framing forehead RIGHT ABOVE eyebrows so sparkling eyes & brows shine clearly!
+  h=smin(h,hornSeg(q,vec3(-0.010,0.602,0.092),vec3(-0.028,0.528,0.148),0.028,0.006),0.016);
+  h=smin(h,hornSeg(q,vec3(0.022,0.604,0.092),vec3(0.044,0.530,0.146),0.027,0.006),0.016);
+  h=smin(h,hornSeg(q,vec3(-0.056,0.596,0.084),vec3(-0.090,0.520,0.132),0.028,0.006),0.016);
+  h=smin(h,hornSeg(q,vec3(0.062,0.596,0.082),vec3(0.096,0.520,0.128),0.028,0.006),0.016);
+  // Soft temple sideburns framing cheeks in front of ears
+  h=smin(h,hornSeg(a,vec3(0.110,0.558,0.052),vec3(0.142,0.466,0.064),0.027,0.008),0.018);
+  h=smin(h,hornSeg(a,vec3(0.128,0.556,0.002),vec3(0.178,0.520,-0.026),0.030,0.008),0.020);
+  // Energetic fluffy windswept crown tufts (like the blond chibi ref!)
+  h=smin(h,hornSeg(q,vec3(-0.008,0.622,0.016),vec3(0.020,0.708,0.034),0.036,0.007),0.022);
+  h=smin(h,hornSeg(q,vec3(0.046,0.618,0.022),vec3(0.110,0.696,0.030),0.033,0.007),0.022);
+  h=smin(h,hornSeg(q,vec3(-0.056,0.616,0.014),vec3(-0.120,0.690,0.018),0.033,0.007),0.022);
+  h=smin(h,hornSeg(a,vec3(0.090,0.604,-0.036),vec3(0.174,0.654,-0.076),0.034,0.007),0.022);
+  h=smin(h,hornSeg(q,vec3(0.0,0.606,-0.062),vec3(0.0,0.674,-0.150),0.040,0.008),0.024);
+  h+=0.0005*sin(atan(q.x,q.z+0.02)*36.0+q.y*18.0);
+  return h;
+}
+float godLaurelMane(vec3 q,out float m){
+  vec3 a=vec3(abs(q.x),q.y,q.z);
+  // Sleek, lush sweeping heroic deity mane (full crown + curved forehead fringe + layered waves!)
+  float h=ellD(q,vec3(0.0,0.558,-0.026),vec3(0.156,0.112,0.154));
+  h=smin(h,ellD(q,vec3(0.0,0.468,-0.082),vec3(0.144,0.124,0.106)),0.034);
+  // Flowing parted forehead locks framing the brow & temples
+  h=smin(h,hornSeg(q,vec3(-0.008,0.594,0.092),vec3(-0.068,0.526,0.132),0.030,0.009),0.018);
+  h=smin(h,hornSeg(q,vec3(0.012,0.596,0.092),vec3(0.072,0.526,0.130),0.030,0.009),0.018);
+  // Layered sweeping side locks behind ears down to neck
+  h=smin(h,hornSeg(a,vec3(0.112,0.548,0.028),vec3(0.146,0.442,-0.018),0.032,0.014),0.022);
+  h=smin(h,hornSeg(a,vec3(0.118,0.520,-0.030),vec3(0.152,0.388,-0.068),0.036,0.016),0.024);
+  h=smin(h,hornSeg(a,vec3(0.062,0.478,-0.102),vec3(0.094,0.348,-0.118),0.038,0.016),0.024);
+  h+=0.0008*sin(atan(q.x,q.z+0.02)*38.0+q.y*24.0);
+  float wr=wreathD(q);
+  if(wr<h){m=1.0;return wr;}m=2.0;return h;
+}
+float solarDiademHair(vec3 q,out float m){
+  vec3 a=vec3(abs(q.x),q.y,q.z);
+  // Regal swept-back celestial hair (sleek, aerodynamic, angelic locks + delicate winged diadem!)
+  float h=ellD(q,vec3(0.0,0.560,-0.030),vec3(0.150,0.108,0.152));
+  h=smin(h,ellD(q,vec3(0.0,0.472,-0.088),vec3(0.136,0.118,0.102)),0.032);
+  // Swept-back windswept crown waves
+  h=smin(h,hornSeg(q,vec3(0.0,0.614,0.064),vec3(0.0,0.632,-0.125),0.044,0.024),0.026);
+  h=smin(h,hornSeg(a,vec3(0.064,0.602,0.058),vec3(0.128,0.592,-0.105),0.036,0.016),0.024);
+  // Delicate face-framing temple locks curving smoothly behind ears
+  h=smin(h,hornSeg(a,vec3(0.092,0.564,0.072),vec3(0.136,0.448,0.022),0.024,0.009),0.018);
+  h=smin(h,hornSeg(a,vec3(0.112,0.520,-0.026),vec3(0.148,0.402,-0.096),0.030,0.012),0.022);
+  h+=0.0007*sin(atan(q.x,q.z+0.02)*44.0+q.y*20.0);
+  // Sleek celestial circlet + slender central star crest
+  vec2 cq=vec2(length(vec2(q.x,q.z+0.012))-0.150,q.y-0.568+0.014*(q.z+0.012)/0.15);
+  float cr=length(max(abs(cq)-vec2(0.0025,0.007),0.0))-0.0025;
+  cr=min(cr,hornSeg(q,vec3(0.0,0.556,0.140),vec3(0.0,0.642,0.148),0.014,0.0025));
+  cr=min(cr,hornSeg(a,vec3(0.024,0.562,0.136),vec3(0.068,0.620,0.132),0.010,0.0025));
+  if(cr<h){m=1.0;return cr;}m=2.0;return h;
+}
+float divineAura(vec3 p,out float m){
+  m=6.0;int au=int(uMorph3.x+0.5);if(au==0)return 1.0;
+  float hs=uHeadXform.w;
+  if(au==1){
+    // Solar Halo + 12 sunbeams + 4 orbiting celestial spheres (behind head)
+    vec3 q=headLocal(p)-vec3(0.0,0.535,-0.155);
+    float bs=length(q)-0.36;if(bs>0.02)return (bs+0.01)*hs*uDS;
+    float ang=uTime*0.65,ca=cos(ang),sa=sin(ang);
+    vec2 rq=mat2(ca,-sa,sa,ca)*q.xy;
+    float r=length(rq);
+    float ring=length(vec2(r-0.235,q.z))-0.011;
+    ring=min(ring,length(vec2(r-0.175,q.z))-0.0065);
+    // 12 radial sunbeams using polar sector fold
+    float a12=atan(rq.y,rq.x);float sec=6.283185/12.0;
+    float fa=mod(a12+sec*0.5,sec)-sec*0.5;
+    vec3 sp=vec3(r*cos(fa),r*sin(fa),q.z);
+    float ray=hornSeg(sp,vec3(0.175,0.0,0.0),vec3(0.325,0.0,0.0),0.013,0.0025);
+    // 4 orbiting celestial beads
+    float a4=atan(q.y,q.x)-uTime*1.2;float sec4=1.570796;
+    float fa4=mod(a4+sec4*0.5,sec4)-sec4*0.5;
+    vec3 op=vec3(r*cos(fa4),r*sin(fa4),q.z);
+    float orb=length(op-vec3(0.285,0.0,0.025))-0.019;
+    return min(ring,min(ray,orb))*hs*uDS;
+  }
+  if(au==2){
+    // Majestic Cohesive Sculpted Seraphim Angel Wings (lush overlapping feathered blades — zero skinny sticks!)
+    vec3 cq=boneLocal(${BI.chest},p);
+    float wy=mix(uLand1.z,uLand1.w,0.68);
+    vec3 w=vec3(abs(cq.x),cq.y-wy,cq.z+0.115);
+    float bs=length(w-vec3(0.36,0.06,-0.12))-0.72;if(bs>0.02)return (bs+0.01)*uDS;
+    float fl=0.05*sin(uTime*2.8);float cf=cos(fl),sf=sin(fl);
+    w.xz=mat2(cf,-sf,sf,cf)*w.xz;
+    vec3 wf=vec3(w.x,w.y,w.z*1.85);
+    // Grand sweeping leading wing-arch + full sculpted wing-blade mantle
+    float d=hornSeg(wf,vec3(0.05,0.02,0.0),vec3(0.24,0.26,-0.08),0.048,0.042);
+    d=smin(d,hornSeg(wf,vec3(0.24,0.26,-0.08),vec3(0.50,0.34,-0.18),0.042,0.024),0.038);
+    // 8 lush, WIDE, closely-overlapping primary feathers blending into a solid sculpted angel wing silhouette!
+    for(int k=0;k<8;k++){
+      float fk=float(k)/7.0;
+      vec3 root=mix(vec3(0.10,0.06,-0.03),vec3(0.47,0.31,-0.17),fk);
+      vec3 tip=root+vec3(mix(0.06,0.22,fk),mix(-0.40,-0.12,pow(fk,1.15)),mix(-0.04,-0.14,fk));
+      float fe=hornSeg(wf,root,tip,mix(0.056,0.040,fk),mix(0.018,0.012,fk));
+      d=smin(d,fe,0.034);
+    }
+    // 5 plush inner covert feathers filling the shoulder arch
+    for(int k=0;k<5;k++){
+      float fk=float(k)/4.0;
+      vec3 root=mix(vec3(0.08,-0.01,-0.02),vec3(0.34,0.16,-0.12),fk);
+      vec3 tip=root+vec3(mix(0.05,0.14,fk),mix(-0.30,-0.22,fk),mix(-0.02,-0.08,fk));
+      d=smin(d,hornSeg(wf,root,tip,0.044,0.018),0.026);
+    }
+    d+=0.0014*sin(w.x*68.0-w.y*48.0);
+    m=7.0;return d*0.54*uDS;
+  }
+  if(au==3){
+    // Storm Lightning Crown + crackling floating thunder arcs
+    vec3 q=headLocal(p);
+    float bs=length(q-vec3(0.0,0.62,0.0))-0.40;if(bs>0.02)return (bs+0.01)*hs*uDS;
+    float bob=0.012*sin(uTime*4.5);
+    vec3 cq=q-vec3(0.0,0.665+bob,0.0);
+    float r=length(cq.xz);float ang=atan(cq.x,cq.z)+uTime*0.4;
+    float ring=length(vec2(r-0.165,cq.y))-0.010;
+    float sec=6.283185/7.0;float fa=mod(ang+sec*0.5,sec)-sec*0.5;
+    vec3 sp=vec3(r*sin(fa),cq.y,r*cos(fa));
+    float spire=hornSeg(sp,vec3(0.0,0.0,0.165),vec3(0.0,0.095,0.185),0.015,0.0025);
+    // Crackling temple thunderbolts
+    vec3 a=vec3(abs(q.x),q.y-0.54-bob,q.z);
+    float b1=hornSeg(a,vec3(0.19,0.09,0.02),vec3(0.24,0.02,-0.02),0.010,0.007);
+    b1=min(b1,hornSeg(a,vec3(0.24,0.02,-0.02),vec3(0.20,-0.03,0.01),0.008,0.006));
+    b1=min(b1,hornSeg(a,vec3(0.20,-0.03,0.01),vec3(0.26,-0.12,-0.03),0.007,0.002));
+    return min(min(ring,spire),b1)*hs*uDS;
+  }
+  if(au==4){
+    // Raijin Celestial Chakram Ring + 8 glowing floating divine drums/orbs behind shoulders!
+    vec3 cq=boneLocal(${BI.chest},p);
+    float wy=mix(uLand1.z,uLand1.w,0.92);
+    vec3 w=cq-vec3(0.0,wy,-0.155);
+    float bs=length(w)-0.52;if(bs>0.02)return (bs+0.01)*uDS;
+    float ang=uTime*0.55,ca=cos(ang),sa=sin(ang);
+    vec2 rw=mat2(ca,-sa,sa,ca)*w.xy;
+    float r=length(rw);
+    float ring=length(vec2(r-0.36,w.z))-0.013;
+    float a8=atan(rw.y,rw.x);float sec=6.283185/8.0;
+    float fa=mod(a8+sec*0.5,sec)-sec*0.5;
+    vec3 op=vec3(r*cos(fa),r*sin(fa),w.z);
+    float drum=ellD(op,vec3(0.36,0.0,0.012),vec3(0.044,0.044,0.026));
+    float rim=length(vec2(length(op.xy-vec2(0.36,0.0))-0.044,op.z-0.012))-0.007;
+    return min(ring,min(drum,rim))*uDS;
+  }
+  if(au==5){
+    // Sweeping Majestic God Ram Horns + Glowing Floating Crown Ring
+    vec3 q=headLocal(p);
+    float bs=length(q-vec3(0.0,0.60,-0.02))-0.44;if(bs>0.02)return (bs+0.01)*hs*uDS;
+    vec3 a=vec3(abs(q.x),q.y,q.z);
+    float h=hornSeg(a,vec3(0.092,0.565,0.012),vec3(0.185,0.618,-0.032),0.034,0.026);
+    h=smin(h,hornSeg(a,vec3(0.185,0.618,-0.032),vec3(0.258,0.545,-0.065),0.026,0.018),0.02);
+    h=smin(h,hornSeg(a,vec3(0.258,0.545,-0.065),vec3(0.285,0.665,-0.015),0.018,0.005),0.02);
+    h+=0.0022*sin(a.x*160.0+a.y*80.0);
+    float halo=length(vec2(length(q.xz)-0.135,q.y-0.725-0.01*sin(uTime*3.5)))-0.009;
+    return min(h*0.9,halo)*hs*uDS;
+  }
+  // au == 6: Pure Smooth Analytical Flowing Celestial Silk Sash (Hagoromo) — zero joints, silky S-curve!
+  vec3 cq=boneLocal(${BI.chest},p);
+  float wy=mix(uLand1.z,uLand1.w,0.82);
+  vec3 w=vec3(abs(cq.x),cq.y-wy,cq.z+0.12);
+  float bs=length(w-vec3(0.24,-0.04,-0.02))-0.62;if(bs>0.02)return (bs+0.01)*uDS;
+  float wv=0.016*sin(uTime*2.4+w.y*6.5);
+  // Top continuous semicircular halo-arch behind head (y >= 0.14) smoothly joined to flowing side ribbon (y < 0.14)
+  float rArch=length(vec2(w.x,max(0.0,w.y-0.14)));
+  float topArc=max(abs(rArch-0.295)-0.022,max(0.14-w.y,abs(w.z+0.06-wv)-0.008));
+  float tS=clamp((0.14-w.y)/0.56,0.0,1.0);
+  float sx=0.295+0.048*sin(tS*4.6);
+  float sz=-0.06+0.10*sin(tS*2.4)+wv;
+  float sw=mix(0.023,0.006,pow(tS,1.6));
+  float sideRib=max(abs(w.x-sx)-sw,max(abs(w.z-sz)-0.007,max(w.y-0.145,-0.44-w.y)));
+  float d=smin(topArc,sideRib,0.018)-0.0025;
+  m=7.0;return d*0.65*uDS;
+}
+float deco(vec3 p,out float m){float c=uBX[HEADB].w;m=1.0;if(c<0.3)return 1.0;vec3 q=headLocal(p);
+  float hs=uHeadXform.w;
+  float bs=length(q-vec3(0.0,0.56,-0.02))-0.52;
+  vec3 a=vec3(abs(q.x),q.y,q.z);
+  int eSty=int(uMorph1.x+0.5),dMod=int(uMorph1.w+0.5);
+  bool wantNose=(eSty==1)||(eSty==0&&uTheme!=0&&uTheme!=8&&uTheme!=15);
+  gNose=(bs<0.02&&wantNose)?godNose(q)*hs*uDS:1.0;
+  float dh=1.0;
+  if(bs<0.02){
+    if(dMod==0){
+      if(uTheme!=0){float part;dh=godHead(q,m,part);}
+      else{
+        float hn=hornSeg(a,vec3(0.068,0.585,0.0),vec3(0.108,0.668,-0.018),0.028*c,0.018*c);
+        hn=min(hn,hornSeg(a,vec3(0.108,0.668,-0.018),vec3(0.118,0.744,-0.064),0.018*c,0.004));
+        float k=c;
+        float h=length((q-vec3(0.0,0.538,-0.028))/vec3(0.146,0.104,0.138))-1.0;h*=0.104;
+        h=smin(h,hornSeg(q,vec3(0.0,0.585,-0.07),vec3(0.0,0.715,-0.185),0.054*k,0.004),0.03);
+        h=smin(h,hornSeg(a,vec3(0.075,0.575,-0.075),vec3(0.185,0.655,-0.175),0.046*k,0.004),0.03);
+        h=smin(h,hornSeg(a,vec3(0.105,0.535,-0.030),vec3(0.205,0.565,-0.095),0.040*k,0.004),0.03);
+        h=smin(h,hornSeg(a,vec3(0.030,0.610,0.015),vec3(0.052,0.722,-0.010),0.040*k,0.004),0.03);
+        h=smin(h,hornSeg(a,vec3(0.110,0.560,0.010),vec3(0.190,0.600,0.030),0.032*k,0.004),0.025);
+        h=smin(h,hornSeg(q,vec3(0.0,0.585,0.085),vec3(-0.010,0.548,0.150),0.034*k,0.004),0.02);
+        h=smin(h,hornSeg(a,vec3(0.058,0.580,0.080),vec3(0.088,0.540,0.140),0.030*k,0.004),0.02);
+        if(hn<h){m=1.0;dh=hn;}else{m=2.0;dh=h;}
+      }
+    }else if(dMod==1){m=2.0;dh=humanHair(q);}
+    else if(dMod==3){m=2.0;dh=sproutHair(q);}
+    else if(dMod==4){m=2.0;dh=chibiFluffyHair(q);}
+    else if(dMod==5){dh=godLaurelMane(q,m);}
+    else if(dMod==6){dh=solarDiademHair(q,m);}
+    if(eSty==3||eSty==4){float gm;float dg=minionGoggle(q,gm);if(dg<dh){dh=dg;m=gm;}}
+    dh*=hs*uDS;
+  }else{dh=(bs+0.01)*hs*uDS;}
+  if(uMorph3.x>0.5){float am;float da=divineAura(p,am);if(da<dh){dh=da;m=am;}}
+  return dh;}`);
+  // Patch body() so human nose works on any theme (incl. oni) and custom outfits suppress god dresses/held attrs
+  s=rep(s,
+`#if GODS
+  if(uTheme!=0){ds=smin(ds,max(gNose,gr),0.010);float ml,pl;float dl=max(godLimb(p,ml,pl),gr);if(dl<dh){dh=dl;dm=ml;}}
+#endif`,
+`  if(gNose<0.5)ds=smin(ds,max(gNose,gr),0.010*uHeadXform.w);
+  if(uTheme!=0&&uMorph2.y<0.5){float ml,pl;float dl=max(godLimb(p,ml,pl),gr);if(dl<dh){dh=dl;dm=ml;}}`);
+  s=rep(s,'return r<0.03?0.028:(0.5-r)*0.036;','return r<0.03?0.028:(uFluidP.x-r)*uFluidP.y;');
+  s=rep(s,'float d=smin(ds,dp,0.022);','float d=smin(ds,dp,uShade1.y);');
+  s=rep(s,'if(ir<0.66){col=mix(vec3(1.0,0.88,0.42),vec3(0.95,0.42,0.08),smoothstep(-0.55,0.45,ic.y));\n      col=mix(col,vec3(0.55,0.18,0.05),smoothstep(0.50,0.66,ir));',
+    'if(ir<0.66){col=uThemeCustom>0.5?mix(uIris,uIris*vec3(0.95,0.48,0.19),smoothstep(-0.55,0.45,ic.y)):mix(vec3(1.0,0.88,0.42),vec3(0.95,0.42,0.08),smoothstep(-0.55,0.45,ic.y));\n      col=mix(col,uThemeCustom>0.5?uIris*vec3(0.55,0.20,0.12):vec3(0.55,0.18,0.05),smoothstep(0.50,0.66,ir));');
+  // Patch godSkin / lit / goldC / metC / sandalC / godEye with studio bounce & tunable multipliers
+  s=rep(s,'if(foot){if(lq.y<-0.641)return vec4(0.26,0.15,0.07,1.0);if(abs(fract(lq.z*26.0+0.3)-0.5)<0.11&&lq.z<0.095)return vec4(0.44,0.26,0.11,1.0);return vec4(0.0);}',
+    'if(foot){if(uExt3.y>0.5)return vec4(0.0);if(lq.y<-0.641)return vec4(0.26,0.15,0.07,1.0);if(abs(fract(lq.z*26.0+0.3)-0.5)<0.11&&lq.z<0.095)return vec4(0.44,0.26,0.11,1.0);return vec4(0.0);}');
+  s=rep(s,'c+=alb*uSkinDeep*(wr-dif)*0.60*mix(0.5,1.0,ao);\n  c+=alb*vec3(0.75,0.82,1.0)*max(dot(n,L2),0.0)*0.20;\n  c+=alb*0.08*ao;\n  vec3 h=normalize(L1+v);float fr=0.04+0.96*pow(1.0-max(dot(n,v),0.0),5.0);\n  c+=vec3(1.0,0.95,0.90)*pow(max(dot(n,h),0.0),26.0)*0.16*ao*gSh;\n  c+=sky(reflect(rd,n))*fr*0.10*ao;',
+    'c+=alb*uSkinDeep*(wr-dif)*0.68*uShade2.z*mix(0.55,1.0,ao);\n  c+=alb*vec3(0.84,0.88,1.0)*max(dot(n,L2),0.0)*0.28*uShade3.w;\n  c+=alb*vec3(0.95,0.86,0.78)*max(-n.y,0.0)*0.12*ao;\n  c+=alb*0.16*ao;\n  vec3 h=normalize(L1+v);float fr=0.04+0.96*pow(1.0-max(dot(n,v),0.0),5.0);\n  c+=vec3(1.0,0.95,0.90)*pow(max(dot(n,h),0.0),30.0)*0.14*uShade2.x*ao*gSh;\n  c+=sky(reflect(rd,n))*fr*0.12*uShade2.w*ao;');
+  s=rep(s,'return base*((0.14+0.86*wr)*mix(0.5,1.0,ao)+0.16*max(dot(n,L2),0.0))+vec3(1.0)*pow(max(dot(n,h),0.0),shin)*spec*ao;',
+    'return base*((0.22+0.80*wr)*mix(0.55,1.0,ao)+0.22*uShade3.w*max(dot(n,L2),0.0)+0.10*max(-n.y,0.0)*ao)+vec3(1.0)*pow(max(dot(n,h),0.0),shin)*spec*uShade2.x*ao;');
+  s=rep(s,'return g*(0.10+0.55*nl)*mix(0.5,1.0,ao)+g*sky(reflect(rd,n))*0.45*ao+mix(g,vec3(1.0),0.35)*pow(max(dot(n,h),0.0),50.0)*1.3*ao+g*max(dot(n,L2),0.0)*0.12;',
+    'return g*(0.28+0.72*nl)*mix(0.55,1.0,ao)+g*max(sky(reflect(rd,n)),vec3(0.30,0.24,0.16))*0.52*uShade2.w*ao+mix(g,vec3(1.0,0.96,0.82),0.45)*pow(max(dot(n,h),0.0),42.0)*1.35*uShade2.x*ao+g*max(dot(n,L2),0.0)*0.24*uShade3.w;');
+  s=rep(s,'return g*(0.10+0.55*nl)*mix(0.5,1.0,ao)+g*sky(reflect(rd,n))*0.45*ao+mix(g,vec3(1.0),0.35)*pow(max(dot(n,h),0.0),50.0)*1.2*ao+g*max(dot(n,L2),0.0)*0.12;',
+    'return g*(0.24+0.68*nl)*mix(0.55,1.0,ao)+g*max(sky(reflect(rd,n)),vec3(0.24,0.24,0.28))*0.48*uShade2.w*ao+mix(g,vec3(1.0),0.40)*pow(max(dot(n,h),0.0),46.0)*1.25*uShade2.x*ao+g*max(dot(n,L2),0.0)*0.20*uShade3.w;');
+  // Refine godEye iris depth & secondary corneal sparkle for more natural, expressive Pantheon/Human eyes
+  s=rep(s,'if(length((ic-vec2(-0.15,0.18))*vec2(1.0,1.29))<0.075)c=vec3(1.0);',
+    'if(length((ic-vec2(-0.15,0.18))*vec2(1.0,1.29))<0.088)c=vec3(1.22);if(length((ic-vec2(0.14,-0.16))*vec2(1.0,1.29))<0.042)c=vec3(1.05);');
+  // Scale godEye inside godFace by uMorph1.y (fEyeScale)
+  s=rep(s,'vec2 ee=vec2((hp.x-0.049*sd)/0.031,(hp.y-0.468)/0.040);',
+    'float eSc=clamp(uMorph1.y,0.45,2.0);vec2 ee=vec2((hp.x-0.049*sd)/(0.031*eSc),(hp.y-0.468)/(0.040*eSc));');
+  const mainIdx=s.indexOf('void main(){');
+  if(mainIdx<0)throw new Error('tuned shader patch miss: void main()');
+  const tunedMain=`vec3 heatMap(float t){t=clamp(t,0.0,1.0);
+  vec3 c0=vec3(0.06,0.12,0.34),c1=vec3(0.06,0.62,0.72),c2=vec3(0.95,0.82,0.18),c3=vec3(0.96,0.16,0.14);
+  return t<0.33?mix(c0,c1,t*3.0):t<0.66?mix(c1,c2,(t-0.33)*3.0):mix(c2,c3,(t-0.66)*3.0);}
+vec3 celBodybuilderSkin(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,vec3 lq,int pi,int bb,float ao,float hy){
+  // Clean warm painterly Cel-SSS look (satin studio finish — NO greasy plastic glare or muddy dark rings!)
+  vec3 v=-rd,h=normalize(L1+v);float nl=dot(n,L1),nv=max(dot(n,v),0.0);
+  float sh=mix(0.54,1.0,gSh);
+  float band1=smoothstep(-0.22,0.22,nl)*sh;
+  float band2=smoothstep(0.36,0.78,nl)*sh;
+  vec3 base=uSkin*mix(0.96,1.05,hy);
+  vec3 warmShad=mix(base*0.66,base*uSkinDeep*1.02,0.52);
+  vec3 hiTint=mix(base*1.08,vec3(1.0,0.95,0.86),0.18);
+  vec3 c=mix(warmShad,base,band1);
+  c=mix(c,hiTint,band2*0.38);
+  // Warm peach-terracotta fold shading ONLY inside genuine anatomical crevices (never muddies broad forms!)
+  float crev=smoothstep(0.76,0.28,ao);
+  c=mix(c,warmShad*0.72,crev*0.58);
+  // Soft cool bounce from fill light + warm studio floor bounce
+  c+=base*vec3(0.84,0.90,1.0)*max(dot(n,L2),0.0)*0.22*uShade3.w;
+  c+=base*vec3(0.96,0.86,0.74)*max(-n.y,0.0)*0.11*ao;
+  // Soft, controlled painterly satin highlight (clean studio sheen, NOT wet oil!)
+  float specRaw=pow(max(dot(n,h),0.0),36.0)*sh*ao;
+  float celSpec=smoothstep(0.46,0.68,specRaw)*0.16+pow(max(dot(n,h),0.0),68.0)*0.10*sh*ao;
+  c+=vec3(1.0,0.96,0.88)*celSpec*uShade2.x;
+  // Subtle warm atmospheric rim
+  c+=mix(base,vec3(1.0,0.90,0.76),0.55)*pow(1.0-nv,3.6)*0.16*uShade2.y*ao;
+  // Subtle, crisp anatomical micro-details (tiny natural navel & small crisp pectoral points — never giant smudges!)
+  if(uMorph2.w<0.5){
+    if(bb==${BI.spine}&&lq.z>0.03){
+      float yNav=mix(uLand1.x,uLand1.y,0.40);
+      float nr=length(vec2(lq.x/0.0055,(lq.y-yNav)/0.0075));
+      if(nr<1.0)c=mix(c,warmShad*0.64,smoothstep(1.0,0.35,nr)*0.55);
+    }
+    if((pi==8||pi==9)&&uMorph3.w>0.05&&lq.z>0.04){
+      vec3 pc=uPA[pi].xyz,pr=uPB[pi].xyz;
+      float sgn=pi==8?1.0:-1.0;
+      vec2 np=(lq.xy-vec2(pc.x+sgn*pr.x*0.30,pc.y-pr.y*0.36))/0.0072;
+      float nr=length(np);
+      if(nr<1.0)c=mix(c,mix(warmShad*0.68,vec3(0.56,0.28,0.20),0.45),smoothstep(1.0,0.40,nr)*0.58);
+    }
+  }
+  return c;
+}
+vec3 applyVascular(vec3 col,vec3 lq,vec3 n,vec3 L1,int bb){
+  float vStr=uMorph3.z;if(vStr<0.02||uMorph2.w>0.5)return col;
+  bool limb=(bb==${BI.uarmL}||bb==${BI.uarmR}||bb==${BI.farmL}||bb==${BI.farmR}||bb==${BI.thighL}||bb==${BI.thighR}||bb==${BI.shinL}||bb==${BI.shinR}||bb==${BI.chest});
+  if(!limb)return col;
+  float v1=abs(sin(lq.x*58.0+sin(lq.y*32.0)*2.1+lq.z*24.0));
+  float v2=abs(sin(lq.z*62.0-sin(lq.y*28.0+1.4)*1.9+lq.x*30.0));
+  float ridge=smoothstep(0.14,0.02,min(v1,v2));
+  float litSide=clamp(dot(n,L1)*0.5+0.5,0.0,1.0);
+  return mix(col,col*(0.88+0.22*litSide)+vec3(0.04,0.025,0.015)*litSide,ridge*min(1.0,vStr*0.34));
+}
+vec3 applyInk(vec3 col,float nv,float ao){
+  float ink=uMorph3.y;if(ink<0.02)return col;
+  vec3 inkCol=mix(uSkinDeep*0.24,vec3(0.09,0.045,0.030),0.55);
+  float sil=smoothstep(0.28*min(1.25,ink),0.12*min(1.25,ink),nv)*min(1.0,ink*0.92);
+  float crv=smoothstep(0.38,0.12,ao)*0.28*min(1.0,ink);
+  return mix(col,inkCol,clamp(max(sil,crv),0.0,0.88));
+}
+bool shadeExtPart(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,int bb,vec3 lq,float ao,int oMod,out vec3 outCol){
+  if(uExt3.y<0.5||gExtPart<3.5)return false;
+  float nv=max(dot(n,-rd),0.0),fres=pow(1.0-nv,3.0);
+  if(gExtPart<5.5){
+    // Minion 3-fingered satin-black rubber glove (4.0) & flared cuff (5.0) — crisp readable charcoal sheen!
+    vec3 rub=gExtPart>4.5?vec3(0.12,0.12,0.145):vec3(0.088,0.092,0.112);
+    outCol=lit(rub,n,rd,L1,L2,ao,38.0,0.48)+sky(reflect(rd,n))*fres*0.28*uShade2.w+vec3(0.16,0.18,0.24)*fres*0.35;
+    return true;
+  }
+  if(gExtPart<6.5){
+    // Oni martial-arts linen palm/wrist hand-wrap (6.0) leaving all 5 sculpted purple fingers & thumb free!
+    float st=fract(lq.y*76.0+lq.x*26.0+lq.z*26.0);
+    float seam=smoothstep(0.0,0.12,st)*smoothstep(0.28,0.16,st);
+    vec3 lin=vec3(0.93,0.89,0.84)*(1.0-0.28*seam);
+    outCol=lit(lin,n,rd,L1,L2,ao,14.0,0.08)+vec3(0.55,0.45,0.85)*fres*0.20*uShade2.y;
+    return true;
+  }
+  if(gExtPart<7.5){
+    // Thor's Jarngreipr articulated 5-finger forged iron gauntlets (7.0)!
+    float lm=fract(lq.y*52.0);
+    vec3 fe=vec3(0.26,0.27,0.30)*(lm<0.14?0.58:1.0);
+    outCol=metC(fe,n,rd,L1,L2,ao);
+    return true;
+  }
+  if(gExtPart<10.5){
+    // Chunky rubber outsole & midsole (10.0)
+    if(oMod==1){
+      vec3 rub=vec3(0.068,0.072,0.088);
+      outCol=lit(rub,n,rd,L1,L2,ao,22.0,0.28)+vec3(0.14,0.16,0.22)*fres*0.30;
+    }else if(oMod==0&&uTheme==7){
+      outCol=lit(vec3(0.14,0.09,0.05),n,rd,L1,L2,ao,20.0,0.16);
+    }else{
+      // Athletic chunky white sneaker midsole + cool-grey lower tread band
+      vec3 w=vec3(0.90,0.92,0.95);
+      if(lq.y<FLOORY+0.0085)w=vec3(0.66,0.70,0.76);
+      else if(abs(lq.y-(FLOORY+0.014))<0.0022)w=vec3(0.76,0.80,0.86);
+      outCol=lit(w,n,rd,L1,L2,ao,22.0,0.20)+vec3(0.76,0.82,0.94)*fres*0.10;
+    }
+    return true;
+  }
+  if(gExtPart<11.5){
+    // Crisp white sneaker leather upper (11.0) with subtle stitched toe-cap & side quarter panels
+    vec3 w=vec3(0.97,0.98,0.995);
+    float fs=max(0.4,uExt1.y);
+    float fz=(lq.z-uExt2.y)/fs;
+    // Subtle toe-box curved stitch seam & heel counter overlay tone
+    if(abs(fz-0.112)<0.005||abs(fz-0.018)<0.005)w*=0.90;
+    else if(fz<-0.008)w=vec3(0.93,0.95,0.98);
+    // Subtle breathability micro-perforation dot grain on toe cap
+    if(fz>0.115&&n.y>0.45){float pf=length(fract(lq.xz*160.0)-0.5);if(pf<0.18)w*=0.88;}
+    outCol=lit(w,n,rd,L1,L2,ao,32.0,0.28)+vec3(0.80,0.85,0.95)*fres*0.12;
+    return true;
+  }
+  if(gExtPart<12.5){
+    // Puffy white mesh sneaker tongue (12.0)
+    float mesh=0.94+0.06*sin(lq.x*320.0)*sin(lq.y*320.0);
+    vec3 w=vec3(0.92,0.94,0.97)*mesh;
+    outCol=lit(w,n,rd,L1,L2,ao,18.0,0.14);
+    return true;
+  }
+  if(gExtPart<13.5){
+    // Raised 3D woven white criss-cross shoelaces & bow (13.0)
+    vec3 w=vec3(0.99,0.995,1.0);
+    outCol=lit(w,n,rd,L1,L2,ao,24.0,0.24)+vec3(0.85,0.88,0.96)*fres*0.10;
+    return true;
+  }
+  if(gExtPart<14.5){
+    // Minion glossy black rubber work-boot upper & cuff (14.0)
+    vec3 bt=vec3(0.095,0.098,0.118);
+    outCol=lit(bt,n,rd,L1,L2,ao,36.0,0.44)+sky(reflect(rd,n))*fres*0.24*uShade2.w+vec3(0.16,0.18,0.24)*fres*0.32;
+    return true;
+  }
+  if(gExtPart<15.5){
+    // Olympian sandal burnished leather platform sole with gold rim (15.0)
+    vec3 sl=abs(lq.y-(FLOORY+0.006))<0.003?mix(uAccent,vec3(0.85,0.68,0.32),0.5):vec3(0.32,0.18,0.10);
+    outCol=lit(sl,n,rd,L1,L2,ao,26.0,0.28);
+    return true;
+  }
+  if(gExtPart<16.5){
+    // Olympian gleaming golden raised sandal straps, toe-ring & ankle band (16.0)
+    outCol=goldC(n,rd,L1,L2,ao)*1.05;
+    return true;
+  }
+  if(gExtPart<17.5){
+    // Pantheon Greek sandal contoured dark chestnut leather sole (17.0)
+    outCol=lit(vec3(0.24,0.13,0.06),n,rd,L1,L2,ao,22.0,0.18);
+    return true;
+  }
+  if(gExtPart<18.5){
+    // Pantheon Greek sandal form-fitting oiled leather straps + gleaming gold medallion boss (18.0)!
+    float fs=max(0.4,uExt1.y);
+    float fz=(lq.z-uExt2.y)/fs,fx=abs(abs(lq.x)-uExt1.z)/fs;
+    if(fx<0.014&&abs(fz-0.050)<0.014&&lq.y>uExt2.x+0.008*fs){outCol=goldC(n,rd,L1,L2,ao);return true;}
+    outCol=lit(vec3(0.46,0.26,0.12),n,rd,L1,L2,ao,28.0,0.24);
+    return true;
+  }
+  // 19.0: Woodland smoked-hide moccasins with Ojibwe beaded floral vamp (uTheme==3) or Thor Viking leather boots (uTheme==7)
+  if(uTheme==3){
+    vec3 c=vec3(0.56,0.40,0.26);
+    if(lq.y>uExt2.x-0.036*uExt1.y&&lq.z>uExt2.y+0.036*uExt1.y){
+      vec2 f=vec2(lq.x-sign(lq.x)*uExt1.z,lq.z-(uExt2.y+0.080*uExt1.y));
+      if(length(f)<0.030){vec4 fw=flower(f/0.016,vec3(0.85,0.20,0.25));if(fw.a>0.5){outCol=lit(fw.rgb,n,rd,L1,L2,ao,70.0,0.4);return true;}c=vec3(0.10,0.18,0.38);}
+    }
+    outCol=lit(c,n,rd,L1,L2,ao,14.0,0.10);
+    return true;
+  }
+  // Thor oiled brown Viking leather boots
+  vec3 tb=vec3(0.30,0.18,0.09)*(0.92+0.08*sin(lq.y*120.0));
+  outCol=lit(tb,n,rd,L1,L2,ao,26.0,0.22);
+  return true;
+}
+bool shadeGymSneakers(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,int bb,vec3 lq,float ao,out vec3 outCol){
+  // Chibi gym shorts with white side piping + drawstring (3D sneakers shaded by shadeExtPart when uExt3.y>0.5!)
+  bool foot=(bb==${BI.footL}||bb==${BI.footR}),shin=(bb==${BI.shinL}||bb==${BI.shinR});
+  bool thigh=(bb==${BI.thighL}||bb==${BI.thighR}),pelvis=(bb==${BI.pelvis}),spine=(bb==${BI.spine});
+  if(uExt3.y<0.5){
+    float yAnk=mix(uLand2.y,uLand2.z,0.74);
+    if(foot||(shin&&lq.y<yAnk)){
+      vec3 w=vec3(0.95,0.96,0.98);
+      if(foot&&lq.y<FLOORY+0.020){w=vec3(0.84,0.86,0.90);if(lq.y<FLOORY+0.009)w=vec3(0.68,0.71,0.76);}
+      else if(shin&&lq.y>yAnk-0.014){w=vec3(0.88,0.90,0.94);}
+      outCol=lit(w,n,rd,L1,L2,ao,26.0,0.24)+vec3(0.75,0.80,0.92)*pow(1.0-max(dot(n,-rd),0.0),3.0)*0.12;
+      return true;
+    }
+  }
+  float yW=mix(uLand1.x,uLand1.y,0.48);
+  float yHem=mix(uLand2.x,uLand2.y,0.34);
+  // Curved athletic running-short hem (slightly higher on outer thigh!)
+  float outerLift=thigh?0.022*smoothstep(uLand3.w*0.8,uLand3.w*1.75,abs(lq.x)):0.0;
+  bool inShorts=pelvis||(spine&&lq.y<yW)||(thigh&&lq.y>yHem+outerLift);
+  if(!inShorts)return false;
+  vec3 c=uCloth*(0.92+0.08*sin(lq.x*160.0+lq.y*120.0));
+  // Crisp white hem piping
+  if(thigh&&abs(lq.y-(yHem+outerLift))<0.0085)c=vec3(0.96,0.97,0.99);
+  // Crisp white outer-seam vertical piping
+  if((pelvis||spine||thigh)&&abs(lq.z)<0.014&&abs(lq.x)>uLand3.w*1.12)c=vec3(0.96,0.97,0.99);
+  // Waistband + white front drawstring tie
+  if((pelvis||spine)&&abs(lq.y-yW)<0.014){c=uCloth*0.80;}
+  if((pelvis||spine)&&lq.z>0.03&&lq.y<yW+0.005&&lq.y>yW-0.055){
+    if(abs(abs(lq.x)-0.012)<0.0042||(lq.y>yW-0.016&&abs(lq.x)<0.016))c=vec3(0.96,0.97,0.99);
+  }
+  outCol=clothLit(c,n,rd,L1,L2,ao);
+  return true;
+}
+bool shadeOlympian(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,int bb,vec3 lq,float ao,out vec3 outCol){
+  // Olympian God Armor: golden sun-medallion belt, pleated pteruges skirt, golden bracers & greaves
+  bool farm=(bb==${BI.farmL}||bb==${BI.farmR}),uarm=(bb==${BI.uarmL}||bb==${BI.uarmR});
+  bool shin=(bb==${BI.shinL}||bb==${BI.shinR}),foot=(bb==${BI.footL}||bb==${BI.footR});
+  bool thigh=(bb==${BI.thighL}||bb==${BI.thighR}),pelvis=(bb==${BI.pelvis}),spine=(bb==${BI.spine});
+  // Golden arm bracers & bicep armlets
+  if(farm&&lq.y<mix(uLand3.y,uLand3.z,0.28)&&lq.y>mix(uLand3.y,uLand3.z,0.88)){
+    float bnd=abs(fract(lq.y*65.0)-0.5)<0.10?0.78:1.0;
+    outCol=goldC(n,rd,L1,L2,ao)*bnd;return true;
+  }
+  if(uarm&&abs(lq.y-mix(uLand2.w,uLand3.y,0.52))<0.013){outCol=goldC(n,rd,L1,L2,ao);return true;}
+  // Golden greaves (leave lower ankle open above 3D sandals!)
+  if(shin&&lq.y<mix(uLand2.y,uLand2.z,0.25)&&lq.y>mix(uLand2.y,uLand2.z,0.86)){
+    float ridge=smoothstep(0.020,0.004,abs(lq.x-sign(lq.x)*uLand3.w))*0.15;
+    outCol=goldC(n,rd,L1,L2,ao)*(0.92+ridge);return true;
+  }
+  if(uExt3.y<0.5&&foot&&(lq.y<FLOORY+0.016||abs(fract(lq.z*32.0)-0.5)<0.14)){outCol=goldC(n,rd,L1,L2,ao)*0.88;return true;}
+  // Golden sun belt + pleated royal waist wrap
+  float yW=mix(uLand1.x,uLand1.y,0.52),yHem=mix(uLand2.x,uLand2.y,0.56);
+  if((pelvis||spine)&&abs(lq.y-yW)<0.022){
+    if(lq.z>0.03&&length(vec2(lq.x,lq.y-yW))<0.026){outCol=goldC(n,rd,L1,L2,ao)*1.15;return true;}
+    outCol=goldC(n,rd,L1,L2,ao)*(0.86+0.14*step(0.5,fract(lq.x*45.0)));return true;
+  }
+  if(pelvis||(spine&&lq.y<yW)||(thigh&&lq.y>yHem)){
+    if(thigh&&abs(lq.y-yHem)<0.014){outCol=goldC(n,rd,L1,L2,ao);return true;}
+    float pleat=0.86+0.14*sin(atan(lq.x,lq.z)*26.0);
+    outCol=clothLit(uCloth*pleat,n,rd,L1,L2,ao);return true;
+  }
+  return false;
+}
+bool shadeAstral(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,int bb,vec3 lq,float ao,out vec3 outCol){
+  // Astral / Celestial Deity Wraps: starry midnight cloth + gold rings (glowing tattoos painted onto skin separately!)
+  bool farm=(bb==${BI.farmL}||bb==${BI.farmR}),shin=(bb==${BI.shinL}||bb==${BI.shinR});
+  bool thigh=(bb==${BI.thighL}||bb==${BI.thighR}),pelvis=(bb==${BI.pelvis}),spine=(bb==${BI.spine});
+  if(farm&&abs(lq.y-mix(uLand3.y,uLand3.z,0.72))<0.014){outCol=goldC(n,rd,L1,L2,ao)*1.15;return true;}
+  if(shin&&abs(lq.y-mix(uLand2.y,uLand2.z,0.78))<0.014){outCol=goldC(n,rd,L1,L2,ao)*1.15;return true;}
+  float yW=mix(uLand1.x,uLand1.y,0.52),yHem=mix(uLand2.x,uLand2.y,0.50);
+  if((pelvis||spine)&&abs(lq.y-yW)<0.016){outCol=goldC(n,rd,L1,L2,ao)*1.1;return true;}
+  if(pelvis||(spine&&lq.y<yW)||(thigh&&lq.y>yHem)){
+    if(thigh&&abs(lq.y-yHem)<0.010){outCol=goldC(n,rd,L1,L2,ao)*1.15;return true;}
+    vec3 st=uCloth;
+    float star=step(0.965,hash3(floor(lq*140.0)));
+    outCol=clothLit(st,n,rd,L1,L2,ao)+uAccent*star*1.4;return true;
+  }
+  return false;
+}
+vec3 chibiHimboFace(vec3 hp,vec3 col){
+  // Expressive, warm, charming chibi anime face (luminous gradient eyes, crisp dark lashes, rosy blush, confident smile!)
+  float eSc=clamp(uMorph1.y,0.45,2.0);
+  float blink=uFace.x,happy=uFace.y,sad=uFace.z;
+  vec3 lash=mix(uHair*0.26,vec3(0.11,0.06,0.04),0.72);
+  float isEye=0.0;
+  for(int s=-1;s<=1;s+=2){
+    float sd=float(s);
+    vec2 e=vec2((hp.x-0.052*sd)*sd/(0.033*eSc),(hp.y-0.464)/(0.036*eSc));
+    if(happy>0.5){
+      float arc=abs(length(e-vec2(0.0,-0.85))-1.15);
+      if(arc<0.18&&e.y>-0.18&&abs(e.x)<0.98){isEye=1.0;return lash;}
+    }else if(blink>0.5){
+      if(abs(e.y+0.05-0.22*e.x*e.x)<0.14&&abs(e.x)<0.95){isEye=1.0;return lash;}
+    }else{
+      float top=0.76-0.30*e.x*e.x+0.04*e.x-sad*0.24*(1.0-e.x);
+      float bot=-0.70+0.34*e.x*e.x;
+      if(abs(e.x)<0.96&&e.y<top&&e.y>bot){
+        isEye=1.0;
+        vec3 ec=vec3(0.99,0.985,0.98)*mix(0.80,1.0,smoothstep(top,top-0.32,e.y));
+        vec2 ic=e-vec2(uLook.x*sd*0.62,uLook.y*0.52);
+        float ir=length(ic*vec2(1.06,0.92));
+        if(ir<0.74){
+          // Luminous anime gradient iris (bright sunlit lower crescent + rich deep upper ring)
+          vec3 loI=mix(uIris*1.42+vec3(0.10),vec3(0.76,0.94,1.0),0.20);
+          vec3 hiI=uIris*0.30;
+          vec3 ib=mix(loI,hiI,smoothstep(-0.55,0.46,ic.y));
+          ib=mix(ib,uIris*0.18,smoothstep(0.56,0.74,ir));
+          if(ir<0.28)ib=mix(uIris*0.12,vec3(0.03,0.025,0.045),0.82);
+          ec=ib;
+        }
+        // Two crisp sparkling anime catchlights
+        if(length((e-vec2(-0.24,0.28))*vec2(1.0,0.86))<0.22)ec=vec3(1.28);
+        if(length(e-vec2(0.24,-0.26))<0.10)ec=vec3(1.12);
+        return ec;
+      }else if(e.y>=top&&e.y<top+0.23&&abs(e.x)<1.04){isEye=1.0;return lash;}
+    }
+    // Soft expressive chibi brows cleanly above eyes
+    vec2 bq=vec2((hp.x-0.052*sd)*sd/0.034,(hp.y-0.516-0.010*uFace2.w)/0.0075);
+    float bc=0.52*(1.0-bq.x*bq.x)+uFace2.z*bq.x*0.9;
+    if(abs(bq.x)<0.92&&abs(bq.y-bc)<0.82){return mix(uHair*0.60,vec3(0.24,0.14,0.07),0.40);}
+  }
+  // Cute subtle anime button-nose shadow + warm rosy cheek blush
+  vec2 nq=vec2(hp.x/0.006,(hp.y-0.436)/0.0045);
+  col=mix(col,col*0.82,exp(-dot(nq,nq))*0.45);
+  vec2 cq=vec2((abs(hp.x)-0.070)/0.026,(hp.y-0.428)/0.013);
+  col=mix(col,col*vec3(1.14,0.80,0.74),exp(-dot(cq,cq))*(0.38+0.55*uFace3.x));
+  // Clean warm confident chibi smile (joyful upward curve!)
+  float sm=max(0.48,uFace.w),op=uFace2.x;
+  vec3 mc=mix(uSkinDeep*0.34,vec3(0.22,0.10,0.06),0.65);
+  if(op>0.06){
+    vec2 m=vec2(hp.x/0.021,(hp.y-0.402)/(0.019*op));
+    if(length(m)<1.0)return mix(vec3(0.82,0.34,0.34),vec3(0.32,0.08,0.10),smoothstep(-0.3,0.7,m.y));
+  }else{
+    float yy=0.403+sm*11.5*hp.x*hp.x-sm*0.006;
+    if(abs(hp.y-yy)<0.0026&&abs(hp.x)<0.032)return mc;
+  }
+  return col;
+}
+vec3 celestialGodFace(vec3 hp,vec3 col){
+  // Regal glowing divine eyes (saturated luminous iris + sharp eyeliner & winged brow + clean diamond sigil!)
+  float eSc=clamp(uMorph1.y,0.45,2.0);
+  vec3 lash=vec3(0.06,0.04,0.08);
+  for(int s=-1;s<=1;s+=2){
+    float sd=float(s);
+    vec2 e=vec2((hp.x-0.051*sd)*sd/(0.032*eSc),(hp.y-0.466)/(0.034*eSc));
+    float top=0.50-0.34*e.x*e.x+0.10*e.x,bot=-0.42+0.30*e.x*e.x;
+    if(abs(e.x)<0.98&&e.y<top&&e.y>bot){
+      vec2 ic=e-vec2(uLook.x*sd*0.48,uLook.y*0.38);
+      float ir=length(ic*vec2(1.0,1.08));
+      vec3 glow=mix(uIris*1.45+vec3(0.22),uIris*0.58,smoothstep(0.18,0.92,ir));
+      if(ir<0.24)glow=mix(uIris*1.6,vec3(1.45,1.42,1.35),0.72);
+      return glow;
+    }else if(e.y>=top&&e.y<top+0.18&&abs(e.x)<1.08){return lash;}
+    vec2 bq=vec2((hp.x-0.052*sd)*sd/0.036,(hp.y-0.514-0.010*uFace2.w)/0.007);
+    if(abs(bq.x)<0.96&&abs(bq.y-uFace2.z*bq.x*1.1)<0.85)return mix(uHair*0.45,vec3(0.14,0.10,0.08),0.45);
+  }
+  // Subtle sculpted nose shadow + crisp divine forehead diamond sigil
+  vec2 nq=vec2(hp.x/0.0065,(hp.y-0.436)/0.005);
+  col=mix(col,col*0.80,exp(-dot(nq,nq))*0.42);
+  vec2 fg=vec2(hp.x/0.011,(hp.y-0.520)/0.018);
+  float dm=abs(fg.x)+abs(fg.y);
+  if(dm<1.0)return mix(uAccent*1.55,vec3(1.38,1.34,1.22),smoothstep(0.65,0.12,dm));
+  // Regal calm mouth
+  float yy=0.400+uFace.w*7.5*hp.x*hp.x-0.002;
+  if(abs(hp.y-yy)<0.0023&&abs(hp.x)<0.023)return mix(col,col*0.48,0.82);
+  return col;
+}
+vec3 vinylSkin(vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao,float hy){
+  vec3 v=-rd,h=normalize(L1+v);float nl=dot(n,L1),dif=max(nl,0.0)*mix(0.32,1.0,gSh);
+  float wr=clamp((nl+0.52)/1.52,0.0,1.0)*mix(0.65,1.0,gSh);
+  vec3 alb=uSkin*mix(0.95,1.04,hy);
+  vec3 c=alb*(0.24+0.78*wr)*mix(0.60,1.0,ao);
+  c+=alb*uSkinDeep*(wr-dif)*0.30*uShade2.z;
+  c+=alb*vec3(0.85,0.90,1.0)*max(dot(n,L2),0.0)*0.22*uShade3.w;
+  float fr=pow(1.0-max(dot(n,v),0.0),3.0);
+  c+=vec3(1.0,0.98,0.94)*pow(max(dot(n,h),0.0),16.0)*0.16*uShade2.x*ao*gSh;
+  c+=mix(alb,vec3(0.9,0.94,1.0),0.5)*fr*0.20*uShade2.y*ao;
+  return c;}
+vec3 chromeSkin(vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao){
+  vec3 v=-rd,h=normalize(L1+v);float nl=max(dot(n,L1),0.0)*gSh;
+  float fr=0.18+0.82*pow(1.0-max(dot(n,v),0.0),4.0);
+  vec3 base=mix(vec3(0.62,0.66,0.72),uSkin,0.45);
+  vec3 c=base*(0.08+0.42*nl)*mix(0.45,1.0,ao)+base*sky(reflect(rd,n))*(0.65+0.55*fr)*uShade2.w*ao;
+  c+=mix(base,vec3(1.0),0.65)*pow(max(dot(n,h),0.0),90.0)*1.8*uShade2.x*ao*gSh;
+  c+=base*max(dot(n,L2),0.0)*0.18*uShade3.w;
+  return c;}
+vec3 liquidSkin(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,vec3 lq,float ao,float hy,bool custOni){
+  vec3 v=-rd,h1=normalize(L1+v);float nl=dot(n,L1),nv=max(dot(n,v),0.0),fres=pow(1.0-nv,3.0);
+  float wrap=clamp((nl+0.45)/1.45,0.0,1.0)*mix(0.55,1.0,ao);
+  vec3 deep=mix(vec3(0.09,0.04,0.24),vec3(0.16,0.07,0.34),hy),mid=mix(vec3(0.32,0.15,0.66),vec3(0.46,0.24,0.86),hy);
+  if(uTheme!=0||custOni||uMorph2.x>1.5){deep=uSkinDeep*mix(0.85,1.15,hy);mid=uSkin*mix(0.85,1.15,hy);}
+  bool useCol=(uTheme!=0||custOni||uMorph2.x>1.5);
+  vec3 rr=refract(rd,n,0.75);float th=0.0,tt=0.012;
+  for(int k=0;k<14;k++){float fd=bodyN(p+rr*tt);if(fd>0.0)break;float st=max(-fd,0.008);th+=st;tt+=st;if(tt>0.45)break;}
+  vec3 trans=exp(-th*(useCol?mix(vec3(14.0),vec3(3.0),clamp(uSkin,0.0,1.0)):vec3(7.0,12.0,3.2)));
+  vec3 col=mix(deep,mid,wrap)*(0.50+0.40*wrap)*0.85*mix(0.55,1.0,ao);
+  col+=trans*(useCol?mix(vec3(0.65),uSkin+vec3(0.4),0.65):vec3(0.90,0.62,1.05))*(0.45+0.35*wrap)*mix(0.6,1.0,ao)*uShade2.z;
+  col+=(useCol?uSkin:vec3(0.55,0.30,0.95))*max(dot(n,L2),0.0)*0.22*uShade3.w;
+  col+=sky(reflect(rd,n))*(0.06+0.55*fres)*uShade2.w;
+  float spPow=uExt3.z>0.5?84.0:110.0,spAmp=uExt3.z>0.5?0.95:1.6;
+  col+=vec3(1.0,0.95,1.0)*pow(max(dot(n,h1),0.0),spPow)*spAmp*uShade2.x;
+  col+=vec3(1.0,0.82,0.95)*pow(max(dot(n,h1),0.0),18.0)*0.12*uShade2.x;
+  col+=(useCol?uAccent:vec3(0.85,0.45,1.0))*fres*0.45*uShade2.y;
+  if(uExt3.z>0.5)col+=mid*vec3(0.75,0.60,1.0)*max(-n.y,0.0)*0.16*ao;
+  float g=0.0;for(int k=1;k<12;k++){g+=glowAt(p+rd*(float(k)*0.011))*exp(-float(k)*0.22);}
+  col+=mix(vec3(1.0,0.45,0.85),vec3(1.0,0.80,0.40),0.4)*g*0.32*(1.0-fres);
+  col+=(useCol?uSkinDeep:vec3(0.30,0.10,0.55))*pow(max(-nl,0.0),1.5)*0.35*uShade2.z;
+  vec3 gq=lq*64.0;vec3 cell=floor(gq);float hh=fract(sin(dot(cell,vec3(12.9898,78.233,37.719)))*43758.5453);
+  if(hh>(uExt3.z>0.5?0.92:0.88)){float tw=pow(max(0.0,sin(6.2832*(uTime/1.1+hh*7.0))),10.0);vec3 f=fract(gq)-0.5;
+    col+=vec3(1.0,0.86,0.96)*tw*smoothstep(0.30,0.0,length(f))*uShade3.x*(uExt3.z>0.5?0.65:1.0)*(1.0-fres)*ao;}
+  return col;}
+vec3 ecorcheBody(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,int pi,int bb,vec3 lq,float ao){
+  float ten=clamp(uMorph2.z,0.0,2.2);
+  bool isMus=(uPI[pi].w>0.5||pi==4||pi==5);
+  bool isHead=(bb==${BI.head});
+  if(isHead){
+    // Sculptural pale anatomical cranium with subtle facial muscle bands
+    vec3 sk=mix(vec3(0.86,0.82,0.75),vec3(0.70,0.24,0.20),smoothstep(0.45,0.36,headLocal(p).y)*0.35);
+    return lit(sk,n,rd,L1,L2,ao,28.0,0.20);
+  }
+  float tMask=0.0;
+  // Direct osteological / tendon primitives (clavicles, patellae, sculpted hand/foot tendons, knuckles, malleoli, Achilles!)
+  if(uExt3.y>0.5&&gExtPart>2.5&&gExtPart<3.5)tMask=0.98;
+  else if(uExt3.y>0.5&&gExtPart>1.5&&gExtPart<2.5)return lit(vec3(0.92,0.88,0.82),n,rd,L1,L2,ao,65.0,0.45);
+  else if(uExt3.y>0.5&&gExtPart>0.5&&gExtPart<1.5)tMask=0.28;
+  else if(pi==20||pi==26||pi==63||pi==74||(pi>=45&&pi<=48)||(pi>=57&&pi<=60))tMask=0.95;
+  else if(bb==${BI.handL}||bb==${BI.handR}||bb==${BI.footL}||bb==${BI.footR})tMask=0.78;
+  else if(pi==19||pi==25)tMask=mix(0.25,0.85,smoothstep(uLand1.w+0.02,uLand1.w-0.01,lq.y));
+  // Joint insertion zones: Achilles tendon, knee/patellar tendon, wrist flexors, elbow, IT band, linea alba
+  bool shin=(bb==${BI.shinL}||bb==${BI.shinR}),thigh=(bb==${BI.thighL}||bb==${BI.thighR});
+  bool farm=(bb==${BI.farmL}||bb==${BI.farmR}),uarm=(bb==${BI.uarmL}||bb==${BI.uarmR});
+  if(shin){
+    float h=clamp((lq.y-uLand2.z)/max(0.06,uLand2.y-uLand2.z),0.0,1.0);
+    tMask=max(tMask,smoothstep(0.44*clamp(ten,0.4,1.6),0.08,h));      // Achilles & ankle tendons
+    tMask=max(tMask,smoothstep(0.84,0.98,h)*0.85);                    // patellar insertion
+  }else if(thigh){
+    float h=clamp((lq.y-uLand2.y)/max(0.06,uLand2.x-uLand2.y),0.0,1.0);
+    tMask=max(tMask,smoothstep(0.24*clamp(ten,0.4,1.6),0.02,h)*0.9);  // distal quad tendon
+    if(abs(lq.x)>uLand3.w+0.042)tMask=max(tMask,0.68*clamp(ten,0.4,1.4)); // iliotibial (IT) band
+  }else if(farm){
+    float h=clamp((lq.y-uLand3.z)/max(0.05,uLand3.y-uLand3.z),0.0,1.0);
+    tMask=max(tMask,smoothstep(0.46*clamp(ten,0.4,1.6),0.06,h));      // wrist flexor/extensor tendons
+  }else if(uarm){
+    float h=clamp((lq.y-uLand3.y)/max(0.05,uLand2.w-uLand3.y),0.0,1.0);
+    tMask=max(tMask,smoothstep(0.20*clamp(ten,0.4,1.6),0.02,h)*0.8);  // distal biceps/triceps tendon
+  }else if(bb==${BI.spine}||bb==${BI.pelvis}){
+    // Linea alba & rectus sheath + inguinal ligament V-line
+    float la=smoothstep(0.020*clamp(ten,0.5,1.6),0.004,abs(lq.x));
+    tMask=max(tMask,la*0.85);
+    float il=abs((lq.y-uLand1.x)-abs(lq.x)*0.55+0.02);
+    tMask=max(tMask,smoothstep(0.016,0.004,il)*0.70*clamp(ten,0.4,1.4));
+  }else if(bb==${BI.chest}){
+    // Sternum & pectoralis tendon insertion
+    tMask=max(tMask,smoothstep(0.020*clamp(ten,0.5,1.6),0.004,abs(lq.x))*0.85);
+    if(lq.y>uLand1.w-0.025)tMask=max(tMask,0.65);
+  }
+  if(!isMus)tMask=max(tMask,0.42);
+  tMask=clamp(tMask*mix(0.35,1.25,clamp(ten*0.75,0.0,1.0)),0.0,1.0);
+  // Directional anatomical muscle fiber striations
+  bool horiz=(pi==8||pi==9||pi==6||pi==7||pi==10||pi==11||pi==4||pi==5||(pi>=21&&pi<=23)||(pi>=27&&pi<=29));
+  float fibCoord=horiz?(lq.y*250.0+sin(lq.x*55.0)*1.8):(lq.x*240.0+lq.z*190.0+sin(lq.y*48.0)*1.5);
+  float stria=0.5+0.5*sin(fibCoord);
+  vec3 musCol=mix(vec3(0.50,0.11,0.10),vec3(0.78,0.23,0.19),0.35+0.65*stria);
+  float tenStria=0.90+0.10*sin(fibCoord*1.3);
+  vec3 tenCol=vec3(0.88,0.85,0.77)*tenStria;
+  vec3 alb=mix(musCol,tenCol,tMask);
+  vec3 v=-rd,h=normalize(L1+v);float nl=dot(n,L1),dif=max(nl,0.0)*mix(0.20,1.0,gSh);
+  float wr=clamp((nl+0.38)/1.38,0.0,1.0)*mix(0.55,1.0,gSh);
+  vec3 c=alb*(0.16+0.84*dif)*mix(0.42,1.0,ao)+alb*vec3(0.85,0.25,0.18)*(wr-dif)*0.40*(1.0-tMask);
+  c+=alb*vec3(0.75,0.82,1.0)*max(dot(n,L2),0.0)*0.22*uShade3.w;
+  float sp=mix(0.26,0.42,tMask)*uShade2.x;
+  c+=vec3(1.0,0.95,0.92)*pow(max(dot(n,h),0.0),mix(28.0,55.0,tMask))*sp*ao*gSh;
+  c+=sky(reflect(rd,n))*pow(1.0-max(dot(n,v),0.0),4.0)*0.18*uShade2.w*ao;
+  return c;}
+bool shadeOveralls(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,int bb,vec3 lq,float ao,out vec3 outCol){
+  bool hand=(bb==${BI.handL}||bb==${BI.handR}),farm=(bb==${BI.farmL}||bb==${BI.farmR});
+  bool foot=(bb==${BI.footL}||bb==${BI.footR}),shin=(bb==${BI.shinL}||bb==${BI.shinR});
+  bool thigh=(bb==${BI.thighL}||bb==${BI.thighR}),spine=(bb==${BI.spine}),chest=(bb==${BI.chest}),pelvis=(bb==${BI.pelvis});
+  float yGlove=mix(uLand3.y,uLand3.z,uExt3.y>0.5?0.86:0.52);
+  if((uExt3.y<0.5&&hand)||(farm&&lq.y<yGlove)){
+    float cuff=abs(lq.y-yGlove)<0.012?1.25:1.0;
+    vec3 rub=vec3(0.055,0.055,0.065)*cuff;
+    outCol=lit(rub,n,rd,L1,L2,ao,36.0,0.42)+sky(reflect(rd,n))*pow(1.0-max(dot(n,-rd),0.0),3.0)*0.18*uShade2.w;
+    return true;
+  }
+  float yBoot=mix(uLand2.y,uLand2.z,uExt3.y>0.5?0.78:0.56);
+  if((uExt3.y<0.5&&foot)||(shin&&lq.y<yBoot)){
+    vec3 bt=vec3(0.05,0.05,0.06);
+    if(foot&&lq.y<FLOORY+0.018)bt=vec3(0.03,0.03,0.035);
+    outCol=lit(bt,n,rd,L1,L2,ao,30.0,0.34)+sky(reflect(rd,n))*pow(1.0-max(dot(n,-rd),0.0),3.0)*0.12*uShade2.w;
+    return true;
+  }
+  bool torso=(bb==${BI.spine}||bb==${BI.chest}||bb==${BI.neck});
+  float hs=max(0.75,uHeadXform.w);
+  float yWaist=mix(uLand1.x,uLand1.z,0.42);
+  float yBib=mix(uLand1.y,uLand1.z,0.92);
+  float bibW=0.078*hs;
+  bool inPants=pelvis||thigh||(spine&&lq.y<yWaist)||(shin&&lq.y>=yBoot&&lq.y<uLand2.y-0.01);
+  bool inBib=torso&&lq.y>=yWaist-0.015&&lq.y<=yBib&&abs(lq.x)<bibW;
+  bool inStrap=false;
+  if(torso&&lq.y>=yBib-0.022&&lq.y<uLand1.w+0.015){
+    // Diagonal overall straps from front/back bib corners cleanly outward toward shoulders/armholes!
+    float yTop=mix(yBib,uLand1.w,0.52);
+    float t=clamp((lq.y-yBib)/max(0.04,yTop-yBib),0.0,1.0);
+    float sx=mix(bibW*0.78,bibW*1.65,t);
+    if(lq.y<=yTop+0.024*hs&&abs(abs(lq.x)-sx)<0.019*hs)inStrap=true;
+    // Wrap over the top edge of the shoulder sides (x near pill flank)
+    if(abs(lq.x)>bibW*1.35&&abs(lq.y-yTop)<0.018*hs)inStrap=true;
+  }
+  if(!inPants&&!inBib&&!inStrap)return false;
+  // Metallic overalls button at front bib upper corners
+  if(lq.z>0.01&&length(vec2(abs(lq.x)-bibW*0.78,lq.y-(yBib-0.006)))<0.012*hs){
+    outCol=metC(vec3(0.22,0.24,0.28),n,rd,L1,L2,ao);return true;
+  }
+  vec3 nb=normalize(mat3(uInv[bb])*n);vec2 uv=cuv(lq,nb);
+  float twill=0.90+0.10*sin((uv.x*1.5+uv.y)*240.0)*sin((uv.x-uv.y*1.5)*240.0);
+  vec3 den=uCloth*twill;
+  // Front bib pocket + black circular emblem + golden topstitching
+  vec3 stitch=vec3(0.84,0.66,0.22);
+  if(inBib){
+    if(abs(abs(lq.x)-(bibW-0.005*hs))<0.0022*hs||abs(lq.y-(yBib-0.005*hs))<0.0022*hs)den=stitch;
+    if(lq.z>0.02){
+      float py0=yBib-0.088*hs,py1=yBib-0.020*hs,pw=bibW*0.56;
+      if(abs(lq.x)<pw&&lq.y>py0&&lq.y<py1){
+        den=uCloth*0.82*twill;
+        if(abs(abs(lq.x)-(pw-0.003*hs))<0.0020*hs||abs(lq.y-(py1-0.003*hs))<0.0020*hs||abs(lq.y-(py0+0.003*hs))<0.0020*hs)den=stitch;
+        // Emblem badge in pocket center
+        vec2 pc=vec2(lq.x,lq.y-0.5*(py0+py1))/(0.019*hs);
+        float pr=length(pc);
+        if(pr<1.0){den=vec3(0.05,0.05,0.06);
+          if(pr>0.62&&pr<0.82)den=vec3(0.18,0.20,0.24);
+          else if(abs(pc.x)+abs(pc.y)<0.42&&!(pc.x>0.0&&abs(pc.y)<0.14))den=vec3(0.82,0.84,0.88);}
+      }
+    }
+  }else if(inStrap){
+    float yTop=mix(yBib,uLand1.w,0.52);
+    float t=clamp((lq.y-yBib)/max(0.04,yTop-yBib),0.0,1.0);
+    float sx=mix(bibW*0.78,bibW*1.65,t);
+    if(abs(abs(abs(lq.x)-sx)-0.014*hs)<0.0020*hs)den=stitch;
+  }else if(spine&&abs(lq.y-(yWaist-0.005*hs))<0.0022*hs){den=stitch;}
+  outCol=clothLit(den,n,rd,L1,L2,ao);
+  return true;
+}
+vec3 minionFace(vec3 hp,vec3 col,bool cyc){
+  float es=clamp(uMorph1.y,0.5,1.8);float gy=cyc?0.482:0.476;
+  float blink=uFace.x,happy=uFace.y,sad=uFace.z;
+  float isEye=0.0;
+  int nE=cyc?1:2;
+  for(int k=0;k<2;k++){
+    if(k>=nE)break;
+    float sd=cyc?0.0:(k==0?1.0:-1.0);
+    float sep=0.052*clamp(es,0.72,1.25),R=(cyc?0.064:0.045)*es;
+    vec2 e=(hp.xy-vec2(sd*sep,gy))/R;
+    float er=length(e);
+    if(er<1.02){isEye=1.0;
+      float ex=cyc?abs(e.x):(e.x*sd);
+      float topL=mix(0.46,-0.12,blink)-sad*0.24*(1.0-ex)+uFace2.w*0.30-uFace2.z*0.18*ex;
+      float botL=mix(-0.92,-0.12,blink)+happy*0.48;
+      if(e.y>topL||e.y<botL){
+        // Yellow/skin expressive eyelids inside the goggle
+        float sh=mix(0.78,1.02,smoothstep(topL,topL+0.35,e.y));
+        vec3 lc=uSkin*sh*mix(1.0,0.72,smoothstep(0.65,1.0,er));
+        if(abs(e.y-topL)<0.075||abs(e.y-botL)<0.065)lc=vec3(0.05,0.04,0.04);
+        return lc;
+      }
+      vec3 c=vec3(0.98,0.97,0.95)*mix(1.0,0.68,smoothstep(0.62,1.0,er))*mix(0.64,1.0,smoothstep(topL,topL-0.28,e.y));
+      vec2 ic=e-vec2(uLook.x*0.50,uLook.y*0.42);float ir=length(ic);
+      if(ir<0.44){
+        float an=atan(ic.y,ic.x);
+        vec3 ib=uIris*(0.76+0.24*sin(an*20.0+ir*10.0));
+        ib=mix(ib*1.22,ib*0.38,smoothstep(0.28,0.44,ir));
+        c=ib*mix(0.60,1.0,smoothstep(topL,topL-0.26,e.y));
+        if(ir<0.21)c=vec3(0.02,0.015,0.02);
+      }
+      if(length(ic-vec2(-0.14,0.16))<0.105)c=vec3(1.28);
+      if(length(ic-vec2(0.14,-0.15))<0.048)c=vec3(1.08);
+      return c;
+    }
+  }
+  // Minion cheeky grin / expressive mouth
+  if(isEye<0.5){
+    float sm=uFace.w,op=uFace2.x;
+    float my=0.386+sm*8.5*hp.x*hp.x-sm*0.005;
+    if(op>0.05){
+      vec2 m=vec2(hp.x/0.032,(hp.y-0.382)/(0.026*op));
+      if(length(m)<1.0){vec3 mc=mix(vec3(0.55,0.14,0.18),vec3(0.08,0.02,0.04),smoothstep(-0.35,0.65,m.y));
+        if(m.y>0.38&&abs(m.x)<0.82)mc=vec3(0.96,0.95,0.92)*(0.88+0.12*step(0.15,fract(m.x*3.5)));
+        return mc;}
+    }else if(sm>0.35){
+      float d=hp.y-my;
+      float w=0.042;
+      if(abs(hp.x)<w&&d<0.003&&d>-0.013*(1.0-(hp.x/w)*(hp.x/w))){
+        vec3 mc=vec3(0.96,0.95,0.92)*(0.92+0.08*step(0.12,fract(hp.x*95.0)));
+        if(abs(d-0.001)<0.0022||d<-0.010*(1.0-(hp.x/w)*(hp.x/w)))mc=vec3(0.08,0.04,0.05);
+        return mc;}
+    }else{
+      if(abs(hp.y-my)<0.0032&&abs(hp.x)<0.034)return vec3(0.08,0.04,0.05);
+    }
+  }
+  return col;
+}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-0.5*R)/(0.5*R.y);
+  float yaw=uCam.x,el=uCam.y;vec3 ta=uCamTgt;
+  vec3 ro=ta+vec3(sin(yaw)*cos(el),sin(el),cos(yaw)*cos(el))*uCam.z;
+  vec3 fw=normalize(ta-ro),rt=normalize(cross(fw,vec3(0,1,0))),up=cross(rt,fw);
+  vec3 rd=normalize(fw*uCam.w+rt*uv.x+up*uv.y);
+  vec3 L1=normalize(uL1),L2=normalize(uL2);
+  float tG=1e9,gm=1.0;int gSteps=0;
+  if(uGate.w>0.5){float t=max(0.08,uCam.z-2.5),tMaxG=max(5.0,uCam.z+2.0);
+    for(int i=0;i<90;i++){vec3 p=ro+rd*t;float m;float d=gate(p,m);if(d<0.0008){tG=t;gm=m;gSteps=i+1;break;}t+=d;if(t>tMaxG){gSteps=i+1;break;}}}
+  vec3 safeRd=vec3(abs(rd.x)<1e-6?1e-6:rd.x,abs(rd.y)<1e-6?1e-6:rd.y,abs(rd.z)<1e-6?1e-6:rd.z);
+  vec3 t1=(uBMin-ro)/safeRd,t2=(uBMax-ro)/safeRd,tmn=min(t1,t2),tmx=max(t1,t2);
+  float tn=max(max(tmn.x,tmn.y),max(tmn.z,0.1)),tf=min(min(min(tmx.x,tmx.y),tmx.z),tG);if(uOnly>0.5)tf=-1.0;
+  float tHit=1e9,mat=0.0;int bSteps=0;
+  if(tn<tf){float t=tn;
+    for(int i=0;i<170;i++){vec3 p=ro+rd*t;float m;float d=body(p,m);
+      if(d<0.0009){tHit=t;mat=m;bSteps=i+1;break;}t+=max(d*0.82,0.0018);if(t>tf){bSteps=i+1;break;}}}
+  if(uDebug==4){
+    float cost=float(bSteps+gSteps)/170.0;
+    vec3 hc=heatMap(cost);float ha=(bSteps+gSteps)>0?0.92:0.0;
+    if(tHit<1e8||tG<1e8)ha=1.0;O=vec4(hc*ha,ha);return;}
+  vec3 col=vec3(0.0);float a=0.0;bool custOni=(uTheme==0&&uThemeCustom>0.5);
+  int eSty=int(uMorph1.x+0.5),dMod=int(uMorph1.w+0.5),sMat=int(uMorph2.x+0.5),oMod=int(uMorph2.y+0.5);
+  if(tHit<1e8){
+    vec3 p=ro+rd*tHit;vec2 e=vec2(0.0015,0.0);
+    vec3 n=normalize(vec3(bodyN(p+e.xyy)-bodyN(p-e.xyy),bodyN(p+e.yxy)-bodyN(p-e.yxy),bodyN(p+e.yyx)-bodyN(p-e.yyx)));
+    if(uDebug==1){O=vec4(n*0.5+0.5,1.0);return;}
+    if(uDebug==6){float z=1.0-clamp((tHit-(uCam.z-1.2))/2.4,0.0,1.0);O=vec4(vec3(z),1.0);return;}
+    vec3 v=-rd,h1=normalize(L1+v);float nl=dot(n,L1),nv=max(dot(n,v),0.0);
+    float fres=pow(1.0-nv,3.0);
+    if((uTheme!=0||sMat==1||sMat==3||sMat==4||sMat==5||oMod!=0||eSty>=3||uMorph3.x>0.5)&&nl>-0.25)gSh=godShadow(p,n,L1);
+    if(mat>6.5){
+      // Luminous Seraphim Wings or Celestial Silk Sash (Hagoromo)
+      if(uDebug==5){O=vec4(0.95,0.92,1.0,1.0);return;}
+      if(uDebug==2){O=vec4(vec3(1.0),1.0);return;}
+      vec3 wCol=mix(vec3(0.98,0.96,0.92),uAccent,int(uMorph3.x+0.5)==6?0.42:0.14);
+      float wr=clamp((nl+0.45)/1.45,0.0,1.0);
+      col=wCol*(0.38+0.78*wr)+uAccent*fres*(0.65+0.25*sin(uTime*3.0))*uShade2.y+vec3(1.0)*pow(max(dot(n,h1),0.0),36.0)*0.45*uShade2.x;
+      col=applyInk(col,nv,1.0);
+    }else if(mat>5.5){
+      // Radiant Divine Gold Halo / Storm Crown / Raijin Chakram / God Ram Horns
+      if(uDebug==5){O=vec4(1.0,0.85,0.22,1.0);return;}
+      if(uDebug==2){O=vec4(vec3(1.0),1.0);return;}
+      int au=int(uMorph3.x+0.5);
+      vec3 gCol=(au==3)?mix(uAccent,vec3(0.45,0.82,1.0),0.55):uAccent;
+      float pulse=0.88+0.16*sin(uTime*4.2+p.y*8.0);
+      col=metC(gCol,n,rd,L1,L2,1.0)+gCol*(0.28+0.52*fres)*pulse;
+      col=applyInk(col,nv,1.0);
+    }else if(mat>4.5){
+      // Minion rubber goggle strap
+      if(uDebug==5){O=vec4(0.18,0.18,0.22,1.0);return;}
+      if(uDebug==2){float occ=0.0,sc=1.0;for(int k=1;k<=4;k++){float hh=0.011*float(k);occ+=(hh-bodyN(p+n*hh))*sc;sc*=0.72;}O=vec4(vec3(clamp(1.0-occ*uShade1.z,0.2,1.0)),1.0);return;}
+      col=lit(vec3(0.055,0.055,0.065),n,rd,L1,L2,1.0,22.0,0.22)+vec3(0.22,0.24,0.28)*fres*0.18*uShade2.y;
+    }else if(mat>3.5){
+      // Minion polished chrome goggle rim & rivets
+      if(uDebug==5){O=vec4(0.75,0.82,0.92,1.0);return;}
+      if(uDebug==2){float occ=0.0,sc=1.0;for(int k=1;k<=4;k++){float hh=0.011*float(k);occ+=(hh-bodyN(p+n*hh))*sc;sc*=0.72;}O=vec4(vec3(clamp(1.0-occ*uShade1.z,0.2,1.0)),1.0);return;}
+      col=metC(vec3(0.80,0.83,0.87),n,rd,L1,L2,1.0);
+    }else if(mat>2.5){
+      if(uDebug==5){O=vec4(0.18,0.85,0.52,1.0);return;}
+      if(uDebug==2){float occ=0.0,sc=1.0;for(int k=1;k<=4;k++){float hh=0.011*float(k);occ+=(hh-bodyN(p+n*hh))*sc;sc*=0.72;}O=vec4(vec3(clamp(1.0-occ*uShade1.z,0.2,1.0)),1.0);return;}
+      vec3 q=(uPropInv*vec4(p,1.0)).xyz;int ty=int(uProp.x+0.5);float sp=pow(max(dot(n,h1),0.0),60.0)*uShade2.x,dif=0.30+0.75*max(nl,0.0);
+      if(ty==1){vec3 c=q-vec3(0.0,0.040,0.0);
+        float gr=fract(sin(dot(floor(c*430.0),vec3(12.9898,78.233,37.719)))*43758.5453);
+        col=vec3(0.98,0.97,0.93)*dif*(0.86+0.14*gr)+vec3(1.0)*sp*0.25+vec3(0.6,0.5,0.9)*fres*0.25*uShade2.y;
+        if(c.y<-0.002&&abs(c.x)<0.019)col=vec3(0.04,0.08,0.05)*dif+vec3(0.6,0.8,0.7)*sp*0.7;
+      }else if(ty==2){vec3 c=q-vec3(0.0,0.016,0.0);
+        col=vec3(0.97,0.96,0.99)*dif+vec3(1.0)*sp*1.1+vec3(0.6,0.5,0.9)*fres*0.3*uShade2.y;
+        float rr=length(c.xz);if(c.y<0.0&&rr<0.016&&n.y>0.4)col=mix(col,vec3(0.10,0.20,0.72)*dif,step(0.5,fract(rr*95.0)));
+      }else if(ty==3){vec3 c=bellSpace(q);
+        if(c.y<0.066){float tw=step(0.5,fract(c.y*60.0+atan(c.z,c.x)*0.32));col=mix(vec3(0.86,0.10,0.08),vec3(0.97,0.95,0.90),tw)*dif;}
+        else col=vec3(1.0,0.76,0.28)*(0.18+0.62*max(nl,0.0))+vec3(1.0,0.95,0.80)*pow(max(dot(n,h1),0.0),45.0)*1.5*uShade2.x+sky(reflect(rd,n))*vec3(1.0,0.8,0.4)*0.40*uShade2.w;
+      }else{col=vec3(0.36,0.42,0.22)*dif;if(q.y>0.108)col=mix(col,vec3(2.4,1.0,0.28),smoothstep(0.108,0.120,q.y));}
+    }else if(mat>1.5){
+      if(uDebug==5){O=vec4(0.56,0.26,0.94,1.0);return;}
+      if(uDebug==2){float occ=0.0,sc=1.0;for(int k=1;k<=4;k++){float hh=0.011*float(k);occ+=(hh-bodyN(p+n*hh))*sc;sc*=0.72;}O=vec4(vec3(clamp(1.0-occ*uShade1.z,0.2,1.0)),1.0);return;}
+      if(dMod==1||dMod==4||dMod==5||dMod==6){
+        vec3 hq=headLocal(p);float wr=clamp((nl+0.42)/1.42,0.0,1.0)*mix(0.62,1.0,gSh);
+        float st=0.5+0.5*sin(atan(hq.x,hq.z+0.02)*42.0+hq.y*16.0);
+        vec3 T=normalize(vec3(0.0,1.0,0.0)-n*n.y);float th=dot(T,h1),kk=pow(sqrt(max(1.0-th*th,0.0)),42.0)*gSh;
+        vec3 b=uHair*(0.88+0.16*st);
+        vec3 hShad=mix(b*0.58,b*vec3(0.88,0.58,0.32),0.45); // warm honey-amber shadows so blond hair NEVER turns greenish!
+        float ring=dMod==4?exp(-pow((hq.y-0.608-0.04*hq.z)/0.024,2.0))*smoothstep(-0.04,0.10,hq.z+0.06):0.0;
+        col=mix(hShad,b*1.08,wr)+mix(uHair,vec3(1.0,0.97,0.86),0.68)*(kk*0.32+ring*0.44)*uShade2.x+uHair*fres*0.20*uShade2.y;
+        col=applyInk(col,nv,0.85);
+      }else if(dMod==3){
+        col=lit(uHair,n,rd,L1,L2,1.0,28.0,0.25)+vec3(0.25)*fres*0.18*uShade2.y;
+      }else if(uTheme!=0){col=godDecoCol(p,n,rd,L1,L2);}
+      else{
+        vec3 hq=headLocal(p);float wr=clamp((nl+0.35)/1.35,0.0,1.0);
+        vec3 hb=custOni?uHair:vec3(0.07,0.05,0.16);
+        col=hb*(0.35+0.9*wr)+(custOni?mix(uHair,uAccent,0.35):vec3(0.35,0.22,0.75))*fres*0.55*uShade2.y;
+        float ring=exp(-pow((hq.y-0.598-0.05*hq.z)/0.013,2.0))*smoothstep(-0.05,0.08,hq.z+0.06)*max(dot(n,h1),0.0);
+        col+=((custOni?mix(uHair*2.0+vec3(0.35),vec3(1.0),0.4):vec3(0.75,0.65,1.0))*0.9*ring+vec3(1.0)*pow(max(dot(n,h1),0.0),70.0)*0.6)*uShade2.x;}
+    }else if(mat>0.5){
+      if(uDebug==5){O=vec4(0.98,0.82,0.20,1.0);return;}
+      if(uDebug==2){float occ=0.0,sc=1.0;for(int k=1;k<=4;k++){float hh=0.011*float(k);occ+=(hh-bodyN(p+n*hh))*sc;sc*=0.72;}O=vec4(vec3(clamp(1.0-occ*uShade1.z,0.2,1.0)),1.0);return;}
+      if(uTheme!=0&&dMod==0)col=godDecoCol(p,n,rd,L1,L2)+vec3(1.0,0.7,0.3)*uFace2.y;
+      else{
+        vec3 base=custOni?uAccent:vec3(0.95,0.78,0.42);
+        col=base*(0.22+0.75*max(nl,0.0))+vec3(1.0)*pow(max(dot(n,h1),0.0),60.0)*0.9*uShade2.x+vec3(1.0,0.6,0.9)*fres*0.35*uShade2.y;
+        col+=vec3(1.0,0.7,0.3)*uFace2.y;}
+    }else{
+      int pi=skinNearest(p);int bb=int(uPI[pi].y);vec3 lq=(uInv[bb]*vec4(p-uBX[bb].xyz,1.0)).xyz;
+      bool thigh=(bb==${BI.thighL}||bb==${BI.thighR});
+      float yWaistBand=mix(uLand1.x,uLand1.y,0.56);
+      float yShortHem=mix(uLand2.x,uLand2.y,0.55);
+      bool shorts=(bb==${BI.pelvis})||(bb==${BI.spine}&&lq.y<yWaistBand+0.002)||(thigh&&lq.y>yShortHem);
+      bool band=(bb==${BI.pelvis}||bb==${BI.spine})&&abs(lq.y-yWaistBand)<0.014;
+      bool trim=thigh&&abs(lq.y-yShortHem)<0.008;
+      bool finger=pi>=${FING[0]}&&pi<${FING[1]};
+      float yFarmWrap=mix(uLand3.y,uLand3.z,0.38),yAnkleWrap=mix(uLand2.y,uLand2.z,0.68);
+      bool wraps=((bb==${BI.farmL}||bb==${BI.farmR})&&lq.y<yFarmWrap)||(uExt3.y<0.5&&(bb==${BI.handL}||bb==${BI.handR})&&!finger)||((bb==${BI.shinL}||bb==${BI.shinR})&&lq.y<yAnkleWrap);
+      if(uDebug==5){
+        bool dr=fluidD(p)>0.004;vec3 mc=vec3(0.92,0.44,0.38);
+        if(oMod==3)mc=(uPI[pi].w>0.5?vec3(0.86,0.22,0.22):vec3(0.90,0.88,0.78));
+        else if(dr&&band)mc=vec3(0.98,0.78,0.20);else if(dr&&trim)mc=vec3(0.95,0.52,0.16);
+        else if(dr&&shorts)mc=vec3(0.24,0.36,0.88);else if(dr&&wraps)mc=vec3(0.90,0.88,0.80);
+        else if(finger)mc=vec3(0.98,0.70,0.56);else if(!dr)mc=vec3(0.20,0.84,0.96);
+        O=vec4(mc*(0.65+0.35*max(nl,0.0)),1.0);return;}
+      float hy=clamp((p.y+0.6)/1.35,0.0,1.0);
+      float wrap=clamp((nl+0.45)/1.45,0.0,1.0);
+      float ao=1.0;{float occ=0.0,sc=1.0;for(int k=1;k<=4;k++){float hh=0.011*float(k);occ+=(hh-bodyN(p+n*hh))*sc;sc*=0.72;}ao=clamp(1.0-occ*uShade1.z,0.2,1.0);}
+      if(uDebug==2){O=vec4(vec3(ao),1.0);return;}
+      wrap*=mix(0.55,1.0,ao);
+      bool dressed=fluidD(p)>0.004;
+      bool clothHit=false;
+      if(oMod==3){
+        col=ecorcheBody(p,n,rd,L1,L2,pi,bb,lq,ao);clothHit=true;
+      }else if(dressed&&shadeExtPart(p,n,rd,L1,L2,bb,lq,ao,oMod,col)){
+        clothHit=true;
+      }else if(oMod==1&&dressed){
+        clothHit=shadeOveralls(p,n,rd,L1,L2,bb,lq,ao,col);
+      }else if(oMod==4&&dressed){
+        clothHit=shadeGymSneakers(p,n,rd,L1,L2,bb,lq,ao,col);
+      }else if(oMod==5&&dressed){
+        clothHit=shadeOlympian(p,n,rd,L1,L2,bb,lq,ao,col);
+      }else if(oMod==6&&dressed){
+        clothHit=shadeAstral(p,n,rd,L1,L2,bb,lq,ao,col);
+      }else if(oMod==2&&dressed){
+        if(shorts&&!band&&!trim){col=clothLit(uCloth*(0.92+0.08*sin(lq.x*180.0+lq.y*90.0)),n,rd,L1,L2,ao);clothHit=true;}
+        else if(band){col=lit(mix(uCloth*0.55,uAccent,0.35),n,rd,L1,L2,ao,22.0,0.16);clothHit=true;}
+        else if(trim){col=lit(uAccent,n,rd,L1,L2,ao,26.0,0.22);clothHit=true;}
+      }else if(oMod==0){
+        if(uTheme!=0&&sMat==0){col=godBody(p,n,rd,L1,L2,bb,lq,shorts,band,trim,dressed,ao,hy);clothHit=true;}
+        else if(uTheme==0&&sMat==0){
+          if(shorts&&!band&&!trim&&dressed){
+            col=(custOni?uCloth:vec3(0.05,0.06,0.17))*(0.45+0.65*wrap)*mix(0.5,1.0,ao)+(custOni?uAccent:vec3(0.35,0.45,0.95))*pow(max(dot(n,h1),0.0),40.0)*0.5*uShade2.x+vec3(0.3,0.35,0.8)*fres*0.30*uShade2.y;clothHit=true;
+          }else if(band&&dressed){
+            float tw=fract(lq.x*46.0+lq.y*30.0+lq.z*20.0);float rope=0.55+0.45*smoothstep(0.0,0.5,tw)*smoothstep(1.0,0.5,tw);
+            col=(custOni?uAccent:vec3(1.0,0.80,0.40))*(0.25+0.75*max(nl,0.0))*rope+vec3(1.0)*pow(max(dot(n,h1),0.0),50.0)*0.7*uShade2.x;clothHit=true;
+          }else if(trim&&dressed){
+            col=(custOni?uAccent:vec3(1.0,0.80,0.40))*(0.30+0.75*max(nl,0.0))+vec3(1.0)*pow(max(dot(n,h1),0.0),50.0)*0.8*uShade2.x;clothHit=true;
+          }else if(wraps&&dressed){
+            float st=fract(lq.y*70.0+lq.x*25.0+lq.z*25.0);float seam=smoothstep(0.0,0.12,st)*smoothstep(0.30,0.18,st);
+            col=vec3(0.93,0.89,0.84)*(0.32+0.72*wrap)*mix(0.55,1.0,ao)*(1.0-0.35*seam)+vec3(0.55,0.45,0.85)*fres*0.25*uShade2.y;clothHit=true;
+          }
+        }
+      }
+      if(!clothHit){
+        int effMat=(sMat==0)?(uTheme==0?2:1):sMat;
+        if(effMat==1)col=godSkin(n,rd,L1,L2,ao,hy);
+        else if(effMat==3)col=vinylSkin(n,rd,L1,L2,ao,hy);
+        else if(effMat==4)col=chromeSkin(n,rd,L1,L2,ao);
+        else if(effMat==5)col=celBodybuilderSkin(p,n,rd,L1,L2,lq,pi,bb,ao,hy);
+        else col=liquidSkin(p,n,rd,L1,L2,lq,ao,hy,custOni);
+        // Sculpted fingernails/toenails & anatomical hand/foot tendon relief
+        if(uExt3.y>0.5&&gExtPart>1.5&&gExtPart<2.5){
+          vec3 nTint=mix(col*1.12+vec3(0.05,0.025,0.02),vec3(0.92,0.80,0.76),0.24);
+          col=mix(col,nTint,0.58)+vec3(1.0,0.96,0.94)*pow(max(dot(n,h1),0.0),72.0)*0.34*uShade2.x*ao;
+        }else if(uExt3.y>0.5&&gExtPart>2.5&&gExtPart<3.5&&uMorph2.z>0.75){
+          float tb=clamp(uMorph2.z-0.65,0.0,1.4)*0.12;
+          col*=1.0+tb*(0.45+0.55*max(nl,0.0));
+        }
+        // Subcutaneous vascularity / veins relief
+        col=applyVascular(col,lq,n,L1,bb);
+        // Subtle tendon/ligament anatomical surface shading when mTendon > 1.05
+        if(uMorph2.z>1.05&&uMorph2.w<0.5){
+          float tBoost=clamp(uMorph2.z-1.0,0.0,1.2)*0.18;
+          if(bb==${BI.spine}&&abs(lq.x)<0.012)col*=1.0-tBoost*smoothstep(0.012,0.0,abs(lq.x));
+          if((bb==${BI.shinL}||bb==${BI.shinR})&&lq.y<mix(uLand2.y,uLand2.z,0.58)&&lq.z<0.0)col*=1.0+tBoost*0.4*smoothstep(0.025,0.005,abs(lq.x-uLand3.w*sign(lq.x)));
+        }
+        // Purposeful celestial deity markings when fOutfit == 6 (sunburst chest sigil + twin arm bands + outer rune stripe!)
+        if(oMod==6&&bb!=${BI.head}&&uMorph2.w<0.5){
+          float mark=0.0;
+          if(bb==${BI.chest}&&lq.z>0.03){
+            // Radiant geometric sternum diamond starburst + sleek vertical axis rune (clean, no bra curves!)
+            float yS=mix(uLand1.z,uLand1.w,0.56);
+            vec2 sp=vec2(lq.x,(lq.y-yS))/0.032;
+            float dm=abs(sp.x)+abs(sp.y);
+            if(abs(dm-0.88)<0.13||dm<0.26)mark=1.0;
+            if(abs(lq.x)<0.0038&&lq.y>yS-0.062&&lq.y<yS+0.056)mark=max(mark,0.85);
+            // Sleek geometric collarbone wing chevrons
+            float chY=yS+0.026+abs(lq.x)*0.18;
+            if(abs(lq.y-chY)<0.0040&&abs(lq.x)>0.034&&abs(lq.x)<0.105)mark=max(mark,0.80);
+          }else if(bb==${BI.uarmL}||bb==${BI.uarmR}){
+            // Twin parallel glowing celestial bands wrapping the biceps/delts
+            float ya=mix(uLand2.w,uLand3.y,0.46);
+            if(abs(abs(lq.y-ya)-0.014)<0.0042)mark=0.95;
+          }else if(bb==${BI.thighL}||bb==${BI.thighR}){
+            // Sleek sacred stripe down the outer thigh
+            if(abs(lq.z)<0.008&&abs(lq.x)>uLand3.w*1.15)mark=0.75;
+          }
+          if(mark>0.01){
+            float pulse=0.80+0.25*sin(uTime*3.5+lq.y*10.0);
+            col+=uAccent*mark*1.05*pulse;
+          }
+        }
+      }
+      // Graphic comic/anime silhouette & muscle-crevice ink contour (applied before crisp eyes/mouth!)
+      col=applyInk(col,nv,ao);
+      // Face rendering (always in canonical headLocal space!)
+      vec3 hp=headLocal(p);
+      if(mat<0.5&&uBX[HEADB].w>0.3&&hp.z>0.055&&hp.y>0.33&&hp.y<0.58){
+        int effEye=(eSty==0)?(uTheme==0?2:1):eSty;
+        if(effEye==3||effEye==4){col=minionFace(hp,col,effEye==4);}
+        else if(effEye==5){col=chibiHimboFace(hp,col);}
+        else if(effEye==6){col=celestialGodFace(hp,col);}
+        else if(effEye==1){col=(uTheme==8&&eSty==0)?jackalFace(hp,col):godFace(hp,col);}
+        else{
+          float isEye=0.0,eSc=clamp(uMorph1.y,0.45,2.0);
+          for(int s=-1;s<=1;s+=2){float sd=float(s);
+            vec2 ee=vec2((hp.x-0.049*sd)/(0.031*eSc),(hp.y-0.470)/(0.040*eSc));
+            vec3 ec=eyeCol(vec2(ee.x*sd,ee.y),isEye,vec2(uLook.x*sd,uLook.y));if(isEye>0.5){col=ec;break;}
+            vec2 bq=vec2((hp.x-0.052*sd)*sd/0.036,(hp.y-0.527-0.012*uFace2.w)/0.0085);
+            float line=uFace2.z*bq.x*1.4;
+            if(bq.x>-1.0&&bq.x<1.05&&abs(bq.y-line)<1.0-0.45*max(bq.x,0.0)){col=LASH*1.2;isEye=1.0;break;}}
+          if(isEye<0.5&&uFace3.x>0.01){vec2 cq=vec2((abs(hp.x)-0.064)/0.024,(hp.y-0.432)/0.012);float k=exp(-dot(cq,cq));
+            float hatch=step(0.55,fract((hp.x*sign(hp.x)+hp.y*0.6)*260.0));col=mix(col,vec3(1.0,0.38,0.58),k*uFace3.x*(0.55+0.25*hatch));}
+          if(isEye<0.5){
+            float sm=uFace.w,op=uFace2.x;vec3 mc=vec3(0.10,0.03,0.12);
+            if(op>0.05){vec2 m=vec2(hp.x/0.019,(hp.y-0.398)/(0.022*op));
+              if(length(m)<1.0){col=mix(vec3(0.35,0.06,0.15),mc,smoothstep(-0.2,0.8,m.y));
+                if(hp.x>0.004&&hp.x<0.013&&hp.y>0.398+0.022*op*0.55-(0.013-hp.x)*0.0)col=vec3(1.0);}}
+            else{float yy=0.400+sm*11.0*hp.x*hp.x-sm*0.0035+0.006*sm*hp.x/0.03;
+              if(abs(hp.y-yy)<0.0036&&abs(hp.x)<0.028)col=mix(col,mc,0.9);
+              if(sm>0.25&&hp.x>0.007&&hp.x<0.015&&hp.y<yy&&hp.y>yy-0.010+abs(hp.x-0.011)*1.6)col=vec3(1.0);}}
+        }
+      }
+    }
+    a=1.0;
+  }else if(tG<1e8){
+    vec3 p=ro+rd*tG;vec2 e=vec2(0.0015,0.0);float mm;
+    vec3 n=normalize(vec3(gate(p+e.xyy,mm)-gate(p-e.xyy,mm),gate(p+e.yxy,mm)-gate(p-e.yxy,mm),gate(p+e.yyx,mm)-gate(p-e.yyx,mm)));
+    if(uDebug==1){O=vec4(n*0.5+0.5,1.0);return;}
+    if(uDebug==6){float z=1.0-clamp((tG-(uCam.z-1.2))/2.4,0.0,1.0);O=vec4(vec3(z),1.0);return;}
+    if(uDebug==5){O=vec4((gm>1.5?vec3(0.30,0.34,0.42):vec3(0.86,0.22,0.26))*(0.65+0.35*max(dot(n,L1),0.0)),1.0);return;}
+    if(uDebug==2){float occ=0.0,sc=1.0;for(int k=1;k<=4;k++){float hh=0.016*float(k);occ+=(hh-gate(p+n*hh,mm))*sc;sc*=0.72;}O=vec4(vec3(clamp(1.0-occ*uShade1.z,0.2,1.0)),1.0);return;}
+    vec3 v=-rd,h1=normalize(L1+v);float nl=max(dot(n,L1),0.0);
+    vec3 base=custOni?(gm>1.5?uGateTrim:uGateBase):(gm>1.5?vec3(0.06,0.05,0.07):vec3(0.80,0.17,0.08));
+    if(uTheme!=0)col=gateGodCol(p-uGate.xyz,n,rd,gm,L1,L2);
+    else col=base*(0.28+0.80*nl)+vec3(1.0,0.9,0.85)*pow(max(dot(n,h1),0.0),40.0)*(gm>1.5?0.35:0.55)*uShade2.x+vec3(0.6,0.4,0.9)*pow(1.0-max(dot(n,v),0.0),3.0)*0.25*uShade2.y;
+    a=1.0;tHit=tG;
+  }
+  if(uDebug==3){
+    vec3 vc=a>0.5?vec3(0.10,0.12,0.18)+col*0.18:vec3(0.0);float va=a>0.5?0.85:0.0;
+    if(uFluid>0.5){
+      vec3 f1=(uFMin-ro)/safeRd,f2=(uFMax-ro)/safeRd,fmn=min(f1,f2),fmx=max(f1,f2);
+      float fn=max(max(fmn.x,fmn.y),max(fmn.z,0.1)),ff=min(min(fmx.x,fmx.y),fmx.z);
+      if(fn<ff){float st=(ff-fn)/44.0,fdS=0.0,fgS=0.0;
+        for(int i=0;i<44;i++){vec3 sp=ro+rd*(fn+st*(float(i)+0.5));vec2 rg=texture(uVol,(sp-uVMin)/uVSz).rg;fdS+=rg.r*st;fgS+=rg.g*st;}
+        vec3 fc=vec3(0.08,0.85,1.0)*min(1.8,fdS*10.0)+vec3(1.0,0.35,0.88)*min(1.8,fgS*14.0);
+        float fa=clamp((fdS*8.0+fgS*10.0),0.0,1.0);vc=vc*(1.0-fa*0.5)+fc;va=max(va,fa);}}
+    O=vec4(clamp(vc,0.0,1.0)*va,va);return;}
+  if(rd.y<0.0){float tg=(FLOORY-ro.y)/rd.y;
+    if(tg>0.0&&tg<tHit){vec3 gp=ro+rd*tg;vec2 d=(gp.xz-uShadow.xy)/vec2(uShadow.z,uShadow.z*0.75);
+      float sh=uShadow.w*exp(-dot(d,d)*2.2);
+      if(uOnly>0.5)sh=0.0;if(uGate.w>0.5){vec2 pq=vec2(abs(gp.x-uGate.x)-${POSTX.toFixed(3)},gp.z-uGate.z);sh=max(sh,0.55*exp(-dot(pq,pq)*600.0));}
+      if(a<0.5){col=vec3(0.04,0.02,0.07);a=sh*0.55;}}}
+  float glow=0.0;if(uFluid>0.5){float t0=tn,t1=min(tf,tHit);if(t0<t1){float st=(t1-t0)/40.0;
+      for(int i=0;i<40;i++){glow+=glowAt(ro+rd*(t0+st*(float(i)+0.5)))*st;}}}
+  glow*=uShade3.y;
+  vec3 gc=vec3(1.0,0.72,0.95)*glow;
+  float smA=0.0;if(int(uProp.x+0.5)==4){vec3 o=(uPropInv*vec4(ro,1.0)).xyz,dd=(uPropInv*vec4(rd,0.0)).xyz;
+    vec3 iv=1.0/(dd+vec3(1e-7)),ta=(vec3(-0.035,0.125,-0.035)-o)*iv,tb=(vec3(0.15,0.35,0.06)-o)*iv;
+    vec3 lo=min(ta,tb),hi=max(ta,tb);float s0=max(max(max(lo.x,lo.y),lo.z),0.0),s1=min(min(min(hi.x,hi.y),hi.z),tHit);float sm=0.0;
+    if(s1>s0){float st=(s1-s0)/32.0,jt=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
+      for(int i=0;i<32;i++){vec3 q=o+dd*(s0+st*(float(i)+jt));float y=q.y-0.125;
+        vec2 c=vec2(0.012*sin(y*30.0-uTime*2.1)+0.42*y+0.05*y*sin(y*11.0+uTime*0.8),0.010*cos(y*25.0-uTime*1.7)+0.08*y);
+             float w=0.0065+0.090*y,d=length(q.xz-c);sm+=exp(-d*d/(w*w))*smoothstep(0.0,0.012,y)*(1.0-smoothstep(0.05,0.22,y))*(0.004/w);}
+           sm*=st*uProp.z*70.0;}
+    smA=clamp(sm,0.0,0.62);}
+  const vec3 SMK=vec3(0.88,0.86,0.97);
+  if(a>0.5){col+=gc*0.5;col=mix(col,SMK,smA);}
+  else{col=col*a+gc;a=max(a,min(1.0,glow*0.9));col=col*(1.0-smA)+SMK*smA;a=a+smA*(1.0-a);O=vec4(col,a);return;}
+  col=col/(1.0+col*uShade3.z);
+  O=vec4(col*a,a);
+}`;
+  return s.slice(0,mainIdx)+tunedMain;
+}
+// Physical finish: one post-build shader layer, isolated from simulation and effect passes.
+// Keep the stock and enhanced-sculpt paths intact; a uniform enables the finish for every existing form.
+function buildPhysicalFS(src){
+  const put=(a,b)=>{if(!src.includes(a))throw new Error('physical shader patch miss: '+a.slice(0,64));src=src.replace(a,b);};
+  put('uniform int uTheme;', 'uniform float uPhysical;uniform vec4 uContact[2];\nuniform int uTheme;');
+  put('vec3 godSkin(vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao,float hy){', `
+// GGX microfacet specular with Schlick Fresnel and Smith masking. Soft tissue scattering below
+// is an inexpensive wrapped-light approximation, not a claim of volumetric path tracing.
+vec3 physicalSpec(vec3 n,vec3 v,vec3 l,vec3 f0,float rough){
+  vec3 h=normalize(v+l);float nv=max(dot(n,v),.001),nl=max(dot(n,l),.001),nh=max(dot(n,h),0.),vh=max(dot(v,h),0.);
+  float a=rough*rough,a2=a*a,z=nh*nh*(a2-1.)+1.;float D=a2/(3.141593*z*z);
+  float k=(rough+1.)*(rough+1.)*.125,Gv=nv/(nv*(1.-k)+k),Gl=nl/(nl*(1.-k)+k);
+  vec3 F=f0+(1.-f0)*pow(1.-vh,5.);return D*Gv*Gl*F/(4.*nv*nl)*nl;
+}
+vec3 physicalSkin(vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao,float hy){
+  vec3 v=-rd,alb=uSkin*mix(.96,1.025,hy);float nl=dot(n,L1),nv=max(dot(n,v),0.);
+  float rough=uTheme==15?.62:uTheme==8?.70:.48;
+  vec3 warm=vec3(1.,.94,.86),cool=vec3(.77,.85,1.);
+  float dif=max(nl,0.)*mix(.22,1.,gSh),fill=max(dot(n,L2),0.);
+  vec3 c=alb*(warm*(.29+.96*dif)+cool*.26*fill*uShade3.w)*mix(.76,1.,ao);
+  float wrap=clamp((nl+.34)/1.34,0.,1.)-max(nl,0.);
+  c+=alb*mix(uSkinDeep,vec3(.80,.31,.20),.18)*wrap*.60*uShade2.z*mix(.80,1.,gSh);
+  c+=alb*vec3(.18,.13,.10)*max(-n.y,0.)*.28;
+  c+=physicalSpec(n,v,L1,vec3(.028),rough)*warm*2.5*uShade2.x*gSh;
+  c+=physicalSpec(n,v,L2,vec3(.028),rough)*cool*.55*uShade2.x;
+  c+=alb*pow(1.-nv,4.)*.045*uShade2.w;
+  return c;
+}
+vec3 physicalMetal(vec3 c,vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao){
+  vec3 v=-rd;vec3 env=max(sky(reflect(rd,n)),vec3(.19,.18,.20));
+  return c*(.30+.38*max(dot(n,L1),0.)*gSh)*mix(.72,1.,ao)+env*c*.42*uShade2.w
+    +physicalSpec(n,v,L1,c,.34)*1.5*uShade2.x*gSh+physicalSpec(n,v,L2,c,.34)*.32*uShade2.x;
+}
+vec3 godSkin(vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao,float hy){
+  if(uPhysical>.5)return physicalSkin(n,rd,L1,L2,ao,hy);`);
+  put('vec3 goldC(vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao){',
+    'vec3 goldC(vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao){if(uPhysical>.5)return physicalMetal(uAccent,n,rd,L1,L2,ao);');
+  put('vec3 metC(vec3 g,vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao){',
+    'vec3 metC(vec3 g,vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao){if(uPhysical>.5)return physicalMetal(g,n,rd,L1,L2,ao);');
+  put('vec3 clothLit(vec3 c,vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao){',
+    `vec3 clothLit(vec3 c,vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao){
+      if(uPhysical>.5){float nv=max(dot(n,-rd),0.),nl=max(dot(n,L1),0.);
+        return c*(.25+.78*nl*mix(.35,1.,gSh)+.16*max(dot(n,L2),0.))*mix(.65,1.,ao)
+          +c*pow(1.-nv,5.)*.11;}`);
+  put('vec3 godEye(vec2 e,inout float isEye,vec2 lk,vec3 sk){', `
+vec3 physicalEye(vec2 e,inout float isEye,vec2 lk,vec3 sk){
+  float kohl=uTheme==2?1.:0.,blink=clamp(uFace.x,0.,1.);
+  vec3 lid=mix(sk*.48,uHair*.25,.42);if(kohl>.5)lid=vec3(.018,.013,.018);
+  float opening=1.-smoothstep(.05,.95,blink);
+  float top=(.44-.37*e.x*e.x+.06*e.x)*opening-uFace.z*.14*(1.-e.x);
+  float bot=(-.34+.27*e.x*e.x-.035*e.x)*opening;
+  if(uFace.y>.5){float arc=abs(length(e-vec2(0.,-.95))-1.15);
+    if(arc<.065&&e.y>-.15&&abs(e.x)<.98){isEye=1.;return lid;}return sk;}
+  if(opening<.08){if(abs(e.y+.02-.12*e.x*e.x)<.045&&abs(e.x)<.94){isEye=1.;return lid;}return sk;}
+  float ax=abs(e.x);
+  if(ax<.96&&e.y<top&&e.y>bot){isEye=1.;
+    float edge=smoothstep(0.,.11,min(top-e.y,e.y-bot));
+    vec3 c=vec3(.81,.80,.75)*(.63+.37*edge)*mix(.72,1.,1.-smoothstep(.55,.97,ax));
+    vec2 ic=e-clamp(lk,vec2(-.40,-.19),vec2(.40,.19));float ir=length(ic*vec2(1.,1.29));
+    float an=atan(ic.y*1.29,ic.x);
+    vec3 iris=uIris*(.77+.13*sin(an*29.+ir*18.)+.07*sin(an*47.-ir*31.));
+    iris=mix(iris*1.23,iris,smoothstep(.14,.30,ir));iris=mix(iris,uIris*.24,smoothstep(.38,.49,ir));
+    iris=mix(vec3(.012,.010,.014),iris,smoothstep(.16,.19,ir));
+    c=mix(c,iris,1.-smoothstep(.48,.51,ir));
+    vec3 en=normalize(vec3(e.x*.64,e.y*1.65,1.)),key=normalize(vec3(uL1.x*.45,uL1.y*.55,1.));
+    float glint=pow(max(dot(en,key),0.),560.);c+=vec3(1.,.97,.91)*glint*.42;
+    c*=.78+.22*(1.-smoothstep(top-.23,top,e.y));
+    c=mix(lid,c,smoothstep(0.,.038+.025*kohl,top-e.y));
+    if(e.x<-.80)c=mix(c,sk*vec3(1.06,.65,.63),(1.-smoothstep(-.96,-.80,e.x))*.55);
+    return c;}
+  if(ax<.98&&e.y>=top&&e.y<top+.045+.04*kohl){isEye=1.;return lid;}
+  if(ax<.94&&e.y<bot&&e.y>bot-.05){isEye=1.;return mix(sk,lid,.25);}
+  if(kohl>.5&&e.x>.84&&e.x<1.80&&abs(e.y-.11*(e.x-.84))<.07){isEye=1.;return lid;}
+  return sk;
+}
+vec3 godEye(vec2 e,inout float isEye,vec2 lk,vec3 sk){
+  if(uPhysical>.5)return physicalEye(e,isEye,lk,sk);`);
+  // Anchor legacy accessories and robe panels to the same morph coordinate space as their body.
+  put('return uTheme>=15?q*uThemeIA[b]+uThemeIB[b]:q;', 'return (uTheme>=15||uPhysical>.5)?q*uThemeIA[b]+uThemeIB[b]:q;');
+  // Preserve liquid behaviour and colour on the oni; use the same surface finish only on bound skin.
+  put('else col=liquidSkin(p,n,rd,L1,L2,lq,ao,hy,custOni);',
+    'else {col=liquidSkin(p,n,rd,L1,L2,lq,ao,hy,custOni);if(uPhysical>.5&&dressed)col=mix(col,physicalSkin(n,rd,L1,L2,ao,hy),.68);}');
+  put('float sh=uShadow.w*exp(-dot(d,d)*2.2);', `float sh=uShadow.w*exp(-dot(d,d)*2.2);
+      if(uPhysical>.5&&uOnly<.5){for(int i=0;i<2;i++){
+        vec4 f=uContact[i];float spread=1.+f.y*3.;vec2 delta=(gp.xz-f.xz)/vec2(.058,.092)/max(.2,f.w)/spread;
+        float contact=exp(-dot(delta,delta)*1.5)*exp(-f.y*9.)*.82;sh=max(sh,contact);}}`);
+  return src;
+}
+
+function mkProg(god,tuned){const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));
+  const fs=tuned?buildPhysicalFS(buildTunedFS(FS,god)):(god?FS.replace('#define GODS 0','#define GODS 1'):FS);
+  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));return {pr,loc:{},body:null,morphRev:-1,ready:false};}
+const PROG=[mkProg(false,false),null,null,null];let CUR=PROG[0];gl.useProgram(CUR.pr);
 const U=n=>(n in CUR.loc)?CUR.loc[n]:(CUR.loc[n]=gl.getUniformLocation(CUR.pr,n));
 const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_3D,tex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
 gl.texStorage3D(gl.TEXTURE_3D,1,gl.RG8,NX,NY,NZ);
 for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_3D,p,gl.LINEAR);
 for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_3D,p,gl.CLAMP_TO_EDGE);
 {const z=new Uint8Array(NX*NY*2);for(let k=0;k<NZ;k++)gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,k,NX,NY,1,gl.RG,gl.UNSIGNED_BYTE,z);}
-function useProg(god){const k=god?1:0;if(!PROG[k])PROG[k]=mkProg(god);if(CUR!==PROG[k]){CUR=PROG[k];gl.useProgram(CUR.pr);}
+function useProg(god,tuned){const k=(tuned?2:0)+(god?1:0);if(!PROG[k])PROG[k]=mkProg(god,tuned);if(CUR!==PROG[k]){CUR=PROG[k];gl.useProgram(CUR.pr);}
   if(!CUR.ready){CUR.ready=true;gl.uniform1i(U('uVol'),0);gl.uniform3fv(U('uVMin'),VMIN);gl.uniform3fv(U('uVSz'),VSZ);}}
-useProg(false);
+useProg(false,false);
 function uploadPrims(){const PA=new Float32Array(NP*4),PB=new Float32Array(NP*4),PI=new Float32Array(NP*4);
   PRIMS.forEach((P,i)=>{PA.set([P.a[0],P.a[1],P.a[2],P.r1],i*4);PB.set([P.b[0],P.b[1],P.b[2],P.r2],i*4);PI.set([P.t,P.bone,P.k,P.m],i*4);});
   gl.uniform4fv(U('uPA'),PA);gl.uniform4fv(U('uPB'),PB);gl.uniform4fv(U('uPI'),PI);}
-uploadPrims();PROG[0].body='oni';
+uploadPrims();PROG[0].body='oni';PROG[0].morphRev=morphRev;
+const SHADER_KEYS=['fluidIso','fluidScale','fluidBlend','skinBlend','pumpGain','aoStrength','specGain','fresnelGain','sssGain','envGain','glitterGain','glowGain','toneMap','keyAz','keyEl','fillAz','fillEl','fillGain','camYaw','camEl','camDist','camFocal','camTx','camTy','camTz','debugMode'];
+function isThemeCustomized(k){const T=THEMES[k],D=THEMES_DEF[k];if(!T||!D)return false;
+  for(const c of THEME_COLS)for(let j=0;j<3;j++)if(Math.abs(T[c][j]-D[c][j])>1e-5)return true;return false;}
+function needsTuned(){
+  if(isThemeCustomized(themeName))return true;
+  if(morphActive())return true;
+  for(let i=0;i<SHADER_KEYS.length;i++){const k=SHADER_KEYS[i];if(CFG[k]!==PARAM_DEF[k])return true;}
+  return false;
+}
 function setSize(w,h){if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}}
 const inv=new Float32Array(NB*16),bx=new Float32Array(NB*4),ps=new Float32Array(NP*4),po=new Float32Array(NP*4),IM=new Array(NB);
 function drawGate(){drawOnly=true;const d=SCENE.draw;SCENE.draw=true;
   const FB=fluidBox;fluidBox=null;try{draw(true);}finally{drawOnly=false;SCENE.draw=d;fluidBox=FB;}}
 function draw(gateOnly){
+  const t0=performance.now();
   const vol=gateOnly?null:bakeVolume();
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_3D,tex);
   if(vol)gl.texSubImage3D(gl.TEXTURE_3D,0,vol.ub[0],vol.ub[1],vol.ub[2],vol.w,vol.h,vol.d,gl.RG,gl.UNSIGNED_BYTE,sub.subarray(0,vol.n));
+  const T=THEMES[themeName],tuned=needsTuned();
+  useProg(T.id!==0,tuned);
+  setBody(T.id?T.body||'hero':'oni');
+  if(CUR.body!==curBody||CUR.morphRev!==morphRev){uploadPrims();CUR.body=curBody;CUR.morphRev=morphRev;}
   if(fluidBox){const v2w=(i,a)=>VMIN[a]+i/((a===0?NX:a===1?NY:NZ)-1)*VSZ[a];
     gl.uniform1f(U('uFluid'),1);gl.uniform3f(U('uFMin'),v2w(fluidBox[0],0),v2w(fluidBox[1],1),v2w(fluidBox[2],2));gl.uniform3f(U('uFMax'),v2w(fluidBox[3],0),v2w(fluidBox[4],1),v2w(fluidBox[5],2));}
   else gl.uniform1f(U('uFluid'),0);
   for(let b=0;b<NB;b++){const I=affInv(BW[b]),m=I.M;IM[b]=m;
-    inv.set([m[0],m[3],m[6],0,m[1],m[4],m[7],0,m[2],m[5],m[8],0,I.t[0],I.t[1],I.t[2],1],b*16);
-    bx.set([LAG[b*3],LAG[b*3+1],LAG[b*3+2],COH[b]],b*4);}
-  {const T=THEMES[themeName];useProg(T.id!==0);setBody(T.id?T.body||'hero':'oni');if(CUR.body!==curBody){uploadPrims();CUR.body=curBody;}}
+    const o16=b*16,o4=b*4,o3=b*3;
+    inv[o16]=m[0];inv[o16+1]=m[3];inv[o16+2]=m[6];inv[o16+3]=0;
+    inv[o16+4]=m[1];inv[o16+5]=m[4];inv[o16+6]=m[7];inv[o16+7]=0;
+    inv[o16+8]=m[2];inv[o16+9]=m[5];inv[o16+10]=m[8];inv[o16+11]=0;
+    inv[o16+12]=I.t[0];inv[o16+13]=I.t[1];inv[o16+14]=I.t[2];inv[o16+15]=1;
+    bx[o4]=LAG[o3];bx[o4+1]=LAG[o3+1];bx[o4+2]=LAG[o3+2];bx[o4+3]=COH[b];}
   gl.uniformMatrix4fv(U('uInv'),false,inv);gl.uniform4fv(U('uBX'),bx);gl.uniform1f(U('uDS'),ROOTS);gl.uniform1f(U('uPump'),FX.pump);
-  for(let i=0;i<NP;i++){const P=PRIMS[i],b=P.bone,c=affApply(BW[b],PBS[i].c),o=[JO[i*3],JO[i*3+1],JO[i*3+2]];
-    const lo=app3(IM[b],o);po[i*4]=lo[0];po[i*4+1]=lo[1];po[i*4+2]=lo[2];
-    ps.set([c[0]+LAG[b*3]+o[0],c[1]+LAG[b*3+1]+o[1],c[2]+LAG[b*3+2]+o[2],PBS[i].r*ROOTMAX*(1+0.17*FX.pump*P.m)*Math.max(COH[b],0.05)+0.004],i*4);}
+  const pumpRad=CFG.pumpGain+0.01;
+  let mnx=9,mny=9,mnz=9,mxx=-9,mxy=-9,mxz=-9;
+  for(let i=0;i<NP;i++){const P=PRIMS[i],b=P.bone,c=affApply(BW[b],PBS[i].c),o3=i*3,o4=i*4,b3=b*3;
+    const ox=JO[o3],oy=JO[o3+1],oz=JO[o3+2],im=IM[b];
+    po[o4]=im[0]*ox+im[1]*oy+im[2]*oz;po[o4+1]=im[3]*ox+im[4]*oy+im[5]*oz;po[o4+2]=im[6]*ox+im[7]*oy+im[8]*oz;
+    const sx=c[0]+LAG[b3]+ox,sy=c[1]+LAG[b3+1]+oy,sz=c[2]+LAG[b3+2]+oz;
+    const sr=PBS[i].r*ROOTMAX*(1+pumpRad*FX.pump*P.m)*Math.max(COH[b],0.05)+0.004;
+    ps[o4]=sx;ps[o4+1]=sy;ps[o4+2]=sz;ps[o4+3]=sr;
+    if(sx-sr<mnx)mnx=sx-sr;if(sy-sr<mny)mny=sy-sr;if(sz-sr<mnz)mnz=sz-sr;
+    if(sx+sr>mxx)mxx=sx+sr;if(sy+sr>mxy)mxy=sy+sr;if(sz+sr>mxz)mxz=sz+sr;}
   gl.uniform4fv(U('uPS'),ps);gl.uniform4fv(U('uPO'),po);
   gl.uniform2f(U('uLook'),LOOK.x*0.34*LOOK.w,LOOK.y*0.22*LOOK.w);
-  let mn=[9,9,9],mx=[-9,-9,-9];
-  for(let i=0;i<NP;i++){for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],ps[i*4+k]-ps[i*4+3]);mx[k]=Math.max(mx[k],ps[i*4+k]+ps[i*4+3]);}}
-  for(let i=0;i<N;i++){if(SE[i]>0.97&&OW[i]<0.01)continue;const q=[px[i],py[i],pz[i]];for(let k=0;k<3;k++){if(q[k]<mn[k])mn[k]=q[k];if(q[k]>mx[k])mx[k]=q[k];}}
-  const hp=bonePt('head',[0,THEMES[themeName].id?0.84:0.76,-0.06]);for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],hp[k]);mx[k]=Math.max(mx[k],hp[k]);}
-  for(const [b,q] of (THEMES[themeName].bound||[])){const w=bonePt(b,q);for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],w[k]);mx[k]=Math.max(mx[k],w[k]);}}
+  for(let i=0;i<N;i++){if(SE[i]>0.97&&OW[i]<0.01)continue;
+    const x=px[i],y=py[i],z=pz[i];
+    if(x<mnx)mnx=x;if(y<mny)mny=y;if(z<mnz)mnz=z;
+    if(x>mxx)mxx=x;if(y>mxy)mxy=y;if(z>mxz)mxz=z;}
+  const hp=bonePt('head',[headXform[0],headXform[1]+(T.id?0.368:0.288)*headXform[3],headXform[2]-0.072*headXform[3]]);
+  if(hp[0]<mnx)mnx=hp[0];if(hp[1]<mny)mny=hp[1];if(hp[2]<mnz)mnz=hp[2];
+  if(hp[0]>mxx)mxx=hp[0];if(hp[1]>mxy)mxy=hp[1];if(hp[2]>mxz)mxz=hp[2];
+  if(CFG.fEyeStyle===3||CFG.fEyeStyle===4){
+    const gp=bonePt('head',[headXform[0],headXform[1],headXform[2]+0.22*headXform[3]*Math.max(1,CFG.fEyeScale)]);
+    if(gp[0]-0.16*headXform[3]<mnx)mnx=gp[0]-0.16*headXform[3];if(gp[0]+0.16*headXform[3]>mxx)mxx=gp[0]+0.16*headXform[3];
+    if(gp[2]+0.04>mxz)mxz=gp[2]+0.04;if(gp[2]-0.04<mnz)mnz=gp[2]-0.04;
+  }
+  if(CFG.fDivineAura>0){
+    const cp=bonePt('chest',[0,LAND1[2]+0.12,0]);
+    const rx=CFG.fDivineAura===2?0.86:0.54,ry=CFG.fDivineAura===2?0.68:0.56,rz=0.52;
+    if(cp[0]-rx<mnx)mnx=cp[0]-rx;if(cp[0]+rx>mxx)mxx=cp[0]+rx;
+    if(cp[1]-0.45<mny)mny=cp[1]-0.45;if(cp[1]+ry>mxy)mxy=cp[1]+ry;
+    if(cp[2]-rz<mnz)mnz=cp[2]-rz;if(cp[2]+0.25>mxz)mxz=cp[2]+0.25;
+  }
+  const extDetail=(tuned&&(CFG.fEnhance||geomMorphActive()||CFG.fOutfit===1||CFG.fOutfit===3||CFG.fOutfit===4||CFG.fOutfit===5||CFG.fHandPose!==PARAM_DEF.fHandPose))?1:0;
+  EXT1[3]=CFG.fHandPose;EXT3[1]=extDetail;EXT3[2]=CFG.fEnhance?1:0;
+  if(extDetail){
+    const hs=EXT1[0]*1.15,fs=EXT1[1];
+    for(const [b,s] of [['handL',1],['handR',-1]]){
+      const hc=bonePt(b,[s*EXT2[2],EXT2[3]-0.072*hs,EXT3[0]+0.008*hs]);
+      const r=0.175*hs*ROOTMAX;
+      if(hc[0]-r<mnx)mnx=hc[0]-r;if(hc[1]-r<mny)mny=hc[1]-r;if(hc[2]-r<mnz)mnz=hc[2]-r;
+      if(hc[0]+r>mxx)mxx=hc[0]+r;if(hc[1]+r>mxy)mxy=hc[1]+r;if(hc[2]+r>mxz)mxz=hc[2]+r;
+    }
+    for(const [b,s] of [['footL',1],['footR',-1]]){
+      const fc=bonePt(b,[s*EXT1[2],EXT2[0]-0.015*fs,EXT2[1]+0.055*fs]);
+      const rx=0.10*fs*ROOTMAX,ry=0.075*fs*ROOTMAX,rz=0.175*fs*ROOTMAX;
+      if(fc[0]-rx<mnx)mnx=fc[0]-rx;if(fc[1]-ry<mny)mny=fc[1]-ry;if(fc[2]-rz<mnz)mnz=fc[2]-rz;
+      if(fc[0]+rx>mxx)mxx=fc[0]+rx;if(fc[1]+ry>mxy)mxy=fc[1]+ry;if(fc[2]+rz>mxz)mxz=fc[2]+rz;
+    }
+  }
+  if(T.bound&&!CFG.fOutfit)for(const [b,q] of T.bound){const w=bonePt(b,(T.id>=15||CFG.fPhysical)?themeBindPt(b,q):q);
+    if(w[0]<mnx)mnx=w[0];if(w[1]<mny)mny=w[1];if(w[2]<mnz)mnz=w[2];
+    if(w[0]>mxx)mxx=w[0];if(w[1]>mxy)mxy=w[1];if(w[2]>mxz)mxz=w[2];}
   if(PROP.type&&PROP.s>0.01){const c=PROP.bone<0?PROP.off:affApply(BW[PROP.bone],PROP.off),R=euler(PROP.rot),sc=PROP.s*ROOTS,r=0.19*sc;
-    for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],c[k]-r);mx[k]=Math.max(mx[k],c[k]+r);}
+    if(c[0]-r<mnx)mnx=c[0]-r;if(c[1]-r<mny)mny=c[1]-r;if(c[2]-r<mnz)mnz=c[2]-r;
+    if(c[0]+r>mxx)mxx=c[0]+r;if(c[1]+r>mxy)mxy=c[1]+r;if(c[2]+r>mxz)mxz=c[2]+r;
     const A=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++)A[i*3+j]=R[j*3+i]/sc;          // world -> prop: R^T (p-c) / s
     const b=[0,1,2].map(i=>-(A[i*3]*c[0]+A[i*3+1]*c[1]+A[i*3+2]*c[2]));
     gl.uniformMatrix4fv(U('uPropInv'),false,[A[0],A[3],A[6],0,A[1],A[4],A[7],0,A[2],A[5],A[8],0,b[0],b[1],b[2],1]);
     gl.uniform4f(U('uProp'),PROP.type,PROP.a,sc,PROP.a);}
   else gl.uniform4f(U('uProp'),0,0,1,0);
-  gl.uniform3f(U('uBMin'),mn[0]-0.06,Math.max(FLOOR-0.02,mn[1]-0.06),mn[2]-0.06);gl.uniform3f(U('uBMax'),mx[0]+0.06,mx[1]+0.06,mx[2]+0.06);
-  const pc=bonePt('pelvis',[0,-0.12,0]),lift=Math.max(0,Math.min(bonePt('footL',[0.11,-0.65,0.03])[1],bonePt('footR',[-0.11,-0.65,0.03])[1])-FLOOR);
+  gl.uniform3f(U('uBMin'),mnx-0.06,Math.max(FLOOR-0.02,mny-0.06),mnz-0.06);gl.uniform3f(U('uBMax'),mxx+0.06,mxy+0.06,mxz+0.06);
+  const pc=bonePt('pelvis',[0,LAND1[0]-0.02,0]),lift=Math.max(0,Math.min(bonePt('footL',[H_CUR[13][0],FLOOR,0.03])[1],bonePt('footR',[H_CUR[16][0],FLOOR,0.03])[1])-FLOOR);
   gl.uniform4f(U('uShadow'),pc[0],pc[2],0.22+0.10*Math.min(1,lift*3),0.9*Math.exp(-lift*5));
-  gl.uniform4f(U('uFace'),FX.blink,FX.happy,FX.sad,FX.smile);gl.uniform4f(U('uFace2'),FX.open,FX.hornGlow,FX.brow,FX.browUp);gl.uniform4f(U('uFace3'),FX.blush,0,0,0);{const T=THEMES[themeName];gl.uniform1i(U('uTheme'),T.id);for(const [u,k] of [['uSkinDeep','deep'],['uSkin','skin'],['uAccent','accent'],['uCloth','cloth'],['uHair','hair'],['uGateBase','gate'],['uGateTrim','trim'],['uIris','iris']])gl.uniform3fv(U(u),T[k]);}gl.uniform4fv(U('uGrow'),CTL.grow);
-  {const T=THEMES[themeName];if(T.hem!==undefined){const D=[];
+  gl.uniform4f(U('uFace'),FX.blink,FX.happy,FX.sad,FX.smile);gl.uniform4f(U('uFace2'),FX.open,FX.hornGlow,FX.brow,FX.browUp);gl.uniform4f(U('uFace3'),FX.blush,0,0,0);
+  gl.uniform1i(U('uTheme'),T.id);
+  gl.uniform3fv(U('uSkinDeep'),T.deep);gl.uniform3fv(U('uSkin'),T.skin);gl.uniform3fv(U('uAccent'),T.accent);gl.uniform3fv(U('uCloth'),T.cloth);
+  gl.uniform3fv(U('uHair'),T.hair);gl.uniform3fv(U('uGateBase'),T.gate);gl.uniform3fv(U('uGateTrim'),T.trim);gl.uniform3fv(U('uIris'),T.iris);
+  gl.uniform4fv(U('uGrow'),CTL.grow);
+  if(T.hem!==undefined){const D=[];
     for(const [b,q] of [['thighL',[0.090,-0.160,0.010]],['thighR',[-0.090,-0.160,0.010]],['shinL',[0.100,-0.385,0.016]],['shinR',[-0.100,-0.385,0.016]],['shinL',[0.104,T.hem+0.01,-0.002]],['shinR',[-0.104,T.hem+0.01,-0.002]]])
-      {const w=bonePt(b,q);D.push(w[0]+LAG[BI[b]*3],w[1]+LAG[BI[b]*3+1],w[2]+LAG[BI[b]*3+2]);}
-    gl.uniform3fv(U('uDrs'),D);}}
+      {const w=bonePt(b,(T.id>=15||CFG.fPhysical)?themeBindPt(b,q):q);D.push(w[0]+LAG[BI[b]*3],w[1]+LAG[BI[b]*3+1],w[2]+LAG[BI[b]*3+2]);}
+    gl.uniform3fv(U('uDrs'),D);}
+  if(tuned){
+    gl.uniform1f(U('uThemeCustom'),isThemeCustomized(themeName)?1:0);
+    gl.uniform4f(U('uCam'),CFG.camYaw,CFG.camEl,CFG.camDist,CFG.camFocal);gl.uniform3f(U('uCamTgt'),CFG.camTx,CFG.camTy,CFG.camTz);
+    gl.uniform3fv(U('uL1'),lightL1);gl.uniform3fv(U('uL2'),lightL2);
+    gl.uniform4f(U('uShade1'),CFG.skinBlend,CFG.fluidBlend,CFG.aoStrength,CFG.pumpGain);
+    gl.uniform4f(U('uShade2'),CFG.specGain,CFG.fresnelGain,CFG.sssGain,CFG.envGain);
+    gl.uniform4f(U('uShade3'),CFG.glitterGain,CFG.glowGain,CFG.toneMap,CFG.fillGain);
+    gl.uniform4f(U('uFluidP'),CFG.fluidIso,CFG.fluidScale,0,0);
+    gl.uniform1f(U('uPhysical'),CFG.fPhysical?1:0);
+    for(const [b,j] of [['footL',0],['footR',1]]){
+      const i=BI[b],w=bonePt(b,[H_CUR[i][0],H_CUR[i][1]-.04*EXT1[1],H_CUR[i][2]+.04*EXT1[1]]);
+      gl.uniform4f(U('uContact['+j+']'),w[0],Math.max(0,w[1]-FLOOR),w[2],EXT1[1]*ROOTMAX);}
+    gl.uniform4fv(U('uHeadXform'),headXform);
+    gl.uniform3fv(U('uThemeIA'),THEME_IA);gl.uniform3fv(U('uThemeIB'),THEME_IB);gl.uniform1f(U('uThemeMetric'),themeMetric);
+    gl.uniform4fv(U('uLand1'),LAND1);gl.uniform4fv(U('uLand2'),LAND2);gl.uniform4fv(U('uLand3'),LAND3);
+    gl.uniform4f(U('uMorph1'),CFG.fEyeStyle,CFG.fEyeScale,CFG.fHeadShape,CFG.fDecoMode);
+    gl.uniform4f(U('uMorph2'),CFG.fSkinMat,CFG.fOutfit,CFG.mTendon,CFG.mPillBlend);
+    gl.uniform4f(U('uMorph3'),CFG.fDivineAura,CFG.fInkOutline,CFG.mVascular,CFG.mChestShape);
+    gl.uniform4fv(U('uExt1'),EXT1);gl.uniform4fv(U('uExt2'),EXT2);gl.uniform4fv(U('uExt3'),EXT3);
+    gl.uniform1i(U('uDebug'),CFG.debugMode|0);
+  }
   gl.uniform4f(U('uGate'),SCENE.x,SCENE.y,SCENE.z,SCENE.draw?1:0);gl.uniform1f(U('uOnly'),drawOnly?1:0);
   gl.uniform2f(U('R'),cv.width,cv.height);gl.uniform1f(U('uTime'),simT);
   gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.BLEND);
   gl.drawArrays(gl.TRIANGLES,0,3);
+  lastDrawMs=performance.now()-t0;
 }
 // ═════════════════════════════════ ROWS ═════════════════════════════════
 // t in [0,1) is the position in the 1.1 s loop. Short rows leave and return to neutral() at t=0.
@@ -2442,11 +4892,13 @@ function burst(speed){const c=bonePt('chest',[0,0.08,0.02]);
     vx[i]+=dx/L*k;vy[i]+=dy/L*k*0.8+0.35*speed;vz[i]+=dz/L*k;}}
 function poke(s){s=s||1;WOB.v-=3.4*s;const c=bonePt('chest',[0,0.10,0]);
   for(let i=0;i<N;i++){if(SE[i]<0.5)continue;const dx=px[i]-c[0],dy=py[i]-c[1],dz=pz[i]-c[2],d=Math.hypot(dx,dy,dz)+1e-3,k=0.5*s/d;vx[i]+=dx*k;vy[i]+=dy*k;vz[i]+=dz*k;}}
-return {setTheme,themeState,THEMES,_dev:{neutral,addR,computeBones,affApply,BI,BDEF,clonePose},N,NP,NB,G,ROWS,LOOP,STEPS,COLS,DT,step,stepBlend,draw,resetSim,setSize,canvas:cv,gl,poke,burst,REACT_DUR,FIDGET_DUR,LOOK,FX,
+return {setTheme,themeState,THEMES,getThemeColors,setThemeColors,resetThemeColors,
+  getParams,getDefaultParams,setParams,resetParams,getParamSchema,setCamera,resetCamera,setFaceOverride,clearFaceOverride,getFaceOverride,
+  _dev:{neutral,addR,computeBones,affApply,BI,BDEF,clonePose},N,NP,NB,G,ROWS,LOOP,STEPS,COLS,DT,step,stepBlend,draw,resetSim,setSize,canvas:cv,gl,poke,burst,REACT_DUR,FIDGET_DUR,LOOK,FX,
   rowPose,simulate:physics,mixPose,clonePose,setFrameAccel:(ax,ay)=>{FAX=ax;FAY=ay;},drawGate,SCENE,GX,GZ,POSTX,FLOOR,CAMR,CAMU,
   setScene:o=>{Object.assign(SCENE,o);},
   setHook:f=>{HOOK=f;},
-  stats:()=>({nAct,simT:+simT.toFixed(2),fluidBox}),
-  _dbg:{px,py,pz,TX,TY,TZ,S,SE,COH,LAG,FX,PRIMS,BDEF,RHO0:()=>RHO0}};
+  stats:()=>({nAct,simT:+simT.toFixed(2),fluidBox,simMs:+lastSimMs.toFixed(2),drawMs:+lastDrawMs.toFixed(2),uploadBytes:lastUploadBytes,theme:themeName,rho0:+RHO0.toFixed(2)}),
+  _dbg:{px,py,pz,TX,TY,TZ,S,SE,COH,LAG,FX,PRIMS,BDEF,RHO0:()=>RHO0,CFG}};
 }
 if(typeof window!=='undefined')window.createPetEngine=createPetEngine;

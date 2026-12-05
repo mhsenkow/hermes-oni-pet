@@ -84,22 +84,27 @@ time) lives in `references/authoring-lessons.md`. Short version:
 The repo's `live/` directory ships the real-time WebGL version: an SPH simulation raymarched per
 frame inside the Hermes desktop app (`engine14.js` + a `live14.js` canvas hook injected via
 `apply_live.py`, reversible). The live build adds idle jiggle, mouse tracking, a draggable torii
-shrine with a menu, and **morph themes** — the same body re-skinned across a 15-theme pantheon
+shrine with a menu, and **morph themes** — the same body re-skinned across a 21-form pantheon
 (`THEMES` in the engine): Oni · vermilion shrine (default), Lugh · standing stones, Ra · pylon of
 the sun, Woodland guardian, Hermes · crossroads herms, Zeus · temple of Olympia, Athena · Ionic
 porch, Thor · timber gate, Anubis · shrine of the jackal, Poseidon · tidal colonnade,
 Cernunnos · antlered grove, Amaterasu · dawn and mirror, Shiva · Himalayan stone arch,
-Freyja · falcon hall, Quetzalcoatl · feathered serpent portal. Gods also swap body build, skin,
+Freyja · falcon hall, Quetzalcoatl · feathered serpent portal, Ganesha, Isis, Sun Wukong, Odin,
+Inanna and Shango. Gods also swap body build, skin,
 face and gate. Themes persist in `localStorage` (`dyad.petTheme.v1`) and are chosen from the pet
-menu (a 3-column theme grid). Each god compiles in its own GL program, so god code can never
-perturb the default oni look.
+menu (a 3-column theme grid). The stock shader path preserves the original Oni appearance.
+The saved **Sculpted finish** toggle enables cohesive anatomy, physical shading and foot contact
+shadows (`fEnhance` + `fPhysical`). Hermes can discover forms with `__dyadPetLive.themes()` and
+control the finish with `__dyadPetLive.finish(true)` or `false`; `status()[i].physical` reports
+what each renderer applied. The engine and baked sprite keep their stock defaults.
 
 No Hermes? **`explore.html`** at the repo root runs this exact engine standalone in any WebGL2
 browser — pick a god, a state, a shrine reaction, <kbd>⇧</kbd>-drag his torii gate (he walks over
 and does pull-ups/lean/sit/pray; fling it away and he summons it back), or press 🎲 and let him
 wander the pantheon. URL always encodes `#god/state` (deep-linked via `hashchange`); 📸 exports
 the frame. It runs its own mini-director (rowPose→simulate→draw, 0.42 s mixPose blend) — the same
-behavior table as `live14` but without the app hook.
+behavior table as `live14` but without the app hook. `tuner.html` exposes the existing sculpting
+workbench: skeleton and muscle controls, materials, morph presets, saved views and exports.
 
 The live hook arms per-sheet via 3 marker pixels at the sheet's bottom-right corner (alpha 7/4/6
 — invisible; `live/stamp_sheet.py` stamps/checks them). The baked sprite path needs no markers
