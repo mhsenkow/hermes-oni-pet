@@ -2,9 +2,9 @@
 <!--
   Oni Particles — Explore mode.
   A standalone playground for the live SPH engine in live/engine14.js: pick a god,
-  a state, a reaction, or hit 🎲 and let him wander the pantheon by himself.
-  No Hermes needed — open this file in any WebGL2 browser (serve it over http(s)
-  or open it directly from a checkout; it only loads live/engine14.js).
+  a state, a reaction, drag his torii gate around — or hit 🎲 and let him wander
+  the pantheon by himself. No Hermes needed — any WebGL2 browser.
+  Shareable: the URL always encodes #god/state. Press 📸 to save the frame.
 -->
 <html lang="en">
 <head>
@@ -19,12 +19,13 @@
   header{padding:22px 26px 8px;max-width:1080px;margin:0 auto}
   h1{margin:0;font-size:22px;letter-spacing:.02em}
   h1 small{color:#9b93b5;font-weight:400;font-size:14px;margin-left:10px}
-  p.sub{color:#9b93b5;margin:6px 0 0;max-width:70ch}
+  p.sub{color:#9b93b5;margin:6px 0 0;max-width:72ch}
   main{display:flex;gap:26px;flex-wrap:wrap;max-width:1080px;margin:14px auto 40px;padding:0 26px}
   #stage{flex:1 1 420px;min-width:340px}
   canvas{width:100%;aspect-ratio:1/1.02;border-radius:14px;
     background:radial-gradient(60% 55% at 50% 38%,#241d38 0%,#120e1e 75%);
-    box-shadow:0 12px 40px #000a, inset 0 0 0 1px #ffffff12;cursor:pointer;display:block}
+    box-shadow:0 12px 40px #000a, inset 0 0 0 1px #ffffff12;cursor:pointer;display:block;
+    touch-action:none;user-select:none;-webkit-user-select:none}
   #hud{display:flex;justify-content:space-between;color:#9b93b5;font-size:13px;padding:8px 4px 0}
   #panel{flex:1 1 300px;max-width:420px}
   h2{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:#7d7499;margin:20px 0 8px}
@@ -37,6 +38,7 @@
   button.dice{background:#3d2a12;border-color:#8a5f2f}
   button.dice.on{background:#8a5f2f;border-color:#d9a05a}
   .hint{color:#7d7499;font-size:13px;margin-top:14px}
+  kbd{background:#241d38;border:1px solid #3c3159;border-radius:4px;padding:0 5px;font-size:12px}
   a{color:#b79ae0}
   footer{max-width:1080px;margin:0 auto;padding:0 26px 30px;color:#7d7499;font-size:13px}
 </style>
@@ -45,7 +47,8 @@
 <header>
   <h1>Oni Particles <small>Explore mode</small></h1>
   <p class="sub">The same SPH fluid engine that drives the Hermes desktop pet, running free in your browser.
-  Every pose is simulated live (~2400 fluid particles over a rigged body) — not frames. Move your mouse over him: he watches.</p>
+  Every pose is simulated live (~2400 fluid particles over a rigged body) — not frames.
+  Drag his torii gate next to him: he walks over and works out, leans, sits, or prays. Drag it far: he snaps and it poofs back.</p>
 </header>
 <main>
   <div id="stage">
@@ -57,9 +60,13 @@
     <h2>States</h2><div class="grid" id="rows"></div>
     <h2>Shrine menu</h2><div class="grid" id="reacts"></div>
     <h2>Idle fidgets</h2><div class="grid" id="fidgets"></div>
-    <div class="grid" style="margin-top:16px"><button class="dice" id="auto">🎲 explore — surprise me</button></div>
-    <p class="hint">Click him to poke. Reactions play once, states loop.
-    In the Hermes desktop app the engine also lives beside a draggable torii gate and reacts to your window moving.</p>
+    <div class="grid" style="margin-top:16px">
+      <button class="dice" id="auto">🎲 explore — surprise me</button>
+      <button id="gateBtn" class="on">⛩ gate</button>
+      <button id="shot">📸 save frame</button>
+    </div>
+    <p class="hint">Click him to poke · double-click = summon the gate · hold <kbd>⇧ shift</kbd> and
+    drag to move the torii. Your URL is always <code>#god/state</code> — copy it to share what you see.</p>
   </div>
 </main>
 <footer>Engine: <code>live/engine14.js</code> (MIT) · art CC BY 4.0 · <a href="https://github.com/mhsenkow/hermes-oni-pet">github.com/mhsenkow/hermes-oni-pet</a></footer>
@@ -77,27 +84,91 @@ const THEME_LABELS = {oni:'Oni',lugh:'Lugh',ra:'Ra',woodland:'Woodland',hermes:'
 const ROW_LABELS = [[0,'idle'],[1,'run →'],[2,'← run'],[3,'wave'],[4,'jump'],[5,'fail'],[6,'wait'],[7,'work'],[8,'review']];
 const REACTS = ['poke','explode','rice','sake','bell','incense','bow','dance'];
 const FIDGETS = ['stretch','look around','shadow-box','head scratch'];
-const ONE = Object.assign({flex:1.8, fidget:E.FIDGET_DUR||3.2}, E.REACT_DUR||{});
-const LOOP = E.LOOP || 1.1, BLEND = 0.42;
+const ONE = Object.assign({flex:1.8, summon:1.25, fidget:E.FIDGET_DUR||3.2}, E.REACT_DUR||{});
+const CYCLE = {pullup:1.7, lean:3.2, sit:3.4};
+const LOOP = E.LOOP || 1.1, BLEND = 0.42, WALK = 0.55, STRIDE = 0.30, REACH = 0.42;
+const NAME = {0:'idle',1:'run',2:'run-left',3:'wave',4:'jump',5:'fail',6:'wait',7:'work',8:'review',
+  walk:'walking',pullup:'pull-up',lean:'lean',sit:'sit',summon:'summon'};
+const rowName = r => NAME[r] || String(r);
+const rnd = (a,b) => a + Math.random() * (b - a);
 
-// ---- director: current row, one-shots, pose blending -----------------------
+// ---- director: idle / walking / gate activities / one-shots -----------------
 let simTime = 0, cur = {r:0, start:0, arg:0}, snap = null, lastPose = null, blendStart = 0;
 let happyUntil = 0, blinkAt = 1.5, blinkUntil = 0;
-const look = {x:0, y:0, w:0, tx:0, ty:0, on:false};
+const pos = {x:0, z:0}, look = {x:0, y:0, w:0, tx:0, ty:0, on:false};
+let walkDist = 0, goal = null, act = null, nextAct = 6, wantSummon = false, lastSeenGate = 0;
+
+// the torii lives in the engine's scene (SCENE); default spot in front of him
+const gate = {on:true, x:E.GX, z:E.GZ};
+const gateNear = () => gate.on && Math.abs(gate.x) < REACH && gate.z > -0.45 && gate.z < 0.1;
+const spotFor = kind =>
+  kind === 'pullup' ? {x:gate.x, z:gate.z} :
+  kind === 'sit'    ? {x:gate.x, z:gate.z + 0.06} :
+  kind === 'lean'   ? {x:gate.x - E.POSTX + 0.25, z:gate.z + 0.07} :
+  kind === 'pray'   ? {x:gate.x, z:gate.z + 0.05} : {x:0, z:0};
+const reachable = s => Math.abs(s.x) <= REACH && s.z > -0.40 && s.z < 0.15;
+function planActivity(){
+  const shrine = E.themeState().name === 'oni';   // only the shrine gate has a beam to pull up on
+  const opts = (shrine
+    ? [['pullup',0.35],['sit',0.25],['lean',0.25],['pray',0.25]]
+    : [['sit',0.6],['lean',0.4]]).filter(([k]) => reachable(spotFor(k)));
+  if (!opts.length) return false;
+  let u = Math.random() * opts.reduce((a,o)=>a+o[1],0), k = opts[0][0];
+  for (const [n,w] of opts) { if ((u -= w) <= 0) { k = n; break; } }
+  const sp = spotFor(k);
+  goal = {x:sp.x, z:sp.z, then:k, dur:k==='sit' ? rnd(8,14) : k==='pullup' ? rnd(4.5,7.5) : rnd(6,10)};
+  return true;
+}
 
 function enter(r, arg){
   if (cur.r === r && cur.arg === arg) return;
   snap = lastPose ? E.clonePose(lastPose) : null;
   cur = {r, start:simTime, arg:arg|0}; blendStart = simTime;
+  markRow(r); hud(); writeHash();
 }
 function tOf(){
   const el = simTime - cur.start;
   if (ONE[cur.r]) return Math.min(el / ONE[cur.r], 0.999);
-  return (el / LOOP) % 1;
+  if (cur.r === 'walk') return (walkDist / STRIDE) % 1;
+  return (el / (CYCLE[cur.r] || LOOP)) % 1;
 }
 function oneShot(name, arg){
-  if (ONE[cur.r] && cur.r === name) return;      // already playing it
+  if (ONE[cur.r] && cur.r === name) return;
+  goal = null; act = null;
   enter(name, arg);
+}
+function decide(){
+  if (ONE[cur.r] && simTime - cur.start >= ONE[cur.r]) {
+    if (cur.r === 'summon') { gate.x = E.GX; gate.z = E.GZ; E.setScene({draw:true, x:E.GX, z:E.GZ}); }  // poofed back
+    enter(0, 0);
+  }
+  if (act && simTime > act.until) act = null;
+  let r, arg = 0;
+  if (act) r = act.r;
+  else if (wantSummon && gate.on) { wantSummon = false; r = 'summon'; }
+  else if (goal) {
+    const dx = goal.x - pos.x, dz = goal.z - pos.z, d = Math.hypot(dx, dz);
+    if (d < 0.012) {
+      pos.x = goal.x; pos.z = goal.z;
+      if (goal.then === 'pray') { const p = ['bell','incense','bow'][Math.random()*3|0];
+        act = {r:p, until:simTime + ONE[p]}; }
+      else act = {r:goal.then, until:simTime + goal.dur};
+      goal = null; r = act.r;
+    } else {
+      const st = Math.min(d, WALK / 60);
+      pos.x += dx / d * st; pos.z += dz / d * st; walkDist += st;
+      r = 'walk'; arg = +Math.atan2(dx, dz).toFixed(2);
+    }
+  } else if (gate.on && !gateNear() && cur.r === 0 && simTime - lastSeenGate > 3) {
+    r = 'summon';
+  } else if (cur.r === 0 && !ONE[cur.r] && simTime - blendStart > BLEND) {
+    if (gateNear() && simTime > nextAct && planActivity()) {
+      const dx = goal.x - pos.x, dz = goal.z - pos.z; arg = +Math.atan2(dx, dz).toFixed(2);
+      r = 'walk'; nextAct = simTime + rnd(10, 20);
+    } else r = cur.r, arg = cur.arg;
+  } else r = cur.r, arg = cur.arg;
+  if (gateNear()) lastSeenGate = simTime;
+  enter(r, arg);   // enter() no-ops when r+arg are unchanged, so one-shots keep their own clock
 }
 
 // ---- UI ---------------------------------------------------------------------
@@ -111,69 +182,109 @@ const themeBtns = {}, rowBtns = {};
 for (const name of Object.keys(THEME_LABELS))
   themeBtns[name] = mk('themes', THEME_LABELS[name], '', () => { setTheme(name); mark('themes', themeBtns[name]); });
 for (const [i, label] of ROW_LABELS)
-  rowBtns[i] = mk('rows', label, '', () => { enter(i, 0); mark('rows', rowBtns[i]); });
+  rowBtns[i] = mk('rows', label, '', () => { goal = null; act = null; enter(i, 0); });
 for (const r of REACTS)
-  mk('reacts', r, '', () => { if (r === 'poke') { E.poke(1); happyUntil = simTime + 0.9; } else oneShot(r); });
+  mk('reacts', r, '', () => { doReact(r); });
 FIDGETS.forEach((f, i) => mk('fidgets', f, '', () => oneShot('fidget', i)));
 function mark(group, btn){ for (const b of groups[group]) b.classList.remove('on'); if (btn) btn.classList.add('on'); }
 for (const g in groups) for (const b of document.getElementById(g).children) groups[g].push(b);
-mark('themes', themeBtns.oni); mark('rows', rowBtns[0]);
+function markRow(r){ for (const [i] of ROW_LABELS) rowBtns[i].classList.toggle('on', cur.r === i); }
+mark('themes', themeBtns.oni); markRow(0);
 
-function setTheme(name){
-  E.setTheme(name);
-  hud();
+function doReact(r){
+  if (r === 'poke') { E.poke(1); happyUntil = simTime + 0.9; return; }
+  oneShot(r);
 }
+function setTheme(name){ E.setTheme(name); hud(); writeHash(); }
 function hud(){
   const th = (E.themeState && E.themeState().name) || 'oni';
-  const rowName = typeof cur.r === 'number' ? ROW_LABELS[cur.r][1] : String(cur.r);
-  document.getElementById('what').textContent = rowName + ' · ' + th.toLowerCase();
+  document.getElementById('what').textContent = rowName(cur.r) + ' · ' + th.toLowerCase();
 }
 
-// auto-explore: every few seconds do something new
+// ---- shareable URL: always #god/state ----------------------------------------
+let lastHash = '';
+function writeHash(){
+  const h = '#' + E.themeState().name + '/' + rowName(cur.r);
+  if (h !== lastHash) { lastHash = h; history.replaceState(null, '', h); }
+}
+function readHash(){
+  const m = (location.hash || '').match(/^#([a-z]+)(?:\/([a-z_-]+))?/i);
+  if (!m) return;
+  const th = m[1], st = m[2];
+  if (THEME_LABELS[th]) { setTheme(th); mark('themes', themeBtns[th]); }
+  if (!st) return;
+  const row = ROW_LABELS.find(([i]) => NAME[i] === st);
+  if (row) enter(row[0], 0);
+  else if (ONE[st]) setTimeout(() => oneShot(st), 400);
+}
+
+// ---- buttons: auto-explore, gate toggle, frame export -------------------------
 let auto = false, nextDice = 0;
 const autoBtn = document.getElementById('auto');
 autoBtn.onclick = () => { auto = !auto; autoBtn.classList.toggle('on', auto); if (auto) nextDice = simTime + 0.2; };
+const gateBtn = document.getElementById('gateBtn');
+gateBtn.onclick = () => { gate.on = !gate.on; gateBtn.classList.toggle('on', gate.on);
+  E.setScene({draw:gate.on}); goal = null; act = null; nextAct = simTime + 3; };
+let wantShot = false;
+document.getElementById('shot').onclick = () => { wantShot = true; };
 function dice(){
   const roll = Math.random();
-  if (roll < 0.4){
+  if (roll < 0.35){
     const names = Object.keys(THEME_LABELS);
     const n = names[Math.random() * names.length | 0];
     setTheme(n); mark('themes', themeBtns[n]);
-  } else if (roll < 0.75){
+  } else if (roll < 0.6){
     const [i] = ROW_LABELS[Math.random() * ROW_LABELS.length | 0];
-    enter(i, 0); mark('rows', rowBtns[i]);
-  } else if (roll < 0.9){
-    oneShot(REACTS[1 + Math.random() * (REACTS.length - 1) | 0]);
-  } else {
-    oneShot('fidget', Math.random() * 4 | 0);
+    goal = null; act = null; enter(i, 0);
+  } else if (roll < 0.8){
+    doReact(REACTS[1 + Math.random() * (REACTS.length - 1) | 0]);
+  } else {  // fling the gate away — he'll summon it back
+    gate.x = rnd(0.6, 0.85) * (Math.random() < 0.5 ? -1 : 1); gate.z = rnd(-0.4, 0.2);
+    E.setScene({draw:true, x:gate.x, z:gate.z});
+    goal = null; act = null; pos.x = 0; pos.z = 0; lastSeenGate = simTime;
   }
   nextDice = simTime + 4.5;
 }
 
-// ---- pointer: he watches, click pokes --------------------------------------
+// ---- pointer: gaze, poke, shift-drag the gate, double-click summons -----------
+let dragging = null;
 cv.addEventListener('pointermove', e => {
   const r = cv.getBoundingClientRect();
-  look.tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
-  look.ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
-  look.on = true;
+  const nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
+  look.tx = (nx - 0.5) * 2; look.ty = (ny - 0.5) * 2; look.on = true;
+  if (dragging) {
+    gate.x = Math.max(-0.8, Math.min(0.8, dragging.gx + (nx - dragging.px) * 1.7));
+    gate.z = Math.max(-0.42, Math.min(0.25, dragging.gz + (ny - dragging.py) * 0.9));
+    E.setScene({draw:true, x:gate.x, z:gate.z});
+    if (goal && gateNear()) { const sp = spotFor(goal.then); goal.x = sp.x; goal.z = sp.z; }
+    if (!goal && !act && gateNear()) nextAct = Math.min(nextAct, simTime + 1.2);
+  }
 });
-cv.addEventListener('pointerleave', () => { look.on = false; look.tx = look.ty = 0; });
-cv.addEventListener('click', () => { E.poke(1); happyUntil = simTime + 0.9; });
+cv.addEventListener('pointerleave', () => { look.on = false; look.tx = look.ty = 0; dragging = null; });
+cv.addEventListener('pointerdown', e => {
+  if (e.shiftKey) {
+    const r = cv.getBoundingClientRect();
+    dragging = {px:(e.clientX - r.left) / r.width, py:(e.clientY - r.top) / r.height, gx:gate.x, gz:gate.z};
+    cv.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }
+});
+cv.addEventListener('pointerup', () => { dragging = null; });
+cv.addEventListener('click', e => { if (e.shiftKey) return; E.poke(1); happyUntil = simTime + 0.9; });
+cv.addEventListener('dblclick', () => { if (gate.on) wantSummon = true; });
 
-// ---- frame loop --------------------------------------------------------------
+// ---- frame loop ---------------------------------------------------------------
 let prev = performance.now(), fpsAcc = 0, fpsN = 0, fpsAt = 0;
-const LOOK_ROWS = new Set([0,3,6,7,8]);
+const LOOK_ROWS = new Set([0,3,6,7,8,'lean','sit']);
 function frame(now){
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
   simTime += dt;
   if (auto && simTime >= nextDice) dice();
-
-  // one-shots fall back to idle when they finish
-  if (ONE[cur.r] && simTime - cur.start >= ONE[cur.r]) enter(0, 0);
+  decide();
 
   const w = Math.min(1, (simTime - blendStart) / BLEND);
-  let P = E.rowPose(cur.r, tOf(), cur.arg, 0, E.GZ);
+  let P = E.rowPose(cur.r, tOf(), cur.arg, pos.x, pos.z);
   if (w < 1 && snap) P = E.mixPose(snap, P, w * w * (3 - 2 * w));
   lastPose = E.clonePose(P);
 
@@ -183,7 +294,7 @@ function frame(now){
     if (simTime > blinkAt) { blinkUntil = simTime + 0.12; blinkAt = simTime + 2.2 + Math.random() * 4.5; }
     FX.blink = simTime < blinkUntil ? 1 : 0;
   }
-  const want = look.on && LOOK_ROWS.has(cur.r) ? 1 : 0;
+  const want = look.on && !dragging && LOOK_ROWS.has(cur.r) ? 1 : 0;
   look.w += (want - look.w) * Math.min(1, dt * 4);
   look.x += (look.tx - look.x) * Math.min(1, dt * 7);
   look.y += (look.ty - look.y) * Math.min(1, dt * 7);
@@ -192,11 +303,25 @@ function frame(now){
   E.simulate(P);
   E.draw();
 
+  if (wantShot) {   // grab right after draw so it works without preserveDrawingBuffer
+    wantShot = false;
+    try {
+      const a = document.createElement('a');
+      a.download = 'oni-' + E.themeState().name + '-' + rowName(cur.r) + '.png';
+      a.href = cv.toDataURL('image/png'); a.click();
+    } catch (err) {}
+  }
+
   fpsAcc += dt; fpsN++;
   if (now - fpsAt > 800) { hud(); document.getElementById('fps').textContent = (fpsN / fpsAcc).toFixed(0) + ' fps'; fpsAcc = fpsN = 0; fpsAt = now; }
 }
 hud();
+readHash();
+addEventListener('hashchange', () => readHash());   // shared links clicked while already on the page
 requestAnimationFrame(t => { prev = t; frame(t); });
+window.__explore = {E, get state(){ return {row:cur.r, theme:E.themeState().name, pos:{...pos}, gate:{...gate}, goal, act}; },
+  setGate(x, z){ gate.x = x; gate.z = z; E.setScene({draw:true, x, z}); },
+  react: r => doReact(r)};
 })();
 </script>
 </body>

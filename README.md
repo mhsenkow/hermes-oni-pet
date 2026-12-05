@@ -33,13 +33,16 @@ Poseidon, Cernunnos, Amaterasu, Shiva, Freyja, Quetzalcoatl.
 
 ## Just want to play? 🎲
 
-**Open [`explore.html`](explore.html)** — no Hermes install needed. It runs the exact same live
-engine in your browser (WebGL2): switch gods, states and shrine reactions, poke him, move your
-mouse and he follows it, or press 🎲 and let him wander the pantheon by himself.
+**▶ [Play right now in your browser](https://mhsenkow.github.io/hermes-oni-pet/explore.html)** —
+no Hermes install, no download. It runs the exact same live engine (WebGL2):
 
-```bash
-git clone https://github.com/mhsenkow/hermes-oni-pet && open hermes-oni-pet/explore.html
-```
+- switch gods, states and shrine reactions; poke him; he follows your mouse
+- **drag his torii gate** (<kbd>⇧</kbd>+drag): park it next to him and he walks over to do
+  pull-ups, lean, sit, or pray at the shrine; fling it away and he snaps — it poofs back
+- your URL is always `#god/state` — copy it to share exactly what you're seeing
+- 📸 saves the current frame as a PNG
+
+Or from a checkout: `open explore.html` (any WebGL2 browser).
 
 ## Live renderer (`live/`) — optional, advanced
 

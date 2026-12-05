@@ -95,7 +95,11 @@ menu (a 3-column theme grid). Each god compiles in its own GL program, so god co
 perturb the default oni look.
 
 No Hermes? **`explore.html`** at the repo root runs this exact engine standalone in any WebGL2
-browser — pick a god, a state, a shrine reaction, or press 🎲 and let him wander the pantheon.
+browser — pick a god, a state, a shrine reaction, <kbd>⇧</kbd>-drag his torii gate (he walks over
+and does pull-ups/lean/sit/pray; fling it away and he summons it back), or press 🎲 and let him
+wander the pantheon. URL always encodes `#god/state` (deep-linked via `hashchange`); 📸 exports
+the frame. It runs its own mini-director (rowPose→simulate→draw, 0.42 s mixPose blend) — the same
+behavior table as `live14` but without the app hook.
 
 The live hook arms per-sheet via 3 marker pixels at the sheet's bottom-right corner (alpha 7/4/6
 — invisible; `live/stamp_sheet.py` stamps/checks them). The baked sprite path needs no markers
