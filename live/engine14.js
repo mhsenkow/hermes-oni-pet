@@ -253,12 +253,30 @@ const PARAM_SCHEMA=[
   {key:'fEyeScale',group:'style',label:'Eye / Goggle Scale',min:0.45,max:2.0,step:0.02,def:1.0,desc:'Scale multiplier for eyes, irises, and goggles'},
   {key:'fHeadShape',group:'style',label:'Skull Shape (Chisel↔Round)',min:-1.0,max:1.0,step:0.02,def:0.0,desc:'-1 chiseled realistic skull/jaw, +1 soft round cartoon dome'},
   {key:'fEarStyle',group:'style',label:'Ear Style',type:'int',min:0,max:3,step:1,def:0,desc:'0 Theme Default, 1 Human Ears, 2 Pointed Oni/Elf, 3 Hidden/Smooth'},
-  {key:'fDecoMode',group:'style',label:'Headgear / Hair',type:'int',min:0,max:6,step:1,def:0,desc:'0 Theme, 1 Swept Hair, 2 Bald, 3 Minion Sprout, 4 Fluffy Chibi Spikes, 5 Laurel God Mane, 6 Solar Diadem + Locks'},
+  {key:'fDecoMode',group:'style',label:'Headgear / Hair',type:'int',min:0,max:11,step:1,def:0,desc:'0 Theme, 1 Swept Hair, 2 Bald, 3 Minion Sprout, 4 Fluffy Chibi Spikes, 5 Laurel God Mane, 6 Solar Diadem + Locks, 7 Long Flowing Waves, 8 Short Athletic Crop, 9 Curly Crown, 10 Topknot Bun, 11 Architectural Bob'},
+  // Parametric 3D Craniofacial Skull & Face Architecture (osteological genome -> infinite realistic & stylized faces)
+  {key:'fSkullArch',group:'head',label:'3D Skull Architecture',min:0.0,max:1.0,step:0.02,def:0.0,desc:'0 stock/classic head <-> 1 full 3D anatomical skull, recessed eye sockets, 3D eyeballs, sculpted nose, lips & ears'},
+  {key:'skSexDim',group:'head',label:'Feminine ↔ Masculine',min:-1.0,max:1.0,step:0.02,def:0.0,desc:'Macro craniofacial dimorphism biasing brow ridge, jaw angle, cheekbones, nose bridge & lip fullness'},
+  {key:'skAge',group:'head',label:'Age & Character',min:0.0,max:1.0,step:0.02,def:0.0,desc:'0 youthful fullness -> 0.4 prime sculpted definition -> 1.0 weathered elder creases, hollowing & silvering'},
+  {key:'skBeard',group:'head',label:'Facial Hair / Beard',min:0.0,max:1.0,step:0.02,def:0.0,desc:'0 clean-shaven -> 0.3 stubble -> 0.65 trimmed beard -> 1.0 full sculpted beard hugging the 3D jawline'},
+  {key:'skFaceLen',group:'head',label:'Face Length',min:-1.0,max:1.0,step:0.02,def:0.0,desc:'-1 compact youthful oval <-> +1 elongated tall aristocratic cranium'},
+  {key:'skJaw',group:'head',label:'Jaw Width & Angle',min:-1.0,max:1.0,step:0.02,def:0.0,desc:'-1 delicate narrow V-taper <-> +1 broad square gonial jaw'},
+  {key:'skChin',group:'head',label:'Chin Projection',min:-1.0,max:1.0,step:0.02,def:0.0,desc:'-1 soft recessed small chin <-> +1 strong projecting heroic chin'},
+  {key:'skCheek',group:'head',label:'Cheekbones & Hollow',min:-1.0,max:1.0,step:0.02,def:0.0,desc:'-1 soft full cheeks <-> +1 high razor-sculpted malars & buccal hollow'},
+  {key:'skBrow',group:'head',label:'Brow Ridge & Orbit',min:-1.0,max:1.0,step:0.02,def:0.0,desc:'-1 smooth open brow <-> +1 deep-set heavy supraorbital brow ridge'},
+  {key:'skNoseBridge',group:'head',label:'Nose Bridge Profile',min:-1.0,max:1.0,step:0.02,def:0.0,desc:'-1 upturned button/ski-slope <-> 0 straight classical <-> +1 strong aquiline/Roman bridge'},
+  {key:'skNoseWidth',group:'head',label:'Nose Width & Alae',min:-1.0,max:1.0,step:0.02,def:0.0,desc:'-1 narrow fine nostrils <-> +1 broad strong alar wings'},
+  {key:'skNoseLen',group:'head',label:'Nose Length & Tip',min:-1.0,max:1.0,step:0.02,def:0.0,desc:'-1 short delicate nose <-> +1 long prominent projecting tip'},
+  {key:'skEyeSpace',group:'head',label:'Eye Spacing',min:-1.0,max:1.0,step:0.02,def:0.0,desc:'-1 close-set focused gaze <-> +1 wide-set open eyes'},
+  {key:'skEyeTilt',group:'head',label:'Eye Canthal Tilt',min:-1.0,max:1.0,step:0.02,def:0.0,desc:'-1 downturned soulful eyes <-> 0 balanced almond <-> +1 upturned feline/fae eyes'},
+  {key:'skLipFull',group:'head',label:'Lip Fullness',min:-1.0,max:1.0,step:0.02,def:0.0,desc:'-1 thin ascetic lips <-> +1 lush sculpted Cupid bow & lower lip'},
+  {key:'skMouthW',group:'head',label:'Mouth Width',min:-1.0,max:1.0,step:0.02,def:0.0,desc:'-1 narrow delicate mouth <-> +1 wide expressive mouth'},
   {key:'fDivineAura',group:'style',label:'Divine Regalia / Aura',type:'int',min:0,max:6,step:1,def:0,desc:'0 None, 1 Solar Halo + Runes, 2 Seraphim Wings, 3 Storm Crown + Lightning, 4 Raijin Chakram Ring, 5 God Ram Horns + Halo, 6 Celestial Silk Sash'},
   {key:'fSkinMat',group:'style',label:'Surface Material',type:'int',min:0,max:5,step:1,def:0,desc:'0 Theme, 1 Realistic Satin SSS, 2 Liquid Jelly, 3 Matte Pixar Vinyl, 4 Chrome, 5 Painted Cel-SSS Bodybuilder'},
   {key:'fInkOutline',group:'style',label:'Graphic Ink Contour',min:0.0,max:1.5,step:0.05,def:0.0,desc:'Warm dark painterly outline & muscle-crevice ink shading'},
   {key:'fOutfit',group:'style',label:'Outfit / Anatomy Mode',type:'int',min:0,max:6,step:1,def:0,desc:'0 Theme, 1 Minion Overalls, 2 Athletic Shorts, 3 Bare Écorché, 4 Chibi Shorts + Sneakers, 5 Olympian Gold Armor, 6 Astral Wraps + Tattoos'},
   {key:'fEnhance',group:'style',label:'Enhanced Sculpt & Light',type:'bool',def:false,desc:'Articulated 5-finger hands, 5-toe feet/3D footwear, smooth V-taper & studio lighting on all themes'},
+  {key:'fHeadDetail',group:'style',label:'Facial Sculpt Depth',min:0,max:1,step:.05,def:1,desc:'Eye sockets, eyelid rims, cheeks, nose, lips and ear folds; requires Sculpted Physical Finish. Zero restores the previous head.'},
   {key:'fPhysical',group:'style',label:'Sculpted Physical Finish',type:'bool',def:false,desc:'Cohesive anatomy, satin skin, light-responsive eyes and individual foot contact shadows'},
   // Coupled 3D Multiphysics (Eulerian Navier-Stokes Fire/Smoke/Dust + Gate Obstacle Wakes + SPH + 3D Lagrangian Particles)
   {key:'fxMode',group:'fx',label:'Elemental Physics',type:'int',min:0,max:7,step:1,def:0,desc:'0 Off, 1 Solar Fire, 2 Spirit Flame, 3 Celestial Plasma, 4 Storm & Dust, 5 Volcanic Ash, 6 Blizzard Frost, 7 Sacred Cultural Auto'},
@@ -358,9 +376,9 @@ const LAND1=[-0.10,-0.04,0.08,0.27],LAND2=[-0.140,-0.385,-0.595,0.228],LAND3=[0.
 const EXT1=[1.0,1.0,0.110,0.42],EXT2=[-0.595,-0.010,0.280,-0.082],EXT3=[0.020,0.0,0.0,0.0];
 const MORPH_KEYS=['skHeight','skLegLen','skTorsoLen','skShoulderW','skHipW','skArmLen','skNeckLen','skHeadScale',
   'mMuscleMass','mUpperBulk','mArmBulk','mLegBulk','mWaistTaper','mChestShape','mMuscleDef','mTendon','mVascular','mBodyFat','mLimbThick','mHandFoot','fHandPose','mPillBlend',
-  'fEyeStyle','fEyeScale','fHeadShape','fEarStyle','fDecoMode','fDivineAura','fSkinMat','fInkOutline','fOutfit','fEnhance','fPhysical'];
+  'fEyeStyle','fEyeScale','fHeadShape','fEarStyle','fDecoMode','fDivineAura','fSkinMat','fInkOutline','fOutfit','fEnhance','fPhysical','fHeadDetail'];
 const MORPH_GEOM_KEYS=['skHeight','skLegLen','skTorsoLen','skShoulderW','skHipW','skArmLen','skNeckLen','skHeadScale',
-  'mMuscleMass','mUpperBulk','mArmBulk','mLegBulk','mWaistTaper','mChestShape','mMuscleDef','mTendon','mBodyFat','mLimbThick','mHandFoot','mPillBlend','fHeadShape','fEarStyle','fOutfit','fEnhance','fPhysical'];
+  'mMuscleMass','mUpperBulk','mArmBulk','mLegBulk','mWaistTaper','mChestShape','mMuscleDef','mTendon','mBodyFat','mLimbThick','mHandFoot','mPillBlend','fHeadShape','fEarStyle','fOutfit','fEnhance','fPhysical','fHeadDetail'];
 let morphRev=0;
 function morphActive(){for(let i=0;i<MORPH_KEYS.length;i++){const k=MORPH_KEYS[i];if(CFG[k]!==PARAM_DEF[k])return true;}return false;}
 function geomMorphActive(){for(let i=0;i<MORPH_GEOM_KEYS.length;i++){const k=MORPH_GEOM_KEYS[i];if(CFG[k]!==PARAM_DEF[k])return true;}return false;}
@@ -691,7 +709,7 @@ function applyMorph(){
     for(const ti of [61,72]){L[ti].a[2]=mix(L[ti].a[2],zPill,pill*0.8);L[ti].b[2]=mix(L[ti].b[2],zPill,pill*0.6);}
     for(const ai of [39,51]){L[ai].a[2]=mix(L[ai].a[2],zPill,pill*0.8);}
   }
-  if(CFG.fPhysical&&pill<.5)refinePhysicalAnatomy(L,H);
+  if(CFG.fPhysical&&pill<.5){refinePhysicalAnatomy(L,H);if(CFG.fHeadDetail>0)refineHeadAnatomy(L,headS);}
   for(let i=0;i<NP;i++){PRIMS[i]=L[i];PBS[i]=sphereOf(L[i]);}
   // 5. Remap bind-space particles via their primary bone transform so fluid tracks the morphed body
   if(B.part){
@@ -726,6 +744,15 @@ function refinePhysicalAnatomy(L,H){
     }else if(i>=12&&i<=17){P.b[2]*=.88;P.b[1]*=1.08;P.a[2]+=.004*H;P.k=Math.max(P.k,.022*H);
     }else if(i===10||i===11){P.b[1]*=.87;P.k=Math.max(P.k,.040*H);}
   }
+}
+// Shape the existing skull/jaw primitives so particles, bounds and head accessories keep their rig.
+function refineHeadAnatomy(L,headS){
+  const t=CFG.fHeadDetail,scale=(i,k,f)=>{L[i].b[k]*=mix(1,f,t);};
+  if(curBody==='jackal'){scale(31,0,1.03);scale(34,1,.96);return;}
+  if(curBody==='elephant'){scale(31,1,1.025);scale(32,0,1.035);return;}
+  const soft=curBody==='goddess'||curBody==='robed',lean=curBody==='lean'||curBody==='monkey';
+  scale(31,2,.98);scale(32,0,soft?.94:lean?.98:1.035);scale(32,1,.93);scale(32,2,.94);
+  scale(33,0,soft?.96:1.10);scale(33,1,.92);L[33].a[2]+=.003*headS*t;
 }
 function setBody(key){if(key!=='oni'&&!BODIES[key])key='hero';if(key===curBody)return;
   let B=bodyCache[key];
@@ -3744,19 +3771,22 @@ function buildTunedFS(src,god){
     'uniform vec4 uCam;uniform vec3 uCamTgt,uL1,uL2;\n'+
     'uniform vec4 uShade1,uShade2,uShade3,uFluidP;\n'+
     'uniform vec4 uHeadXform,uLand1,uLand2,uLand3,uMorph1,uMorph2,uMorph3;\n'+
+    'uniform vec4 uSkull1,uSkull2,uSkull3,uSkull4;\n'+
     'uniform vec4 uExt1,uExt2,uExt3;\n'+
     'uniform highp sampler3D uFxVol;uniform vec3 uFxMin,uFxSz;uniform vec4 uFxP1,uFxP2;\n'+
     'uniform vec4 uCon1,uCon2,uCon3;\n'+
     'uniform float uThemeCustom;uniform int uDebug;\n'+
     'uniform vec3 uThemeIA[${NB}],uThemeIB[${NB}];uniform float uThemeMetric;\n'.replaceAll('${NB}',NB)+
-    'float gExtPart=0.0;\n'+
+    'float gExtPart=0.0,gSkullPart=0.0;\n'+
+    'bool cranioActive();\n'+
+    'float cranioHeadSDF(vec3 p,out float skPart);\n'+
     'float handDetailSDF(vec3 p,int side,out float part);\n'+
     'float footDetailSDF(vec3 p,int side,out float part);');
   s=rep(s,'float g=c*(1.0+0.16*uPump*I.w);','float g=c*(1.0+uShade1.w*uPump*I.w);');
   s=rep(s,'float skin(vec3 p){\n  float d=1.0;\n  for(int i=0;i<NP;i++){vec4 bs=uPS[i];float bd=length(p-bs.xyz)-bs.w;\n    if(bd>d+uPI[i].z)continue;                 // cannot change the smooth union\n    if(uBX[int(uPI[i].y)].w<0.04)continue;\n    d=smin(d,primD(i,p),uPI[i].z);}\n  return d;}',
-    `float skin(vec3 p){\n  float d=1.0;float kb=uShade1.x;bool ext=uExt3.y>0.5;\n  for(int i=0;i<NP;i++){vec4 bs=uPS[i];int bi=int(uPI[i].y);\n    if(ext&&(bi==${BI.handL}||bi==${BI.handR}||bi==${BI.footL}||bi==${BI.footR}))continue;\n    float bd=length(p-bs.xyz)-bs.w;float ki=uPI[i].z*kb;\n    if(bd>d+ki)continue;\n    if(uBX[bi].w<0.04)continue;\n    d=smin(d,primD(i,p),ki);}\n  if(ext){\n    float ep;int om=int(uMorph2.y+0.5);\n    float hk=(om==1)?0.005:0.010;\n    float fk=(om==4||om==1)?0.004:0.011;\n    d=smin(d,handDetailSDF(p,1,ep),hk);\n    d=smin(d,handDetailSDF(p,-1,ep),hk);\n    d=smin(d,footDetailSDF(p,1,ep),fk);\n    d=smin(d,footDetailSDF(p,-1,ep),fk);\n  }\n  return d;}`);
+    `float skin(vec3 p){\n  float d=1.0,dHO=1.0;float kb=uShade1.x;bool ext=uExt3.y>0.5,cr=cranioActive(),crFull=cr&&uSkull1.x>0.985;\n  for(int i=0;i<NP;i++){vec4 bs=uPS[i];int bi=int(uPI[i].y);\n    if(ext&&(bi==${BI.handL}||bi==${BI.handR}||bi==${BI.footL}||bi==${BI.footR}))continue;\n    if(crFull&&bi==HEADB)continue;\n    float bd=length(p-bs.xyz)-bs.w;float ki=uPI[i].z*kb;\n    if(cr&&bi==HEADB){if(bd>dHO+ki)continue;if(uBX[bi].w<0.04)continue;dHO=smin(dHO,primD(i,p),ki);continue;}\n    if(bd>d+ki)continue;\n    if(uBX[bi].w<0.04)continue;\n    d=smin(d,primD(i,p),ki);}\n  if(cr){\n    float sp;float dc=cranioHeadSDF(p,sp);\n    float dh=crFull?dc:mix(dHO,dc,clamp(uSkull1.x,0.0,1.0));\n    d=smin(d,dh,0.022*uHeadXform.w*kb);\n  }\n  if(ext){\n    float ep;int om=int(uMorph2.y+0.5);\n    float hk=(om==1)?0.005:0.010;\n    float fk=(om==4||om==1)?0.004:0.011;\n    d=smin(d,handDetailSDF(p,1,ep),hk);\n    d=smin(d,handDetailSDF(p,-1,ep),hk);\n    d=smin(d,footDetailSDF(p,1,ep),fk);\n    d=smin(d,footDetailSDF(p,-1,ep),fk);\n  }\n  return d;}`);
   s=rep(s,'int skinNearest(vec3 p){float best=1e9;int bi=0;\n  for(int i=0;i<NP;i++){vec4 bs=uPS[i];if(length(p-bs.xyz)-bs.w>best)continue;if(uBX[int(uPI[i].y)].w<0.04)continue;\n    float d=primD(i,p);if(d<best){best=d;bi=i;}}return bi;}',
-    `int skinNearest(vec3 p){float best=1e9;int bi=0;gExtPart=0.0;bool ext=uExt3.y>0.5;\n  for(int i=0;i<NP;i++){int bn=int(uPI[i].y);\n    if(ext&&(bn==${BI.handL}||bn==${BI.handR}||bn==${BI.footL}||bn==${BI.footR}))continue;\n    vec4 bs=uPS[i];if(length(p-bs.xyz)-bs.w>best)continue;if(uBX[bn].w<0.04)continue;\n    float d=primD(i,p);if(d<best){best=d;bi=i;}}\n  if(ext){\n    float ep,de;\n    de=handDetailSDF(p,1,ep);if(de<best){best=de;bi=44;gExtPart=ep;}\n    de=handDetailSDF(p,-1,ep);if(de<best){best=de;bi=56;gExtPart=ep;}\n    de=footDetailSDF(p,1,ep);if(de<best){best=de;bi=66;gExtPart=ep;}\n    de=footDetailSDF(p,-1,ep);if(de<best){best=de;bi=77;gExtPart=ep;}\n  }\n  return bi;}`);
+    `int skinNearest(vec3 p){float best=1e9;int bi=0;gExtPart=0.0;gSkullPart=0.0;bool ext=uExt3.y>0.5,cr=cranioActive(),crFull=cr&&uSkull1.x>0.985;\n  for(int i=0;i<NP;i++){int bn=int(uPI[i].y);\n    if(ext&&(bn==${BI.handL}||bn==${BI.handR}||bn==${BI.footL}||bn==${BI.footR}))continue;\n    if(crFull&&bn==HEADB)continue;\n    vec4 bs=uPS[i];if(length(p-bs.xyz)-bs.w>best)continue;if(uBX[bn].w<0.04)continue;\n    float d=primD(i,p);if(d<best){best=d;bi=i;}}\n  if(cr){\n    float sp,dc=cranioHeadSDF(p,sp);\n    if(dc<best+(crFull?0.0:0.012*uSkull1.x)){best=dc;bi=31;gSkullPart=sp;}\n  }\n  if(ext){\n    float ep,de;\n    de=handDetailSDF(p,1,ep);if(de<best){best=de;bi=44;gExtPart=ep;}\n    de=handDetailSDF(p,-1,ep);if(de<best){best=de;bi=56;gExtPart=ep;}\n    de=footDetailSDF(p,1,ep);if(de<best){best=de;bi=66;gExtPart=ep;}\n    de=footDetailSDF(p,-1,ep);if(de<best){best=de;bi=77;gExtPart=ep;}\n  }\n  return bi;}`);
   // The six new themes normalize every attachment to the same bone morph as the body.
   s=rep(s,'vec3 boneLocal(int b,vec3 p){return (uInv[b]*vec4(p-uBX[b].xyz,1.0)).xyz;}',
     'vec3 boneLocal(int b,vec3 p){vec3 q=(uInv[b]*vec4(p-uBX[b].xyz,1.0)).xyz;return uTheme>=15?q*uThemeIA[b]+uThemeIB[b]:q;}');
@@ -4082,21 +4112,23 @@ float sproutHair(vec3 q){
   return d;
 }
 float humanHair(vec3 q){
-  vec3 a=vec3(abs(q.x),q.y,q.z);
+  float cr=clamp(uSkull1.x,0.0,1.0);
+  vec3 qp=vec3(q.x/mix(1.0,0.88,cr),q.y,q.z-0.008*cr);
+  vec3 a=vec3(abs(qp.x),qp.y,qp.z);
   // Natural sculpted modern athletic haircut (full crown, swept side-parted wave, natural temple tapers — NO bowl cut!)
-  float h=ellD(q,vec3(0.0,0.556,-0.022),vec3(0.148,0.104,0.148));
-  h=smin(h,ellD(q,vec3(0.0,0.486,-0.072),vec3(0.132,0.096,0.100)),0.032);
+  float h=ellD(qp,vec3(0.0,0.548-0.008*cr,-0.022),vec3(0.148,0.104,0.150));
+  h=smin(h,ellD(qp,vec3(0.0,0.486,-0.072),vec3(0.132,0.096,0.102)),0.032);
   // Natural swept side-parted front wave arching cleanly UP off the brow
-  h=smin(h,hornSeg(q,vec3(-0.084,0.576,0.044),vec3(0.076,0.614,0.088),0.040,0.032),0.024);
-  h=smin(h,hornSeg(q,vec3(0.015,0.606,0.076),vec3(0.118,0.556,0.056),0.034,0.016),0.020);
-  h=smin(h,hornSeg(q,vec3(-0.080,0.574,0.050),vec3(-0.122,0.526,0.046),0.028,0.014),0.018);
+  h=smin(h,hornSeg(qp,vec3(-0.084,0.568,0.044),vec3(0.076,0.602,0.084),0.038,0.030),0.024);
+  h=smin(h,hornSeg(qp,vec3(0.015,0.596,0.074),vec3(0.118,0.548,0.054),0.032,0.015),0.020);
+  h=smin(h,hornSeg(qp,vec3(-0.080,0.566,0.048),vec3(-0.122,0.520,0.044),0.026,0.014),0.018);
   // Clean tapered temple hair & short sideburns framing the ears
-  h=smin(h,hornSeg(a,vec3(0.116,0.532,0.026),vec3(0.122,0.458,0.008),0.024,0.012),0.018);
+  h=smin(h,hornSeg(a,vec3(0.116,0.526,0.024),vec3(0.122,0.456,0.006),0.022,0.011),0.018);
   // Carve only the smooth face & forehead opening so hair frames temples naturally (no bowl slice!)
-  float faceMask=ellD(q,vec3(0.0,0.450,0.088),vec3(0.110,0.102,0.098));
+  float faceMask=ellD(qp,vec3(0.0,0.450,0.092),vec3(0.112,0.104,0.100));
   h=max(h,-faceMask);
-  h+=0.0005*sin(atan(q.x,q.z+0.02)*48.0+q.y*22.0);
-  return h;
+  h+=0.0005*sin(atan(qp.x,qp.z+0.02)*48.0+qp.y*22.0);
+  return h*mix(1.0,0.88,cr);
 }
 float chibiFluffyHair(vec3 q){
   vec3 a=vec3(abs(q.x),q.y,q.z);
@@ -4273,12 +4305,308 @@ float divineAura(vec3 p,out float m){
   float d=smin(topArc,sideRib,0.018)-0.0025;
   m=7.0;return d*0.65*uDS;
 }
+bool cranioActive(){
+  return uSkull1.x>0.01&&uMorph2.w<0.5&&!((uTheme==8||uTheme==15)&&uMorph1.x<0.5&&uMorph1.w<0.5);
+}
+float sdEll(vec3 q,vec3 c,vec3 r){
+  vec3 qq=q-c;float k0=length(qq/r),k1=length(qq/(r*r));
+  return k0*(k0-1.0)/max(k1,1e-5);
+}
+float sSub(float dA,float dB,float k){return -smin(-dA,dB,k);}
+// ── 8-Layer Parametric Osteological & Soft-Tissue Craniofacial Skull Architecture ──
+// skPart: 1.0 facial skin/skull, 2.0 3D recessed spherical eyeball, 3.0 3D sculpted lips,
+//         4.0 open oral cavity / curved dental arc, 5.0 carved nostril / ear canal cavity
+float cranioHeadSDF(vec3 p,out float skPart){
+  skPart=1.0;
+  float c=uBX[HEADB].w;if(c<0.04)return 1.0;
+  float hs=uHeadXform.w;
+  vec3 q=headLocal(p);
+  float bs=length(q-vec3(0.0,0.472,0.004))-0.275;
+  if(bs>0.028)return (bs+0.014)*hs*uDS;
+  vec3 a=vec3(abs(q.x),q.y,q.z);
+  // Decode 16-dimensional craniofacial biological genome (macro dimorphism + individual osteology)
+  float dim=clamp(uSkull4.w,-1.0,1.0);
+  float flen=clamp(uSkull1.y,-1.0,1.0);
+  float jawT=clamp(uSkull1.z+dim*0.34,-1.35,1.35);
+  float chinT=clamp(uSkull1.w+dim*0.28,-1.35,1.35);
+  float chkT=clamp(uSkull2.x-dim*0.16,-1.35,1.35);
+  float brwT=clamp(uSkull2.y+dim*0.38,-1.35,1.35);
+  float nBrg=clamp(uSkull2.z+dim*0.22,-1.35,1.35);
+  float nWid=clamp(uSkull2.w+dim*0.20,-1.35,1.35);
+  float nLen=clamp(uSkull3.x+flen*0.20,-1.35,1.35);
+  float eSpc=clamp(uSkull3.y,-1.0,1.0);
+  float eTlt=clamp(uSkull3.z-dim*0.14,-1.2,1.2);
+  float lipF=clamp(uSkull3.w-dim*0.20,-1.35,1.35);
+  float mWid=clamp(uSkull4.x,-1.0,1.0);
+  float age=clamp(uSkull4.y,0.0,1.0);
+  float eSc=clamp(uMorph1.y,0.55,1.65);
+  float hsBias=clamp(uMorph1.z,-1.0,1.0);
+
+  // 1. UNIFIED LOOMIS CRANIUM + FACIAL OVOID (full occipital depth & noble vertical forehead!)
+  float d=sdEll(q,vec3(0.0,0.508+0.007*flen,-0.018),vec3(0.118-0.004*flen+0.005*hsBias,0.115+0.008*flen,0.138));
+  d=smin(d,sdEll(q,vec3(0.0,0.488,-0.058),vec3(0.104,0.098,0.100)),0.034);
+  d=smin(d,sdEll(q,vec3(0.0,0.526+0.007*flen,0.036),vec3(0.098-0.003*flen,0.072,0.092)),0.030);
+  // Continuous face ovoid unifying upper/mid/lower face so cheekbones & jaw flow smoothly without pinching
+  float my=0.397-0.008*flen-0.002*nLen;
+  d=smin(d,sdEll(q,vec3(0.0,0.440-0.004*flen,0.026),vec3(0.096+0.007*jawT+0.004*chkT,0.100+0.008*flen,0.098)),0.038);
+  // Natural soft cheek / buccinator plane bridging cheekbone smoothly down into jaw (eliminates gaunt dent!)
+  d=smin(d,sdEll(a,vec3(0.060+0.005*jawT,0.420-0.004*flen,0.058),vec3(0.044,0.046,0.046)),0.034);
+  // Subtle Loomis flattened temple planes (gentle architectural trim above zygomatic arch)
+  float dTemp=sdEll(a,vec3(0.168-0.003*flen,0.514+0.006*flen,0.024),vec3(0.050,0.058,0.064));
+  d=sSub(d,dTemp,0.026);
+
+  // 2. MIDFACE: Subtle Sculpted Malar Cheekbones, Zygomatic Sweep & Maxilla Oral Barrel
+  vec3 malC=vec3(0.058+0.005*chkT,0.448+0.004*chkT+0.002*flen,0.075+0.004*chkT);
+  d=smin(d,sdEll(a,malC,vec3(0.032+0.002*chkT,0.024,0.033)),0.036);
+  d=smin(d,hornSeg(a,malC,vec3(0.108,0.456,-0.002),0.017,0.013),0.028);
+  // Gentle maxilla / dental arch supporting the upper lip
+  d=smin(d,sdEll(q,vec3(0.0,my+0.012,0.076),vec3(0.055+0.005*jawT,0.042,0.047)),0.028);
+
+  // 3. MANDIBLE: Smooth Ascending Ramus -> Gonial Jaw Angle -> Mental Chin (Frankfort-aligned!)
+  vec3 gon=vec3(0.074+0.011*jawT,0.396-0.008*flen-0.004*jawT,0.014+0.005*jawT);
+  vec3 chnL=vec3(0.016+0.009*max(0.0,chinT+jawT*0.4),0.355-0.010*flen-0.003*chinT,0.088+0.009*chinT);
+  d=smin(d,hornSeg(a,vec3(0.104,0.448,-0.008),gon,0.022,0.023+0.004*jawT),0.028);
+  d=smin(d,hornSeg(a,gon,chnL,0.023+0.004*jawT,0.021+0.003*chinT),0.026);
+  d=smin(d,sdEll(q,vec3(0.0,0.354-0.010*flen-0.002*chinT,0.089+0.009*chinT),
+    vec3(0.034+0.008*chinT+0.005*jawT,0.024+0.003*chinT,0.028+0.004*chinT)),0.024);
+  // Clean submental throat floor bridging jaw smoothly to neck
+  d=smin(d,sdEll(q,vec3(0.0,0.378-0.007*flen,0.036),vec3(0.070+0.008*jawT,0.040,0.058)),0.028);
+  // Gentle buccal contour ONLY when aging or extreme cheekbone sculpt (never pinches youthful faces!)
+  float bucStr=clamp(0.18*max(0.0,chkT)+0.32*age-0.25*hsBias,0.0,0.55);
+  if(bucStr>0.12){
+    float dBuc=sdEll(a,vec3(0.108-0.006*bucStr,0.408-0.005*flen,0.066),vec3(0.018,0.018,0.022));
+    d=sSub(d,dBuc,0.026);
+  }
+  // Subtle mentolabial sulcus (gentle dip right under lower lip)
+  float dMent=sdEll(q,vec3(0.0,my-0.020-0.002*lipF,0.122+0.004*chinT),vec3(0.028,0.0065,0.010));
+  d=sSub(d,dMent,0.014);
+
+  // 4. SUPRAORBITAL BROW RIDGE, GLABELLA & CONCAVE ORBITAL SOCKETS
+  float brY=0.504+0.004*flen;
+  vec3 brIn=vec3(0.014,brY+0.003*uFace2.w-0.002*uFace2.z,0.118+0.006*brwT);
+  vec3 brOut=vec3(0.076,brY-0.001+0.005*eTlt+0.005*uFace2.w+0.003*uFace2.z,0.098+0.004*brwT);
+  d=smin(d,hornSeg(a,brIn,brOut,0.013+0.003*brwT,0.011+0.002*brwT),0.020);
+  d=smin(d,sdEll(q,vec3(0.0,brY-0.003,0.116+0.005*brwT),vec3(0.019,0.013,0.014)),0.018);
+  // Deeply recessed orbital socket (eyeball nested naturally inside the skull behind brow & nasal bridge!)
+  vec3 eyeC=vec3(0.043+0.005*eSpc,0.468+0.002*flen,0.0955-0.0035*brwT);
+  float rEye=0.0195*mix(1.0,eSc,0.42);
+  float dOrb=sdEll(a,eyeC+vec3(0.001,0.002,0.022),vec3(rEye*1.42,rEye*1.08,0.020));
+  d=sSub(d,dOrb,0.020);
+
+  // 5. FULL 5-PART 3D PARAMETRIC NOSE ARCHITECTURE (Nasion -> Dorsum -> Tip -> Alae -> Nostrils)
+  vec3 nTop=vec3(0.0,0.484+0.003*flen,0.118+0.003*brwT);
+  vec3 nMid=vec3(0.0,0.457+0.001*flen,0.134+0.007*nBrg+0.004*nLen);
+  vec3 nTip=vec3(0.0,0.433-0.007*nLen-0.003*flen,0.146+0.010*nLen-0.002*nBrg);
+  vec3 nBase=vec3(0.0,0.425-0.006*nLen-0.003*flen,0.123);
+  float dN=hornSeg(q,nTop,nMid,0.0076+0.0018*nWid,0.0068+0.0018*nWid);
+  dN=smin(dN,hornSeg(q,nMid,nTip,0.0070+0.0018*nWid,0.0085+0.0022*nWid),0.009);
+  dN=smin(dN,hornSeg(q,nTip,nBase,0.0070+0.0018*nWid,0.0064+0.0018*nWid),0.007);
+  dN=smin(dN,sdEll(q,nTip-vec3(0.0,0.001,0.002),vec3(0.0096+0.0025*nWid,0.0080,0.0096)),0.007);
+  // Bilateral alar wings (nostril flares)
+  vec3 alC=vec3(0.0132+0.0042*nWid,nBase.y+0.0046,nBase.z+0.0065);
+  dN=smin(dN,sdEll(a,alC,vec3(0.0090+0.0028*nWid,0.0072,0.0095)),0.007);
+  d=smin(d,dN,0.013);
+  // Carved dark underside nostril cavities!
+  float dNost=sdEll(a,vec3(0.0078+0.0025*nWid,nBase.y-0.0005,nBase.z+0.0095),vec3(0.0044+0.0014*nWid,0.0036,0.0058));
+  float dPreNost=d;
+  d=sSub(d,dNost,0.0025);
+  if(d>dPreNost+0.0008)skPart=5.0;
+
+  // 6. SEAMLESS 3D SCULPTED EYELIDS (calm natural aperture kissing upper iris, zero bulging rim!)
+  vec3 er=a-eyeC;
+  float ct=eTlt*0.16,cc=cos(ct),sc=sin(ct);
+  vec2 et=vec2(er.x*cc+er.y*sc,-er.x*sc+er.y*cc);
+  float ew=rEye*0.92;
+  float ex=clamp(et.x/ew,-1.35,1.35);
+  float blk=clamp(uFace.x,0.0,1.0),hap=clamp(uFace.y,0.0,1.0),sad=clamp(uFace.z,0.0,1.0);
+  float yTopO=rEye*(0.40-0.38*ex*ex+0.05*ex-0.14*sad*(1.0-ex));
+  float yBotO=rEye*(-0.31+0.30*ex*ex-0.03*ex+0.16*hap*(1.0-0.6*ex*ex));
+  float yMeet=rEye*(-0.05+0.10*ex*ex);
+  float cl=max(blk,hap*0.88);
+  float yTop=mix(yTopO,yMeet,cl),yBot=mix(yBotO,yMeet-0.0005,cl*0.65);
+  float lidShell=abs(length(er)-(rEye+0.0014))-0.0018;
+  float openD=max(max(et.y-yTop,yBot-et.y),abs(et.x)-ew);
+  float dLids=length(vec2(max(lidShell,0.0),max(-openD,0.0)))+min(max(lidShell,-openD),0.0)-0.0009;
+  dLids=max(dLids,-er.z-0.001);
+  d=smin(d,dLids,0.011);
+  // Subtle supratarsal eyelid crease right above upper lid!
+  if(cl<0.75){
+    float dCrease=sdEll(vec3(et,er.z),vec3(0.001,yTop+0.0045,rEye+0.0018),vec3(ew*0.86,0.0016,0.0032));
+    d=sSub(d,dCrease,0.0032);
+  }
+
+  // 7. 3D SCULPTED LIPS, PHILTRUM & ANIMATED OPEN-MOUTH ORAL CAVITY (Leonardo/Loomis Canon width!)
+  float sm=uFace.w,op=clamp(uFace2.x,0.0,1.0);
+  float mw=0.0320+0.0065*mWid;
+  float lt=0.0056+0.0026*lipF;
+  // Gentle philtrum groove between nose septum and Cupid's bow
+  float dPhil=sdEll(q,vec3(0.0,mix(nBase.y,my+lt,0.48),0.125),vec3(0.0044,0.0070,0.0044));
+  d=sSub(d,dPhil,0.0050);
+  vec3 mCorn=vec3(mw,my+0.0035*sm-0.0015*op,0.106);
+  // Upper lip with Cupid's bow peaks + central tubercle
+  float dUpL=hornSeg(a,vec3(0.0058,my+lt*0.56+0.002*op,0.122),mCorn,lt*0.68,lt*0.30);
+  dUpL=smin(dUpL,sdEll(q,vec3(0.0,my+lt*0.28+0.002*op,0.125),vec3(0.0076,lt*0.54,0.0068)),0.0050);
+  // Lower lip pillow (slightly behind upper lip for natural overjet; drops smoothly when mouth opens!)
+  float dLoL=hornSeg(a,vec3(0.0,my-lt*0.64-0.014*op,0.120-0.004*op),mCorn,lt*0.76,lt*0.32);
+  float dLips=smin(dUpL,dLoL,0.0030);
+  float dBeforeLip=d;
+  d=smin(d,dLips,0.0080);
+  if(dLips<dBeforeLip+0.0013)skPart=3.0;
+  // Oral parting line or open mouth cavity + curved upper teeth!
+  if(op>0.05){
+    float dCav=sdEll(q,vec3(0.0,my-0.006*op,0.114),vec3(mw*0.76,0.0128*op+0.0025,0.022));
+    float dPreCav=d;
+    d=sSub(d,dCav,0.003);
+    if(d>dPreCav+0.0005)skPart=4.0;
+    float dTeeth=sdEll(q,vec3(0.0,my+0.0015,0.110),vec3(mw*0.66,0.0052,0.013));
+    dTeeth=max(dTeeth,q.y-(my+0.0038));
+    if(dTeeth<d&&op>0.12){d=dTeeth;skPart=4.0;}
+  }else{
+    float dPart=hornSeg(a,vec3(0.0,my-0.0005,0.126),mCorn+vec3(0.0,0.0,0.003),0.0015,0.0010);
+    d=sSub(d,dPart,0.0024);
+  }
+
+  // 8. TRUE 3D SCULPTED HUMAN / ELF EARS (Helix Rim + Concha Hollow + Tragus + Earlobe)
+  int earSty=int(uFluidP.z+0.5);
+  if(earSty!=3){
+    bool elf=(earSty==2)||(earSty==0&&uTheme==0);
+    vec3 earC=vec3(0.112-0.004*flen,0.456+0.002*flen,-0.010);
+    vec3 eq=a-earC;
+    vec2 rz=mat2(0.95,-0.31,0.31,0.95)*eq.xz;
+    vec3 el=vec3(rz.x,eq.y,rz.y);
+    float dEar=sdEll(el,vec3(0.004,0.002,-0.006),vec3(0.0080,0.027,0.016));
+    vec2 hq=vec2(el.z+0.004,el.y-0.003)/vec2(0.014,0.024);
+    float dHelix=length(vec2(abs(length(hq)-1.0)*0.015,el.x-0.0055))-0.0042;
+    dEar=smin(dEar,max(dHelix,el.z-0.006),0.004);
+    dEar=smin(dEar,sdEll(el,vec3(0.004,-0.023,-0.001),vec3(0.0068,0.0088,0.0085)),0.005);
+    dEar=smin(dEar,sdEll(el,vec3(0.006,-0.006,0.008),vec3(0.0042,0.0062,0.0042)),0.003);
+    if(elf){
+      dEar=smin(dEar,hornSeg(el,vec3(0.006,0.014,-0.010),vec3(0.036,0.044,-0.038),0.0095,0.0026),0.007);
+    }
+    float dConcha=sdEll(el,vec3(0.0105,-0.002,-0.002),vec3(0.0082,0.0135,0.0090));
+    float dPreEar=dEar;
+    dEar=sSub(dEar,dConcha,0.0035);
+    float dPreAdd=d;
+    d=smin(d,dEar,0.008);
+    if(dEar<dPreAdd&&dEar>dPreEar+0.0008)skPart=5.0;
+  }
+
+  // 9. SHARP UNION WITH TRUE 3D RECESSED SPHERICAL EYEBALLS (skPart = 2.0)!
+  float dEye=length(er)-rEye;
+  if(dEye<d){d=dEye;skPart=2.0;}
+  return d*hs*uDS;
+}
+// Parametric 3D Sculpted Beard & Mustache hugging any morphed jawline (uSkull4.z > 0.35)
+float cranioBeard(vec3 q){
+  float brd=clamp(uSkull4.z,0.0,1.0);
+  if(brd<0.35)return 1.0;
+  float grow=clamp((brd-0.35)/0.65,0.0,1.0);
+  float dim=clamp(uSkull4.w,-1.0,1.0),flen=clamp(uSkull1.y,-1.0,1.0);
+  float jawT=clamp(uSkull1.z+dim*0.36,-1.35,1.35),chinT=clamp(uSkull1.w+dim*0.32,-1.35,1.35);
+  float my=0.397-0.009*flen-0.003*clamp(uSkull3.x+flen*0.22,-1.35,1.35);
+  vec3 a=vec3(abs(q.x),q.y,q.z);
+  vec3 gon=vec3(0.082+0.016*jawT,0.394-0.010*flen-0.005*jawT,0.022+0.008*jawT);
+  vec3 chn=vec3(0.0,0.346-0.014*flen-0.030*grow,0.104+0.016*chinT+0.010*grow);
+  float thick=mix(0.016,0.032,grow);
+  // Cheek & sideburn connection down to gonial jaw and full chin beard
+  float b=hornSeg(a,vec3(0.104,0.445,0.018),gon,0.014+0.005*grow,thick*0.82);
+  b=smin(b,hornSeg(a,gon,chn+vec3(0.018,0.006,0.0),thick*0.86,thick*0.92),0.018);
+  b=smin(b,sdEll(q,chn,vec3(0.056+0.014*jawT+0.010*grow,0.034+0.036*grow,0.034+0.014*grow)),0.018);
+  // Sculpted mustache arching cleanly above the upper lip
+  float mw=0.028+0.006*clamp(uSkull4.x,-1.0,1.0);
+  b=smin(b,hornSeg(a,vec3(0.004,my+0.014,0.130),vec3(mw+0.012,my-0.004-0.006*grow,0.114),0.008+0.004*grow,0.007+0.004*grow),0.010);
+  // Keep mouth opening clear!
+  float mCut=sdEll(q,vec3(0.0,my-0.002,0.134),vec3(mw*0.95,0.013+0.008*uFace2.x,0.020));
+  b=sSub(b,mCut,0.006);
+  // Directional sculpted beard locks
+  float ba=atan(q.x,q.z+0.01);
+  b+=0.0022*sin(ba*28.0+sin(q.y*48.0)*1.3)*smoothstep(0.44,0.36,q.y)*(0.5+0.5*grow);
+  return b*0.85;
+}
+// 5 New Sculpted Character Hairstyles (dMod 7..11) adapting to skull face length!
+float longWaveHair(vec3 q){
+  float fl=clamp(uSkull1.y,-1.0,1.0),fy=0.008*fl;
+  vec3 a=vec3(abs(q.x),q.y,q.z);
+  float h=sdEll(q,vec3(0.0,0.524+fy,-0.028),vec3(0.132,0.114,0.150));
+  // Soft parted top waves framing forehead cleanly above brows
+  h=smin(h,hornSeg(a,vec3(0.016,0.595+fy,0.072),vec3(0.098,0.536+fy,0.074),0.032,0.028),0.026);
+  // Flowing shoulder-length side cascades framing cheeks and curving past neck
+  float wv=0.011*sin(q.y*22.0);
+  h=smin(h,hornSeg(a,vec3(0.108,0.525+fy,0.028),vec3(0.130+wv,0.340,0.004),0.036,0.030),0.026);
+  h=smin(h,hornSeg(a,vec3(0.130+wv,0.340,0.004),vec3(0.124-wv*0.7,0.215,0.026),0.030,0.014),0.022);
+  // Lush back mane cascading behind full occiput and shoulders
+  h=smin(h,hornSeg(a,vec3(0.056,0.505+fy,-0.100),vec3(0.082,0.245,-0.120+wv),0.058,0.038),0.028);
+  h=smin(h,hornSeg(q,vec3(0.0,0.485+fy,-0.116),vec3(0.0,0.220,-0.128-wv),0.068,0.044),0.028);
+  // Carve clean face opening so eyes, cheeks & jaw stay unobstructed
+  h=sSub(h,sdEll(q,vec3(0.0,0.460,0.112),vec3(0.094,0.114,0.100)),0.018);
+  float ca=atan(q.x,q.z+0.02);
+  h+=0.0024*sin(ca*26.0+sin(q.y*30.0)*1.6)*smoothstep(0.62,0.46,q.y);
+  return h*0.86;
+}
+float shortCropHair(vec3 q){
+  float fl=clamp(uSkull1.y,-1.0,1.0),fy=0.008*fl;
+  vec3 a=vec3(abs(q.x),q.y,q.z);
+  float h=sdEll(q,vec3(0.0,0.528+fy,-0.025),vec3(0.122-0.004*fl,0.106,0.142));
+  h=smin(h,sdEll(q,vec3(0.0,0.588+fy,0.018),vec3(0.092,0.046,0.106)),0.022);
+  h=sSub(h,sdEll(q,vec3(0.0,0.454,0.108),vec3(0.104,0.114,0.106)),0.016);
+  h=sSub(h,sdEll(a,vec3(0.132,0.462,-0.008),vec3(0.034,0.044,0.042)),0.012);
+  h+=0.0022*sin(q.x*68.0+q.z*54.0)*sin(q.y*62.0-q.z*40.0)*smoothstep(0.50,0.58,q.y);
+  return h*0.88;
+}
+float curlyCrownHair(vec3 q){
+  float fl=clamp(uSkull1.y,-1.0,1.0),fy=0.008*fl;
+  vec3 a=vec3(abs(q.x),q.y,q.z);
+  float h=sdEll(q,vec3(0.0,0.562+fy,-0.022),vec3(0.172,0.146,0.168));
+  h=smin(h,sdEll(a,vec3(0.125,0.520+fy,-0.035),vec3(0.068,0.088,0.088)),0.030);
+  // Carve crisp natural rounded hairline above brow & temples
+  h=sSub(h,sdEll(q,vec3(0.0,0.456,0.104),vec3(0.104,0.114,0.112)),0.018);
+  // Sculpted tight organic coil displacement
+  float coils=0.0075*(sin(q.x*52.0+sin(q.y*44.0))*sin(q.y*54.0+cos(q.z*48.0))*sin(q.z*50.0));
+  coils+=0.0035*sin(q.x*96.0+q.z*88.0)*sin(q.y*92.0);
+  return (h+coils)*0.82;
+}
+float topknotHair(vec3 q,out float hm){
+  hm=2.0;
+  float fl=clamp(uSkull1.y,-1.0,1.0),fy=0.008*fl;
+  vec3 a=vec3(abs(q.x),q.y,q.z);
+  // Sleek pulled-back scalp cap
+  float h=sdEll(q,vec3(0.0,0.526+fy,-0.018),vec3(0.126-0.004*fl,0.104,0.133));
+  h=sSub(h,sdEll(q,vec3(0.0,0.456,0.105),vec3(0.102,0.110,0.106)),0.016);
+  // High tied samurai/sovereign bun at crown-back
+  vec3 bunC=vec3(0.0,0.658+fy,-0.056);
+  h=smin(h,sdEll(q,bunC,vec3(0.054,0.048,0.054)),0.018);
+  h=smin(h,hornSeg(q,vec3(0.0,0.610+fy,-0.045),bunC,0.032,0.026),0.012);
+  // Loose sculptural temple wisps
+  h=smin(h,hornSeg(a,vec3(0.096,0.515+fy,0.058),vec3(0.092,0.422,0.072),0.010,0.003),0.008);
+  // Hair tie ring (metallic/accent)
+  float tie=length(vec2(length(q.xz-bunC.xz)-0.034,q.y-(0.625+fy)))-0.0075;
+  float ca=atan(q.x,q.z+0.02);
+  h+=0.0018*sin(ca*34.0)*smoothstep(0.48,0.62,q.y);
+  if(tie<h){hm=1.0;return tie;}
+  return h*0.88;
+}
+float bobHair(vec3 q){
+  float fl=clamp(uSkull1.y,-1.0,1.0),fy=0.008*fl;
+  vec3 a=vec3(abs(q.x),q.y,q.z);
+  float h=sdEll(q,vec3(0.0,0.516+fy,-0.018),vec3(0.142,0.126,0.146));
+  // Architectural inward-curving chin-length bob wings
+  h=smin(h,hornSeg(a,vec3(0.116,0.525+fy,0.020),vec3(0.114,0.382-0.008*fl,0.032),0.036,0.026),0.024);
+  h=smin(h,hornSeg(a,vec3(0.068,0.495+fy,-0.088),vec3(0.074,0.378-0.008*fl,-0.084),0.056,0.038),0.024);
+  // Sleek side-swept bangs above brow
+  h=smin(h,hornSeg(q,vec3(-0.045,0.592+fy,0.078),vec3(0.088,0.532+fy,0.094),0.026,0.016),0.018);
+  // Crisp bottom bob cut + clean face opening
+  h=sSub(h,-(q.y-(0.372-0.010*fl)),0.010);
+  h=sSub(h,sdEll(q,vec3(0.0,0.452,0.106),vec3(0.094,0.108,0.102)),0.016);
+  float ca=atan(q.x,q.z+0.02);
+  h+=0.0016*sin(ca*32.0)*smoothstep(0.60,0.42,q.y);
+  return h*0.88;
+}
 float deco(vec3 p,out float m){float c=uBX[HEADB].w;m=1.0;if(c<0.3)return 1.0;vec3 q=headLocal(p);
   float hs=uHeadXform.w;
-  float bs=length(q-vec3(0.0,0.56,-0.02))-0.52;
+  float bs=length(q-vec3(0.0,0.52,-0.02))-0.56;
   vec3 a=vec3(abs(q.x),q.y,q.z);
   int eSty=int(uMorph1.x+0.5),dMod=int(uMorph1.w+0.5);
-  bool wantNose=(eSty==1)||(eSty==0&&uTheme!=0&&uTheme!=8&&uTheme!=15);
+  bool wantNose=!cranioActive()&&((eSty==1)||(eSty==0&&uTheme!=0&&uTheme!=8&&uTheme!=15));
   gNose=(bs<0.02&&wantNose)?godNose(q)*hs*uDS:1.0;
   float dh=1.0;
   if(bs<0.02){
@@ -4303,6 +4631,15 @@ float deco(vec3 p,out float m){float c=uBX[HEADB].w;m=1.0;if(c<0.3)return 1.0;ve
     else if(dMod==4){m=2.0;dh=chibiFluffyHair(q);}
     else if(dMod==5){dh=godLaurelMane(q,m);}
     else if(dMod==6){dh=solarDiademHair(q,m);}
+    else if(dMod==7){m=2.0;dh=longWaveHair(q);}
+    else if(dMod==8){m=2.0;dh=shortCropHair(q);}
+    else if(dMod==9){m=2.0;dh=curlyCrownHair(q);}
+    else if(dMod==10){dh=topknotHair(q,m);}
+    else if(dMod==11){m=2.0;dh=bobHair(q);}
+    if(uSkull4.z>0.35&&uMorph2.w<0.5){
+      float db=cranioBeard(q);
+      if(db<dh){dh=db;m=2.0;}
+    }
     if(eSty==3||eSty==4){float gm;float dg=minionGoggle(q,gm);if(dg<dh){dh=dg;m=gm;}}
     dh*=hs*uDS;
   }else{dh=(bs+0.01)*hs*uDS;}
@@ -4338,7 +4675,189 @@ float deco(vec3 p,out float m){float c=uBX[HEADB].w;m=1.0;if(c<0.3)return 1.0;ve
     'float eSc=clamp(uMorph1.y,0.45,2.0);vec2 ee=vec2((hp.x-0.049*sd)/(0.031*eSc),(hp.y-0.468)/(0.040*eSc));');
   const mainIdx=s.indexOf('void main(){');
   if(mainIdx<0)throw new Error('tuned shader patch miss: void main()');
-  const tunedMain=`vec3 heatMap(float t){t=clamp(t,0.0,1.0);
+  const tunedMain=`// ── 3D Craniofacial Living Skin, Recessed Eyeball Refraction, Sculpted Lips, Brows & Age Shading ──
+vec3 cranioShadeFace(vec3 hp,vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao,vec3 col,int effEye){
+  vec3 v=-rd,h1=normalize(L1+v),h2=normalize(L2+v);
+  float nl=dot(n,L1),nv=max(dot(n,v),0.0);
+  float dim=clamp(uSkull4.w,-1.0,1.0),flen=clamp(uSkull1.y,-1.0,1.0);
+  float brwT=clamp(uSkull2.y+dim*0.42,-1.35,1.35),nLen=clamp(uSkull3.x+flen*0.22,-1.35,1.35);
+  float eSpc=clamp(uSkull3.y,-1.0,1.0),eTlt=clamp(uSkull3.z-dim*0.14,-1.2,1.2);
+  float age=clamp(uSkull4.y,0.0,1.0),brd=clamp(uSkull4.z,0.0,1.0);
+  float eSc=clamp(uMorph1.y,0.55,1.65);
+  vec3 eyeC=vec3(0.043+0.005*eSpc,0.468+0.002*flen,0.0955-0.0035*brwT);
+  float rEye=0.0195*mix(1.0,eSc,0.42);
+  float my=0.397-0.008*flen-0.002*nLen;
+
+  // 1. TRUE 3D RECESSED SPHERICAL EYEBALL (gSkullPart == 2.0)!
+  if(gSkullPart>1.5&&gSkullPart<2.5){
+    float sd=hp.x>=0.0?1.0:-1.0;
+    vec3 ecC=vec3(eyeC.x*sd,eyeC.y,eyeC.z);
+    vec3 ed=normalize(hp-ecC);
+    // Gaze tracking in 3D spherical coordinates
+    vec2 gz=vec2(ed.x-uLook.x*0.30,ed.y-uLook.y*0.24);
+    float ir=length(gz);
+    float irisR=(effEye==2||effEye==5)?0.58:0.48;
+    float pupR=(effEye==2||effEye==5)?0.22:0.19;
+    // Upper eyelid occlusion shadow cast naturally onto the curved eyeball!
+    float lidOcc=smoothstep(0.52,-0.12,ed.y)*0.55+0.45;
+    float corSpec=pow(max(dot(n,h1),0.0),150.0)*1.75*gSh+pow(max(dot(n,h2),0.0),90.0)*0.42;
+    float corFres=pow(1.0-nv,4.0)*0.35;
+    // Glowing Celestial God 3D recessed orb
+    if(effEye==6){
+      vec3 gCol=mix(uIris*1.55+vec3(0.25),uIris*0.48,smoothstep(0.14,0.72,ir));
+      if(ir<0.18)gCol=mix(gCol,vec3(1.45,1.42,1.32),0.75);
+      return gCol*mix(0.65,1.0,lidOcc)+vec3(1.0)*corSpec*0.45;
+    }
+    // Sclera with natural warm-pink corner vascularity & medial caruncle!
+    vec3 scl=vec3(0.94,0.91,0.88)*mix(0.62,1.0,ao)*lidOcc*(0.42+0.68*clamp((nl+0.45)/1.45,0.0,1.0));
+    float medial=smoothstep(-0.32,-0.78,ed.x*sd);
+    scl=mix(scl,vec3(0.84,0.50,0.48)*(0.5+0.5*max(nl,0.0)),medial*0.75);
+    scl=mix(scl,scl*vec3(1.04,0.86,0.84),smoothstep(0.55,0.92,abs(ed.x))*0.45);
+    vec3 c=scl;
+    if(ir<irisR){
+      float an=atan(gz.y,gz.x);
+      float f1=sin(an*28.0+ir*14.0)*sin(an*11.0+1.7);
+      float f2=sin(an*54.0-ir*22.0);
+      // Concave iris dish refracts light strongest on the side OPPOSITE the key light!
+      vec2 lDir2=normalize(vec2(L1.x,L1.y)+vec2(1e-4));
+      float refractGlow=smoothstep(-0.25,0.85,-dot(normalize(gz+vec2(1e-4)),lDir2))*smoothstep(pupR,irisR*0.82,ir);
+      vec3 ib=uIris*(0.72+0.26*f1+0.10*f2);
+      // Warm amber/gold collarette ring around pupil
+      ib=mix(ib,ib*vec3(1.38,1.18,0.82)+vec3(0.05,0.03,0.0),smoothstep(irisR*0.62,pupR*1.15,ir)*0.65);
+      // Bright refracted caustic crescent inside iris!
+      ib+=uIris*vec3(1.15,1.12,1.02)*refractGlow*0.72*gSh;
+      // Dark crisp limbal ring at outer iris border
+      ib=mix(ib,uIris*0.22,smoothstep(irisR*0.76,irisR,ir));
+      ib*=lidOcc*(0.45+0.62*ao);
+      // Deep black pupil (or Oni slit when effEye==2 and uTheme==0)
+      if(effEye==2&&uTheme==0){
+        if(abs(gz.x)<0.055*(1.0-0.4*abs(gz.y)/irisR)&&abs(gz.y)<irisR*0.76)ib=vec3(0.03,0.015,0.04);
+      }else if(ir<pupR){ib=mix(vec3(0.015,0.012,0.018),ib,smoothstep(pupR*0.78,pupR,ir));}
+      c=mix(c,ib,smoothstep(irisR,irisR*0.90,ir));
+    }
+    // Crisp wet corneal specular + sky reflection
+    c+=vec3(1.18,1.15,1.10)*corSpec+sky(reflect(rd,n))*corFres*uShade2.w;
+    if(effEye==2||effEye==5){
+      if(length(gz-vec2(-0.14,0.14))<0.075)c=vec3(1.30);
+      if(length(gz-vec2(0.11,-0.12))<0.038)c=vec3(1.12);
+    }
+    return c;
+  }
+
+  // 2. 3D SCULPTED LIPS (gSkullPart == 3.0)
+  if(gSkullPart>2.5&&gSkullPart<3.5){
+    // Skin-harmonic natural vermilion (adapts smoothly to fair, tan, olive, and deep melanin tones!)
+    float lum=dot(uSkin,vec3(0.30,0.58,0.12));
+    vec3 verm=mix(uSkin*vec3(0.96,0.58,0.56)+vec3(0.12,0.015,0.02),uSkin*vec3(0.82,0.52,0.50),smoothstep(0.65,0.18,lum));
+    float lipGrain=0.95+0.05*sin(hp.x*320.0+sin(hp.y*120.0));
+    float nlW=clamp((nl+0.42)/1.42,0.0,1.0)*mix(0.55,1.0,gSh);
+    vec3 lc=verm*lipGrain*(0.24+0.82*nlW)*mix(0.55,1.0,ao)+verm*vec3(0.84,0.88,1.0)*max(dot(n,L2),0.0)*0.22;
+    // Soft moist satin lip specular
+    lc+=vec3(1.0,0.92,0.90)*pow(max(dot(n,h1),0.0),38.0)*0.26*uShade2.x*ao*gSh;
+    // Dark crisp parting line between upper & lower lip
+    float partLine=abs(hp.y-(my+0.0035*uFace.w*pow(hp.x/0.028,2.0)));
+    if(uFace2.x<0.06)lc*=mix(0.32,1.0,smoothstep(0.0012,0.0042,partLine));
+    return mix(col,lc,0.86);
+  }
+
+  // 3. OPEN ORAL CAVITY & CURVED TEETH (gSkullPart == 4.0)
+  if(gSkullPart>3.5&&gSkullPart<4.5){
+    bool isTeeth=hp.y>my-0.0035&&hp.z>0.105&&abs(hp.x)<0.022;
+    if(isTeeth){
+      float gap=0.92+0.08*smoothstep(0.0,0.25,abs(fract(hp.x*165.0)-0.5));
+      return vec3(0.93,0.90,0.84)*gap*(0.42+0.60*max(nl,0.0))*mix(0.55,1.0,ao);
+    }
+    return vec3(0.22,0.045,0.055)*(0.45+0.55*max(nl,0.0))*ao;
+  }
+
+  // 4. CARVED NOSTRIL CAVITY / INNER EAR CONCHA (gSkullPart == 5.0)
+  if(gSkullPart>4.5){
+    return col*vec3(0.42,0.26,0.24)*mix(0.5,1.0,ao);
+  }
+
+  // 5. LIVING FACIAL SKIN: Portrait 3-Zone Warmth + 3D-Aligned Brows + Lash Line + Age Creases + Stubble!
+  vec3 a=vec3(abs(hp.x),hp.y,hp.z);
+  // Subtle portrait-artist 3-zone facial color variation (golden forehead, warm rosy midface/ears, cooler lower jaw)
+  float zMid=exp(-pow((hp.y-0.442)/0.042,2.0))*smoothstep(0.02,0.11,hp.z);
+  float zNose=exp(-dot((hp.xy-vec2(0.0,0.436))/vec2(0.024,0.028), (hp.xy-vec2(0.0,0.436))/vec2(0.024,0.028)))*smoothstep(0.11,0.145,hp.z);
+  float zLow=smoothstep(0.42,0.36,hp.y)*smoothstep(0.04,0.11,hp.z);
+  col*=mix(vec3(1.0),vec3(1.045,0.955,0.935),clamp(zMid*0.45+zNose*0.55,0.0,0.75));
+  col*=mix(vec3(1.0),vec3(0.965,0.985,1.015),zLow*0.32*(0.4+0.6*max(0.0,dim)));
+
+  // Rosy cheek blush (uFace3.x)
+  if(uFace3.x>0.01){
+    vec2 cq=vec2((a.x-0.064)/0.028,(hp.y-0.436)/0.016);
+    col=mix(col,col*vec3(1.14,0.82,0.78),exp(-dot(cq,cq))*uFace3.x*0.65);
+  }
+
+  // Crisp upper & lower eyelash margin hugging the 3D eyelid rim!
+  vec3 er=a-eyeC;
+  float ct=eTlt*0.16,cc=cos(ct),sc=sin(ct);
+  vec2 et=vec2(er.x*cc+er.y*sc,-er.x*sc+er.y*cc);
+  float ew=rEye*0.92;
+  float ex=clamp(et.x/ew,-1.3,1.3);
+  float blk=clamp(uFace.x,0.0,1.0),hap=clamp(uFace.y,0.0,1.0),sad=clamp(uFace.z,0.0,1.0);
+  float cl=max(blk,hap*0.88);
+  float yTop=mix(rEye*(0.40-0.38*ex*ex+0.05*ex-0.14*sad*(1.0-ex)),rEye*(-0.05+0.10*ex*ex),cl);
+  float yBot=mix(rEye*(-0.31+0.30*ex*ex-0.03*ex+0.16*hap*(1.0-0.6*ex*ex)),rEye*(-0.05+0.10*ex*ex),cl*0.65);
+  if(er.z>0.005&&abs(et.x)<ew*1.08){
+    float dUL=abs(et.y-yTop),dLL=abs(et.y-yBot);
+    float rDist=abs(length(er)-(rEye+0.0016));
+    if(rDist<0.0040){
+      vec3 lashC=mix(uHair*0.24,vec3(0.035,0.025,0.025),0.65);
+      float uM=smoothstep(0.0028,0.0006,dUL)*smoothstep(ew*1.08,ew*0.80,abs(et.x));
+      float lM=smoothstep(0.0018,0.0004,dLL)*smoothstep(ew*0.92,ew*0.60,abs(et.x))*0.38;
+      col=mix(col,lashC,max(uM,lM));
+    }
+  }
+
+  // 3D-Aligned Sculpted Eyebrows riding cleanly on the supraorbital brow ridge!
+  if(hp.z>0.070){
+    float brY=0.504+0.004*flen+0.007*uFace2.w;
+    float bx=(a.x-(0.045+0.006*eSpc))/0.031;
+    float archY=0.0055*(1.0-pow(bx-0.18,2.0))+0.0045*eTlt*bx+0.007*uFace2.z*bx;
+    float by=(hp.y-(brY+archY))/(0.0058+0.0018*clamp(dim,-0.8,1.0));
+    float taper=1.0-0.58*smoothstep(0.15,1.05,bx)-0.25*smoothstep(-0.65,-1.08,bx);
+    float bMask=smoothstep(1.05,0.85,abs(bx))*smoothstep(taper,taper*0.42,abs(by));
+    if(bMask>0.01){
+      float hairs=0.72+0.28*sin(a.x*340.0-hp.y*180.0);
+      float bSilv=smoothstep(0.55,1.0,age)*0.65;
+      vec3 bCol=mix(mix(uHair*0.52,vec3(0.06,0.045,0.04),0.30),vec3(0.80,0.81,0.84),bSilv)*hairs;
+      bCol*=(0.35+0.72*clamp((nl+0.4)/1.4,0.0,1.0))*mix(0.6,1.0,ao);
+      col=mix(col,bCol,bMask*0.86);
+    }
+  }
+
+  // Age & Character Micro-Detail: Nasolabial Folds, Tear Trough & Forehead Expression Lines (skAge)
+  if(age>0.12&&hp.z>0.080){
+    float aS=smoothstep(0.12,1.0,age);
+    // Nasolabial fold curving from nostril wing down past mouth corner
+    float nlX=0.022+(0.426-hp.y)*0.52;
+    float nlF=exp(-pow((a.x-nlX)/0.0048,2.0))*smoothstep(0.432,0.418,hp.y)*smoothstep(0.376,0.394,hp.y);
+    // Subtle forehead horizontal expression lines
+    float fhF=smoothstep(0.520,0.538,hp.y)*smoothstep(0.576,0.556,hp.y)*smoothstep(0.072,0.018,a.x)*pow(0.5+0.5*sin((hp.y-0.525)*290.0),3.0);
+    // Under-eye tear-trough softness
+    float ttF=exp(-pow((length(a.xy-vec2(eyeC.x,eyeC.y-0.017))-0.016)/0.005,2.0))*step(hp.y,eyeC.y-0.006);
+    float crease=clamp((nlF*0.30+fhF*0.16+ttF*0.14)*aS,0.0,0.45);
+    col*=1.0-crease;
+  }
+
+  // Realistic 5-o'clock Stubble & Jawline Beard Blending (skBeard > 0.04)
+  if(brd>0.04&&hp.z>0.025&&hp.y<0.450){
+    float sAmt=smoothstep(0.04,0.48,brd);
+    float cheekLine=0.416+0.028*smoothstep(0.04,0.10,a.x);
+    float mZone=smoothstep(cheekLine+0.010,cheekLine-0.014,hp.y);
+    float stache=smoothstep(0.008,0.0,abs(hp.y-(my+0.014)))*smoothstep(0.036,0.022,a.x);
+    float mouthHole=smoothstep(0.010,0.018,length((hp.xy-vec2(0.0,my))*vec2(0.65,1.25)));
+    float zone=max(mZone,stache)*mouthHole;
+    float grain=0.55+0.45*hash3(floor(hp*460.0));
+    float bSilv=smoothstep(0.50,1.0,age)*0.65;
+    vec3 stCol=mix(mix(uHair*0.42,vec3(0.08,0.07,0.08),0.45),vec3(0.75,0.77,0.80),bSilv);
+    col=mix(col,mix(col*0.62,stCol*(0.45+0.55*max(nl,0.0)),0.68),zone*sAmt*grain*0.62);
+  }
+  return col;
+}
+vec3 heatMap(float t){t=clamp(t,0.0,1.0);
   vec3 c0=vec3(0.06,0.12,0.34),c1=vec3(0.06,0.62,0.72),c2=vec3(0.95,0.82,0.18),c3=vec3(0.96,0.16,0.14);
   return t<0.33?mix(c0,c1,t*3.0):t<0.66?mix(c1,c2,(t-0.33)*3.0):mix(c2,c3,(t-0.66)*3.0);}
 float fxN3(vec3 p){
@@ -5046,8 +5565,22 @@ vec3 ecorcheBody(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,int pi,int bb,vec3 lq,flo
   bool isMus=(uPI[pi].w>0.5||pi==4||pi==5);
   bool isHead=(bb==${BI.head});
   if(isHead){
+    vec3 hq=headLocal(p);
+    if(cranioActive()&&uSkull1.x>0.35){
+      // True 3D anatomical écorché head: pale cranial bone + crimson orbicularis oculi/oris, temporalis & masseter fibers!
+      vec3 a=vec3(abs(hq.x),hq.y,hq.z);
+      float fib=0.84+0.16*sin(a.x*220.0+a.y*160.0);
+      float eyeRing=smoothstep(0.036,0.022,length(a.xy-vec2(0.044,0.468)))*smoothstep(0.06,0.10,hq.z);
+      float mouthRing=smoothstep(0.042,0.024,length((hq.xy-vec2(0.0,0.397))*vec2(0.8,1.25)))*smoothstep(0.08,0.12,hq.z);
+      float masseter=smoothstep(0.040,0.015,length(a-vec3(0.082,0.415,0.030)));
+      float temporalis=smoothstep(0.055,0.022,length(a-vec3(0.104,0.520,0.018)));
+      float mus=clamp(max(max(eyeRing,mouthRing),max(masseter*0.95,temporalis*0.85)),0.0,1.0);
+      vec3 bone=vec3(0.90,0.86,0.78);
+      vec3 meat=vec3(0.74,0.17,0.15)*fib;
+      return lit(mix(bone,meat,mus),n,rd,L1,L2,ao,32.0,0.22);
+    }
     // Sculptural pale anatomical cranium with subtle facial muscle bands
-    vec3 sk=mix(vec3(0.86,0.82,0.75),vec3(0.70,0.24,0.20),smoothstep(0.45,0.36,headLocal(p).y)*0.35);
+    vec3 sk=mix(vec3(0.86,0.82,0.75),vec3(0.70,0.24,0.20),smoothstep(0.45,0.36,hq.y)*0.35);
     return lit(sk,n,rd,L1,L2,ao,28.0,0.20);
   }
   float tMask=0.0;
@@ -5307,14 +5840,17 @@ void main(){
     }else if(mat>1.5){
       if(uDebug==5){O=vec4(0.56,0.26,0.94,1.0);return;}
       if(uDebug==2){float occ=0.0,sc=1.0;for(int k=1;k<=4;k++){float hh=0.011*float(k);occ+=(hh-bodyN(p+n*hh))*sc;sc*=0.72;}O=vec4(vec3(clamp(1.0-occ*uShade1.z,0.2,1.0)),1.0);return;}
-      if(dMod==1||dMod==4||dMod==5||dMod==6){
+      if(dMod==1||dMod>=4||(uSkull4.z>0.35&&headLocal(p).y<0.455)){
         vec3 hq=headLocal(p);float wr=clamp((nl+0.42)/1.42,0.0,1.0)*mix(0.62,1.0,gSh);
         float st=0.5+0.5*sin(atan(hq.x,hq.z+0.02)*42.0+hq.y*16.0);
         vec3 T=normalize(vec3(0.0,1.0,0.0)-n*n.y);float th=dot(T,h1),kk=pow(sqrt(max(1.0-th*th,0.0)),42.0)*gSh;
-        vec3 b=uHair*(0.88+0.16*st);
-        vec3 hShad=mix(b*0.58,b*vec3(0.88,0.58,0.32),0.45); // warm honey-amber shadows so blond hair NEVER turns greenish!
+        float age=clamp(uSkull4.y,0.0,1.0);
+        float silver=smoothstep(0.42,0.98,age)*(0.55+0.45*smoothstep(0.04,0.12,abs(hq.x)))*(0.65+0.35*sin(hq.x*95.0+hq.y*70.0));
+        vec3 baseH=mix(uHair,vec3(0.84,0.85,0.88),silver);
+        vec3 b=baseH*(0.88+0.16*st);
+        vec3 hShad=mix(b*0.58,b*vec3(0.88,0.58,0.32),0.45*(1.0-silver));
         float ring=dMod==4?exp(-pow((hq.y-0.608-0.04*hq.z)/0.024,2.0))*smoothstep(-0.04,0.10,hq.z+0.06):0.0;
-        col=mix(hShad,b*1.08,wr)+mix(uHair,vec3(1.0,0.97,0.86),0.68)*(kk*0.32+ring*0.44)*uShade2.x+uHair*fres*0.20*uShade2.y;
+        col=mix(hShad,b*1.08,wr)+mix(baseH,vec3(1.0,0.97,0.86),0.68)*(kk*0.32+ring*0.44)*uShade2.x+baseH*fres*0.20*uShade2.y;
         col=applyInk(col,nv,0.85);
       }else if(dMod==3){
         col=lit(uHair,n,rd,L1,L2,1.0,28.0,0.25)+vec3(0.25)*fres*0.18*uShade2.y;
@@ -5444,7 +5980,10 @@ void main(){
       col=applyInk(col,nv,ao);
       // Face rendering (always in canonical headLocal space!)
       vec3 hp=headLocal(p);
-      if(mat<0.5&&uBX[HEADB].w>0.3&&hp.z>0.055&&hp.y>0.33&&hp.y<0.58){
+      if(mat<0.5&&uBX[HEADB].w>0.3&&cranioActive()&&uSkull1.x>0.35&&bb==${BI.head}&&eSty!=3&&eSty!=4){
+        int effEye=(eSty==0)?(uTheme==0?2:1):eSty;
+        col=cranioShadeFace(hp,n,rd,L1,L2,ao,col,effEye);
+      }else if(mat<0.5&&uBX[HEADB].w>0.3&&hp.z>0.055&&hp.y>0.33&&hp.y<0.58){
         int effEye=(eSty==0)?(uTheme==0?2:1):eSty;
         if(effEye==3||effEye==4){col=minionFace(hp,col,effEye==4);}
         else if(effEye==5){col=chibiHimboFace(hp,col);}
@@ -5684,8 +6223,204 @@ vec3 godEye(vec2 e,inout float isEye,vec2 lk,vec3 sk){
   return src;
 }
 
+// Canonical head-space surface refinement, kept separate from the simulation/effect passes.
+function buildHeadFS(src){
+  const put=(a,b)=>{if(!src.includes(a))throw new Error('head shader patch miss: '+a.slice(0,64));src=src.replace(a,b);};
+  put('uniform float uPhysical;', 'uniform float uHeadDetail;vec3 gHeadView=vec3(0,0,1);uniform float uPhysical;');
+  put('float body(vec3 p,out float mat){', `
+float headBell(vec2 p,vec2 r){vec2 v=p/r;return exp(-dot(v,v));}
+float headDetailWeight(){return uPhysical*uHeadDetail*(1.-smoothstep(.12,.65,uMorph2.w))*smoothstep(.45,.95,uBX[HEADB].w);}
+// Smooth, compact relief modifies the raymarched surface itself: its silhouette, normals and shadows.
+// It is a continuous facial surface, not an independent mesh or a new simulated particle topology.
+float sculptHeadSurface(vec3 p,float ds,float gr){
+  float amount=headDetailWeight();if(amount<.001)return ds;
+  vec3 q=headLocal(p),a=vec3(abs(q.x),q.y,q.z);float sc=uHeadXform.w*uDS;
+  if(a.x>.29||q.y<.265||q.y>.80||q.z<-.10||q.z>.29||abs(ds)>.07*sc)return ds;
+  float relief=0.,front=smoothstep(.055,.115,q.z);
+  int style=int(uMorph1.x+.5);bool nativeFace=style<3;
+  if(uTheme==8&&style==0){
+    float ey=.507+.38*(a.x-.056);
+    relief=front*(-.009*headBell(vec2(a.x-.056,q.y-ey),vec2(.032,.015))
+      +.009*headBell(vec2(a.x-.058,q.y-ey-.018),vec2(.038,.009))
+      +.006*headBell(vec2(a.x-.063,q.y-.474),vec2(.031,.023)));
+    float earY=q.y-.646,earX=a.x-(.079+.12*earY);
+    relief-=.008*headBell(vec2(earX,earY),vec2(.014,.065))*smoothstep(-.060,-.020,q.z);
+  }else{
+    float eSc=clamp(uMorph1.y,.45,2.),ex=(a.x-.049)/(.031*eSc),ey=(q.y-.468)/(.040*eSc);
+    float old=(uTheme==5||uTheme==18)?1.:0.;
+    float soft=(uTheme==6||uTheme==11||uTheme==13||uTheme==16||uTheme==19)?1.:0.;
+    float nose=(uTheme==0?.60:uTheme==17?.72:mix(1.,1.16,old));
+    float opening=(1.-smoothstep(.05,.95,uFace.x))*(1.-smoothstep(.3,.8,uFace.y));
+    bool anime=style==2||(style==0&&uTheme==0);
+    float upper=(anime?.80-.22*ex*ex+.10*ex:.44-.37*ex*ex+.06*ex)*opening-uFace.z*.14*(1.-ex);
+    float lower=(anime?-.65+.29*ex*ex:-.34+.27*ex*ex-.035*ex)*opening;
+    if(nativeFace){
+      float orbital=headBell(vec2(ex,ey),vec2(1.26,anime?.90:.70));
+      float globe=headBell(vec2(ex,ey),vec2(.82,anime?.63:.39));
+      relief+=opening*(-.0075*orbital+.010*globe);
+      float edge=1.-smoothstep(.72,1.12,abs(ex));
+      relief+=edge*(.0048*exp(-pow((ey-upper)/.095,2.))+.0030*exp(-pow((ey-lower)/.080,2.)));
+      relief+=(.007+.003*old)*headBell(vec2(a.x-.050,q.y-.514-.010*uFace2.w),vec2(.043,.014));
+    }
+    relief+=(.006+.002*soft)*headBell(vec2(a.x-.080,q.y-.434),vec2(.034,.027));
+    relief-=.002*headBell(vec2(a.x-.087,q.y-.405),vec2(.028,.022));
+    if(uTheme!=15&&nativeFace){
+      relief+=nose*(.012*headBell(vec2(q.x,q.y-.459),vec2(.012,.031))
+        +.014*headBell(vec2(q.x,q.y-.430),vec2(.015,.012))
+        +.007*headBell(vec2(a.x-.014,q.y-.426),vec2(.008,.007)));
+      relief-=.0015*headBell(vec2(a.x-.011,q.y-.422),vec2(.005,.0045));
+      relief-=.002*headBell(vec2(q.x,q.y-.415),vec2(.004,.008));
+      float my=.400+uFace.w*11.*q.x*q.x-uFace.w*.0035;
+      float op=clamp(uFace2.x,0.,1.),edgeY=.015*op;
+      relief+=.0025*headBell(vec2(q.x,q.y-my-.004-edgeY),vec2(.024,.0045));
+      relief+=.0035*headBell(vec2(q.x,q.y-my+.005+edgeY),vec2(.022,.0050));
+      relief-=mix(.002,.013,op)*headBell(vec2(q.x,q.y-my),vec2(.021,mix(.0018,.013,op)));
+      relief+=.004*headBell(vec2(q.x,q.y-.374),vec2(.030,.014));
+    }
+    relief*=front;
+    // The pinna stays attached to its existing head primitive; the concha is shallow and rounded.
+    if(uTheme==15){
+      float ear=headBell(vec2(a.x-.188,q.y-.468),vec2(.054,.073));
+      relief-=.009*ear*smoothstep(-.019,.020,q.z);
+      relief+=.003*headBell(vec2(a.x-.145,q.y-.475),vec2(.012,.060))*smoothstep(-.015,.018,q.z);
+    }else if(uTheme!=0||uMorph1.z<-.1){
+      float earX=uTheme==17?.153:.140;
+      relief-=.005*headBell(vec2(a.x-earX,q.y-.472),vec2(.011,.017))*smoothstep(-.018,.006,q.z);
+    }
+  }
+  // Conservative marching around the added relief avoids skipping thin eyelids at oblique angles.
+  float zone=(1.-smoothstep(.27,.29,a.x))*(1.-smoothstep(.77,.80,q.y))*smoothstep(.265,.29,q.y);
+  return mix(ds,max((ds-relief*sc*amount)*.68,gr),zone*amount);
+}
+float body(vec3 p,out float mat){`);
+  put('  float dp=fluidD(p);\n  float d=smin(ds,dp,uShade1.y);',
+      '  ds=sculptHeadSurface(p,ds,gr);\n  float dp=fluidD(p);\n  float d=smin(ds,dp,uShade1.y);');
+  put('vec3 godFace(vec3 hp,vec3 col){', `
+vec3 sculptMouth(vec3 hp,vec3 col){
+  float sm=uFace.w,op=clamp(uFace2.x,0.,1.),x=abs(hp.x);
+  if(x>.034||abs(hp.y-.400)>.043)return col;
+  float yy=.400+sm*11.*hp.x*hp.x-sm*.0035,d=hp.y-yy;
+  vec3 lip=col*(uTheme==0?vec3(.86,.72,.90):vec3(.97,.70,.66));
+  if(op>.05){vec2 m=vec2(hp.x/.020,d/(.020*op));float r=length(m);
+    float rim=(1.-smoothstep(.92,1.20,r))*smoothstep(.75,.96,r);col=mix(col,lip,rim*.55);
+    vec3 inside=mix(vec3(.22,.055,.065),vec3(.06,.018,.026),smoothstep(-.3,.7,m.y));
+    float teeth=smoothstep(.42,.50,m.y)*(1.-smoothstep(.66,.82,abs(m.x)));
+    inside=mix(inside,vec3(.84,.82,.75),teeth);
+    return mix(col,inside,1.-smoothstep(.91,1.02,r));
+  }
+  float upper=headBell(vec2(hp.x,d-.003),vec2(.022,.004));
+  float lower=headBell(vec2(hp.x,d+.005),vec2(.021,.005));
+  col=mix(col,lip,.45*upper+.32*lower);
+  float crease=(1.-smoothstep(.0007,.0021,abs(d)))*(1.-smoothstep(.015,.028,x));
+  col=mix(col,col*vec3(.40,.27,.30),crease*.78);
+  if(uTheme==0&&sm>.25&&hp.x>.007&&hp.x<.015&&d<0.&&d>-.009+abs(hp.x-.011)*1.6)col=vec3(.90,.88,.80);
+  return col;
+}
+vec3 godFace(vec3 hp,vec3 col){`);
+  put('  float sm=uFace.w,op=uFace2.x;vec3 lip=mix(col,col*vec3(0.92,0.62,0.58),0.6);',
+      '  if(uPhysical*uHeadDetail>.001)return sculptMouth(hp,col);\n  float sm=uFace.w,op=uFace2.x;vec3 lip=mix(col,col*vec3(0.92,0.62,0.58),0.6);');
+  put('          if(isEye<0.5){\n            float sm=uFace.w,op=uFace2.x;vec3 mc=',
+      '          if(isEye<0.5&&uPhysical*uHeadDetail>.001){col=sculptMouth(hp,col);}\n          else if(isEye<0.5){\n            float sm=uFace.w,op=uFace2.x;vec3 mc=');
+  // The elephant trunk shares the skin finish instead of a shiny accessory material.
+  put('    return lit(c,n,rd,L1,L2,1.,30.,.13);}',
+      '    if(uPhysical*uHeadDetail>.001&&part<40.5)return physicalSkin(n,rd,L1,L2,1.,clamp((p.y+.6)/1.1,0.,1.));\n    return lit(c,n,rd,L1,L2,1.,30.,.13);}');
+  // New geometry and expression shading use the same canonical eye coordinates.
+  put('vec3 physicalEye(vec2 e,inout float isEye,vec2 lk,vec3 sk){', `
+vec3 sculptEye(vec2 e,inout float isEye,vec2 lk,vec3 sk){
+  float kohl=uTheme==2?1.:0.,blink=clamp(uFace.x,0.,1.);
+  float opening=1.-smoothstep(.05,.95,blink),ax=abs(e.x);
+  float top=(.44-.37*e.x*e.x+.06*e.x)*opening-uFace.z*.14*(1.-e.x);
+  float bot=(-.34+.27*e.x*e.x-.035*e.x)*opening;
+  vec3 lash=mix(sk*.30,uHair*.26,.55);if(kohl>.5)lash=vec3(.018,.013,.018);
+  if(uFace.y>.5){float arc=abs(length(e-vec2(0.,-.95))-1.15);
+    float line=(1.-smoothstep(.045,.075,arc))*(1.-smoothstep(.90,.98,ax));
+    if(e.y>-.15&&line>.01){isEye=1.;return mix(sk,lash,line);}return sk;}
+  if(opening<.08){float line=(1.-smoothstep(.025,.055,abs(e.y+.02-.12*e.x*e.x)))*(1.-smoothstep(.86,.96,ax));
+    if(line>.01){isEye=1.;return mix(sk,lash,line);}return sk;}
+  if(ax<.98&&e.y<top+.07&&e.y>bot-.055){
+    float mask=smoothstep(0.,.045,min(top-e.y,e.y-bot))*(1.-smoothstep(.91,.98,ax));
+    vec3 en=normalize(vec3(e.x*.80,e.y*1.65,1.));
+    vec3 key=normalize(mat3(uInv[HEADB])*uL1),fill=normalize(mat3(uInv[HEADB])*uL2);
+    float light=.46+.47*max(dot(en,key),0.)+.13*max(dot(en,fill),0.);
+    vec3 c=vec3(.79,.78,.72)*light;
+    vec2 ic=e-clamp(lk,vec2(-.36,-.16),vec2(.36,.16))*.84+gHeadView.xy*.065;
+    float ir=length(ic*vec2(1.,1.29)),an=atan(ic.y*1.29,ic.x);
+    vec3 iris=uIris*(.82+.13*sin(an*31.+ir*18.)+.06*sin(an*53.-ir*27.));
+    iris=mix(iris*1.14,iris,smoothstep(.15,.28,ir));iris=mix(iris,uIris*.25,smoothstep(.39,.49,ir));
+    iris=mix(vec3(.014,.011,.014),iris,smoothstep(.16,.19,ir));
+    c=mix(c,iris*light,1.-smoothstep(.48,.51,ir));
+    float upper=1.-smoothstep(top-.28,top,e.y);c*=.68+.32*upper;
+    vec3 halfLight=normalize(key+gHeadView);float glint=pow(max(dot(en,halfLight),0.),280.);
+    c+=vec3(1.,.97,.91)*glint*.65;
+    c=mix(c,sk*vec3(1.08,.72,.68),(1.-smoothstep(-.96,-.79,e.x))*.48);
+    float upperLine=1.-smoothstep(.015,.055+.025*kohl,abs(e.y-top));
+    vec3 rim=mix(sk,lash,upperLine*.85);isEye=1.;return mix(rim,c,mask);
+  }
+  if(kohl>.5&&e.x>.84&&e.x<1.80&&abs(e.y-.11*(e.x-.84))<.07){isEye=1.;return lash;}
+  return sk;
+}
+vec3 physicalEye(vec2 e,inout float isEye,vec2 lk,vec3 sk){
+  if(uHeadDetail>.001)return sculptEye(e,isEye,lk,sk);`);
+  put('// Face rendering (always in canonical headLocal space!)\n      vec3 hp=headLocal(p);',
+      '// Face rendering (always in canonical headLocal space!)\n      gHeadView=normalize(mat3(uInv[HEADB])*(-rd));\n      vec3 hp=headLocal(p);');
+  put('(hp.y-0.523-0.010*uFace2.w)/0.0062', '(hp.y-0.523+0.008*uPhysical*uHeadDetail-0.010*uFace2.w)/0.0062');
+  // Soften the eyebrow silhouette into individual tapered hairs while retaining expression motion.
+  put('if(bq.x>-1.0&&bq.x<1.05&&abs(bq.y-yc)<1.0-0.5*max(bq.x,0.0))return mix(col,uTheme==2?vec3(0.03,0.025,0.03):uHair*0.55,0.85);',
+      `if(bq.x>-1.0&&bq.x<1.05&&abs(bq.y-yc)<1.0-0.5*max(bq.x,0.0)){
+        float ink=.85;if(uPhysical*uHeadDetail>.001){float edge=(1.-smoothstep(.65,1.,abs(bq.y-yc)))*(1.-smoothstep(.70,1.05,abs(bq.x)));
+          ink*=edge*(.78+.22*pow(abs(sin(bq.x*54.+bq.y*2.)),.7));}
+        return mix(col,uTheme==2?vec3(.03,.025,.03):uHair*.55,ink);}`);
+  put('vec3 jackalFace(vec3 hp,vec3 col){', `
+vec3 sculptJackalFace(vec3 hp,vec3 col){
+  vec3 a=vec3(abs(hp.x),hp.y,hp.z);col*=mix(1.,.38,smoothstep(.194,.216,hp.z));
+  vec2 e=vec2((a.x-.056)/.024,(hp.y-.507-.38*(a.x-.056))/.0105);
+  float opening=(1.-smoothstep(.05,.95,uFace.x))*(1.-.8*smoothstep(.3,.9,uFace.y));
+  float top=(.95-.95*e.x*e.x)*opening,bot=(-.75+.75*e.x*e.x)*opening;
+  if(hp.z>.060&&abs(e.x)<1.1){
+    if(opening<.08){float line=(1.-smoothstep(.07,.16,abs(e.y)))*(1.-smoothstep(.85,1.05,abs(e.x)));
+      return mix(col,uAccent*.52,line);}
+    if(e.y<top&&e.y>bot){
+      vec2 ic=e-vec2(uLook.x*.34*sign(hp.x),uLook.y*.20);float r=length(ic*vec2(1.,.55));
+      vec3 c=mix(uIris*.85,uIris*.26,smoothstep(.3,.62,r));
+      c=mix(vec3(.015,.012,.015),c,smoothstep(.22,.30,r));
+      vec3 en=normalize(vec3(e.x*.72,e.y*.52,1.));vec3 key=normalize(mat3(uInv[HEADB])*uL1);
+      c*=.50+.50*max(dot(en,key),0.);c+=vec3(1.,.94,.76)*pow(max(dot(en,normalize(key+gHeadView)),0.),210.)*.5;
+      float edge=smoothstep(0.,.20,min(top-e.y,e.y-bot));return mix(uAccent*.65,c,edge);
+    }
+    if(e.x>.85&&e.x<1.8&&abs(e.y-.1*(e.x-.85))<.12)return uAccent*.65;
+  }
+  float h=clamp((hp.z-.060)/.145,0.,1.);
+  if(hp.z>.090&&a.x>.012){float seam=1.-smoothstep(.0008,.0028,abs(hp.y-(.433-.020*h)));col*=1.-seam*.68;}
+  return col;
+}
+vec3 jackalFace(vec3 hp,vec3 col){
+  if(uPhysical*uHeadDetail>.001)return sculptJackalFace(hp,col);`);
+  put('vec3 godDecoCol(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2){', `
+vec3 sculptHair(vec3 c,vec3 n,vec3 rd,vec3 key,vec3 fill){
+  vec3 side=normalize(transpose(mat3(uInv[HEADB]))*vec3(1,0,0));
+  vec3 t=cross(n,side);t=normalize(t+vec3(.0001));
+  vec3 h=normalize(key-rd);float th=dot(t,h),nv=max(dot(n,-rd),0.);
+  float sheen=pow(max(0.,1.-th*th),24.)*max(dot(n,key),0.);
+  vec3 diffuse=c*(vec3(1.,.94,.87)*(.27+.76*max(dot(n,key),0.)*mix(.40,1.,gSh))
+      +vec3(.78,.86,1.)*.18*max(dot(n,fill),0.));
+  return diffuse+mix(c,vec3(.73,.78,.86),.20)*sheen*.21*gSh+c*pow(1.-nv,4.)*.08;
+}
+vec3 godDecoCol(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2){`);
+  for(const expr of [
+    'uHair*st*(.22+.88*wr)+mix(uHair,vec3(.85,.89,1),.45)*kk*.30+uHair*fres*.25',
+    'b*(0.16+0.85*wr)+mix(uHair,vec3(1.0,0.90,0.70),0.6)*kk*0.40+uHair*fres*0.25',
+    'b*(0.22+0.90*wr)+mix(uHair,vec3(1.0),0.3)*kk*0.35+uHair*fres*0.3',
+    'b*(0.22+0.86*wr)+vec3(1.0)*kk*0.30+uHair*fres*0.25',
+    'b*(0.20+0.88*wr)+mix(uHair,vec3(1.0,0.9,0.7),0.5)*kk*0.35+uHair*fres*0.25',
+    'b*(0.20+0.90*wr)+mix(uHair,vec3(1.0,0.85,0.6),0.5)*kk*0.40+uHair*fres*0.3',
+    'b*(0.30+0.90*wr)+vec3(0.55,0.62,0.80)*kk*0.30+vec3(0.20,0.22,0.30)*fres*0.30'
+  ]){const color=expr.startsWith('uHair')?'uHair*st':'b';
+    put('return '+expr+';', 'if(uPhysical*uHeadDetail>.001)return sculptHair('+color+',n,rd,L1,L2);return '+expr+';');}
+  return src;
+}
+
 function mkProg(god,tuned){const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));
-  const fs=tuned?buildPhysicalFS(buildTunedFS(FS,god)):(god?FS.replace('#define GODS 0','#define GODS 1'):FS);
+  const fs=tuned?buildHeadFS(buildPhysicalFS(buildTunedFS(FS,god))):(god?FS.replace('#define GODS 0','#define GODS 1'):FS);
   gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);
   if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));return {pr,loc:{},body:null,morphRev:-1,ready:false};}
 const PROG=[mkProg(false,false),null,null,null];let CUR=PROG[0];gl.useProgram(CUR.pr);
@@ -5843,7 +6578,7 @@ function uploadPrims(){const PA=new Float32Array(NP*4),PB=new Float32Array(NP*4)
   PRIMS.forEach((P,i)=>{PA.set([P.a[0],P.a[1],P.a[2],P.r1],i*4);PB.set([P.b[0],P.b[1],P.b[2],P.r2],i*4);PI.set([P.t,P.bone,P.k,P.m],i*4);});
   gl.uniform4fv(U('uPA'),PA);gl.uniform4fv(U('uPB'),PB);gl.uniform4fv(U('uPI'),PI);}
 uploadPrims();PROG[0].body='oni';PROG[0].morphRev=morphRev;
-const SHADER_KEYS=['fluidIso','fluidScale','fluidBlend','skinBlend','pumpGain','aoStrength','specGain','fresnelGain','sssGain','envGain','glitterGain','glowGain','toneMap','keyAz','keyEl','fillAz','fillEl','fillGain','camYaw','camEl','camDist','camFocal','camTx','camTy','camTz','debugMode','fxMode','fxEmitter','fxIntensity','fxBuoyancy','fxVorticity','fxSmoke','fxTurbulence','fxWindX','fxParticles','fxLight','fxConstruct','fxConstructRate','fxConstructScale'];
+const SHADER_KEYS=['fluidIso','fluidScale','fluidBlend','skinBlend','pumpGain','aoStrength','specGain','fresnelGain','sssGain','envGain','glitterGain','glowGain','toneMap','keyAz','keyEl','fillAz','fillEl','fillGain','camYaw','camEl','camDist','camFocal','camTx','camTy','camTz','debugMode','fxMode','fxEmitter','fxIntensity','fxBuoyancy','fxVorticity','fxSmoke','fxTurbulence','fxWindX','fxParticles','fxLight','fxConstruct','fxConstructRate','fxConstructScale','fSkullArch','skSexDim','skAge','skBeard','skFaceLen','skJaw','skChin','skCheek','skBrow','skNoseBridge','skNoseWidth','skNoseLen','skEyeSpace','skEyeTilt','skLipFull','skMouthW'];
 function isThemeCustomized(k){const T=THEMES[k],D=THEMES_DEF[k];if(!T||!D)return false;
   for(const c of THEME_COLS)for(let j=0;j<3;j++)if(Math.abs(T[c][j]-D[c][j])>1e-5)return true;return false;}
 function needsTuned(){
@@ -5895,7 +6630,7 @@ function draw(gateOnly){
   const hp=bonePt('head',[headXform[0],headXform[1]+(T.id?0.368:0.288)*headXform[3],headXform[2]-0.072*headXform[3]]);
   if(hp[0]<mnx)mnx=hp[0];if(hp[1]<mny)mny=hp[1];if(hp[2]<mnz)mnz=hp[2];
   if(hp[0]>mxx)mxx=hp[0];if(hp[1]>mxy)mxy=hp[1];if(hp[2]>mxz)mxz=hp[2];
-  if(CFG.fEyeStyle===3||CFG.fEyeStyle===4){
+  if(CFG.fEyeStyle===3||CFG.fEyeStyle===4||(CFG.fPhysical&&CFG.fHeadDetail>0)){
     const gp=bonePt('head',[headXform[0],headXform[1],headXform[2]+0.22*headXform[3]*Math.max(1,CFG.fEyeScale)]);
     if(gp[0]-0.16*headXform[3]<mnx)mnx=gp[0]-0.16*headXform[3];if(gp[0]+0.16*headXform[3]>mxx)mxx=gp[0]+0.16*headXform[3];
     if(gp[2]+0.04>mxz)mxz=gp[2]+0.04;if(gp[2]-0.04<mnz)mnz=gp[2]-0.04;
@@ -5961,8 +6696,8 @@ function draw(gateOnly){
     gl.uniform4f(U('uShade1'),CFG.skinBlend,CFG.fluidBlend,CFG.aoStrength,CFG.pumpGain);
     gl.uniform4f(U('uShade2'),CFG.specGain,CFG.fresnelGain,CFG.sssGain,CFG.envGain);
     gl.uniform4f(U('uShade3'),CFG.glitterGain,CFG.glowGain,CFG.toneMap,CFG.fillGain);
-    gl.uniform4f(U('uFluidP'),CFG.fluidIso,CFG.fluidScale,0,0);
-    gl.uniform1f(U('uPhysical'),CFG.fPhysical?1:0);
+    gl.uniform4f(U('uFluidP'),CFG.fluidIso,CFG.fluidScale,CFG.fEarStyle,0);
+    gl.uniform1f(U('uPhysical'),CFG.fPhysical?1:0);gl.uniform1f(U('uHeadDetail'),CFG.fHeadDetail);
     for(const [b,j] of [['footL',0],['footR',1]]){
       const i=BI[b],w=bonePt(b,[H_CUR[i][0],H_CUR[i][1]-.04*EXT1[1],H_CUR[i][2]+.04*EXT1[1]]);
       gl.uniform4f(U('uContact['+j+']'),w[0],Math.max(0,w[1]-FLOOR),w[2],EXT1[1]*ROOTMAX);}
@@ -5972,6 +6707,10 @@ function draw(gateOnly){
     gl.uniform4f(U('uMorph1'),CFG.fEyeStyle,CFG.fEyeScale,CFG.fHeadShape,CFG.fDecoMode);
     gl.uniform4f(U('uMorph2'),CFG.fSkinMat,CFG.fOutfit,CFG.mTendon,CFG.mPillBlend);
     gl.uniform4f(U('uMorph3'),CFG.fDivineAura,CFG.fInkOutline,CFG.mVascular,CFG.mChestShape);
+    gl.uniform4f(U('uSkull1'),CFG.fSkullArch,CFG.skFaceLen,CFG.skJaw,CFG.skChin);
+    gl.uniform4f(U('uSkull2'),CFG.skCheek,CFG.skBrow,CFG.skNoseBridge,CFG.skNoseWidth);
+    gl.uniform4f(U('uSkull3'),CFG.skNoseLen,CFG.skEyeSpace,CFG.skEyeTilt,CFG.skLipFull);
+    gl.uniform4f(U('uSkull4'),CFG.skMouthW,CFG.skAge,CFG.skBeard,CFG.skSexDim);
     gl.uniform4fv(U('uExt1'),EXT1);gl.uniform4fv(U('uExt2'),EXT2);gl.uniform4fv(U('uExt3'),EXT3);
     const fxStyle=fxEffectiveStyle()||(conKind===1?3:(conKind===2||conKind===5?1:(conKind===4?16:5)));
     gl.uniform4f(U('uFxP1'),fxStyle,CFG.fxSmoke,CFG.fxLight,fxOn);
@@ -6296,8 +7035,89 @@ function burst(speed){const c=bonePt('chest',[0,0.08,0.02]);
 function poke(s){s=s||1;WOB.v-=3.4*s;const c=bonePt('chest',[0,0.10,0]);
   for(let i=0;i<N;i++){if(SE[i]<0.5)continue;const dx=px[i]-c[0],dy=py[i]-c[1],dz=pz[i]-c[2],d=Math.hypot(dx,dy,dz)+1e-3,k=0.5*s/d;vx[i]+=dx*k;vy[i]+=dy*k;vz[i]+=dz*k;}
   fxShockBurst(c[0],c[1],c[2],0.85*s);}
+// ── Parametric Craniofacial Genome Library (8 Curated Living Archetypes + Infinite Biological Synthesis) ──
+const SKULL_KEYS=['fSkullArch','skSexDim','skAge','skBeard','skFaceLen','skJaw','skChin','skCheek','skBrow','skNoseBridge','skNoseWidth','skNoseLen','skEyeSpace','skEyeTilt','skLipFull','skMouthW'];
+const FACE_PRESETS=[
+  {id:'hero',label:'Hero',title:'Heroic Classic · chiseled jaw, straight nose, swept hair & light stubble',
+    params:{fSkullArch:1,fEyeStyle:1,fEyeScale:1.0,fEarStyle:1,fDecoMode:1,fSkinMat:1,fEnhance:true,fPhysical:true,
+      skSexDim:0.55,skAge:0.18,skBeard:0.26,skFaceLen:0.15,skJaw:0.45,skChin:0.42,skCheek:0.35,skBrow:0.38,skNoseBridge:0.15,skNoseWidth:0.05,skNoseLen:0.12,skEyeSpace:0.0,skEyeTilt:0.10,skLipFull:0.0,skMouthW:0.08},
+    colors:{skin:[0.86,0.64,0.50],deep:[0.88,0.38,0.28],hair:[0.16,0.11,0.08],iris:[0.22,0.46,0.68]}},
+  {id:'muse',label:'Muse',title:'Graceful Muse · high cheekbones, soft V-jaw, almond eyes, full lips & flowing waves',
+    params:{fSkullArch:1,fEyeStyle:1,fEyeScale:1.08,fEarStyle:1,fDecoMode:7,fSkinMat:1,fEnhance:true,fPhysical:true,
+      skSexDim:-0.78,skAge:0.05,skBeard:0.0,skFaceLen:0.08,skJaw:-0.48,skChin:-0.20,skCheek:0.65,skBrow:-0.45,skNoseBridge:-0.25,skNoseWidth:-0.32,skNoseLen:-0.12,skEyeSpace:0.12,skEyeTilt:0.42,skLipFull:0.55,skMouthW:-0.05},
+    colors:{skin:[0.92,0.74,0.62],deep:[0.92,0.46,0.38],hair:[0.34,0.14,0.09],iris:[0.22,0.54,0.42]}},
+  {id:'sage',label:'Sage',title:'Weathered Sage · deep-set eyes, aquiline nose, elder creases & full silvered beard',
+    params:{fSkullArch:1,fEyeStyle:1,fEyeScale:0.94,fEarStyle:1,fDecoMode:7,fSkinMat:1,fEnhance:true,fPhysical:true,
+      skSexDim:0.68,skAge:0.86,skBeard:0.95,skFaceLen:0.36,skJaw:0.22,skChin:0.30,skCheek:0.48,skBrow:0.62,skNoseBridge:0.62,skNoseWidth:0.15,skNoseLen:0.40,skEyeSpace:-0.10,skEyeTilt:-0.15,skLipFull:-0.28,skMouthW:0.05},
+    colors:{skin:[0.84,0.66,0.55],deep:[0.82,0.42,0.34],hair:[0.58,0.57,0.56],iris:[0.34,0.52,0.66]}},
+  {id:'vanguard',label:'Vanguard',title:'Sharp Vanguard · angular malars, athletic crop & focused amber gaze',
+    params:{fSkullArch:1,fEyeStyle:1,fEyeScale:1.0,fEarStyle:1,fDecoMode:8,fSkinMat:1,fEnhance:true,fPhysical:true,
+      skSexDim:0.25,skAge:0.16,skBeard:0.18,skFaceLen:0.22,skJaw:0.32,skChin:0.24,skCheek:0.72,skBrow:0.24,skNoseBridge:0.08,skNoseWidth:0.22,skNoseLen:0.06,skEyeSpace:0.06,skEyeTilt:0.25,skLipFull:0.28,skMouthW:0.12},
+    colors:{skin:[0.56,0.37,0.25],deep:[0.62,0.24,0.16],hair:[0.07,0.06,0.06],iris:[0.58,0.36,0.14]}},
+  {id:'artisan',label:'Artisan',title:'Warm Artisan · friendly broad cheeks, full lips & sculpted curly crown',
+    params:{fSkullArch:1,fEyeStyle:1,fEyeScale:1.06,fEarStyle:1,fDecoMode:9,fSkinMat:1,fEnhance:true,fPhysical:true,
+      skSexDim:-0.22,skAge:0.12,skBeard:0.0,skFaceLen:-0.16,skJaw:-0.08,skChin:-0.10,skCheek:-0.25,skBrow:-0.18,skNoseBridge:-0.20,skNoseWidth:0.62,skNoseLen:-0.18,skEyeSpace:0.18,skEyeTilt:0.12,skLipFull:0.68,skMouthW:0.22},
+    colors:{skin:[0.38,0.23,0.16],deep:[0.48,0.17,0.12],hair:[0.05,0.04,0.04],iris:[0.26,0.16,0.10]}},
+  {id:'sovereign',label:'Sovereign',title:'Noble Sovereign · tall poised cranium, serene almond eyes & high topknot bun',
+    params:{fSkullArch:1,fEyeStyle:1,fEyeScale:0.96,fEarStyle:1,fDecoMode:10,fSkinMat:1,fEnhance:true,fPhysical:true,
+      skSexDim:-0.15,skAge:0.22,skBeard:0.0,skFaceLen:0.38,skJaw:-0.18,skChin:0.12,skCheek:0.52,skBrow:-0.12,skNoseBridge:0.18,skNoseWidth:-0.22,skNoseLen:0.16,skEyeSpace:0.08,skEyeTilt:0.36,skLipFull:0.12,skMouthW:-0.10},
+    colors:{skin:[0.90,0.75,0.60],deep:[0.88,0.48,0.36],hair:[0.06,0.06,0.08],iris:[0.16,0.13,0.11]}},
+  {id:'fae',label:'Fae',title:'Ethereal Fae · sculpted elven ears, luminous tilted eyes & flowing silver waves',
+    params:{fSkullArch:1,fEyeStyle:1,fEyeScale:1.16,fEarStyle:2,fDecoMode:7,fSkinMat:1,fEnhance:true,fPhysical:true,
+      skSexDim:-0.65,skAge:0.0,skBeard:0.0,skFaceLen:0.28,skJaw:-0.62,skChin:0.08,skCheek:0.78,skBrow:-0.42,skNoseBridge:-0.12,skNoseWidth:-0.48,skNoseLen:0.05,skEyeSpace:0.28,skEyeTilt:0.72,skLipFull:0.32,skMouthW:-0.12},
+    colors:{skin:[0.94,0.82,0.74],deep:[0.92,0.52,0.48],hair:[0.86,0.88,0.94],iris:[0.20,0.78,0.62]}},
+  {id:'warrior',label:'Warrior',title:'Stoic Warrior · heavy brow ridge, square gonial jaw, trimmed beard & buzz crop',
+    params:{fSkullArch:1,fEyeStyle:1,fEyeScale:0.94,fEarStyle:1,fDecoMode:8,fSkinMat:1,fEnhance:true,fPhysical:true,
+      skSexDim:0.92,skAge:0.36,skBeard:0.68,skFaceLen:0.05,skJaw:0.86,skChin:0.78,skCheek:0.42,skBrow:0.82,skNoseBridge:0.42,skNoseWidth:0.42,skNoseLen:0.22,skEyeSpace:-0.12,skEyeTilt:-0.08,skLipFull:-0.20,skMouthW:0.18},
+    colors:{skin:[0.76,0.54,0.41],deep:[0.78,0.32,0.22],hair:[0.22,0.14,0.09],iris:[0.36,0.46,0.34]}}
+];
+function randomFaceGenome(seed){
+  let s=((seed!=null?seed:(Math.random()*0x7fffffff))|0)||1337;
+  const rnd=()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return ((s>>>0)%100000)/100000;};
+  const gauss=()=>((rnd()+rnd()+rnd())/3-0.5)*2.0; // smooth bell curve [-1..1]
+  const q=(v,lo,hi)=>+clamp(v,lo,hi).toFixed(2);
+  const dim=q(gauss()*1.15,-1,1);
+  const age=q(Math.pow(rnd(),1.45),0,0.95);
+  // Biologically natural human melanin & undertone continuum (6 anchored stops)
+  const skinStops=[
+    [[0.95,0.81,0.73],[0.94,0.50,0.42]],
+    [[0.92,0.73,0.60],[0.92,0.44,0.34]],
+    [[0.85,0.64,0.49],[0.86,0.38,0.28]],
+    [[0.71,0.49,0.35],[0.76,0.30,0.20]],
+    [[0.52,0.34,0.23],[0.60,0.22,0.15]],
+    [[0.34,0.21,0.15],[0.45,0.16,0.12]]
+  ];
+  const mp=rnd()*(skinStops.length-1),mi=Math.min(skinStops.length-2,mp|0),mf=mp-mi;
+  const jitter=(c,a)=>c.map(v=>+clamp(v+(rnd()-0.5)*a,0.03,0.99).toFixed(3));
+  const skin=jitter([0,1,2].map(i=>mix(skinStops[mi][0][i],skinStops[mi+1][0][i],mf)),0.05);
+  const deep=jitter([0,1,2].map(i=>mix(skinStops[mi][1][i],skinStops[mi+1][1][i],mf)),0.04);
+  const hairPool=[[0.05,0.05,0.06],[0.12,0.08,0.06],[0.24,0.14,0.09],[0.42,0.22,0.12],[0.62,0.32,0.14],[0.80,0.64,0.34],[0.86,0.84,0.80]];
+  const hIdx=mp>3.0?Math.min(2,Math.floor(rnd()*3)):Math.floor(rnd()*hairPool.length);
+  const hair=jitter(hairPool[hIdx],0.06);
+  const irisPool=[[0.18,0.12,0.09],[0.36,0.22,0.12],[0.54,0.36,0.14],[0.24,0.48,0.34],[0.22,0.46,0.68],[0.42,0.52,0.60]];
+  const iIdx=mp>3.2?Math.min(3,Math.floor(rnd()*3.4)):Math.floor(rnd()*irisPool.length);
+  const iris=jitter(irisPool[iIdx],0.07);
+  const hairModes=dim<-0.15?[7,11,10,9,1]:(dim>0.25?[1,8,9,10,2,7]:[1,7,8,9,10,11]);
+  const dMod=hairModes[Math.floor(rnd()*hairModes.length)];
+  const beard=(dim>0.12&&rnd()<0.52)?q(0.15+rnd()*0.82,0,1):0;
+  return {
+    params:{fSkullArch:1,fEyeStyle:1,fEyeScale:q(1.0+gauss()*0.14,0.84,1.18),fEarStyle:rnd()<0.08?2:1,fDecoMode:dMod,fSkinMat:1,fEnhance:true,fPhysical:true,
+      skSexDim:dim,skAge:age,skBeard:beard,skFaceLen:q(gauss()*0.85,-0.85,0.85),skJaw:q(gauss()*0.95,-0.95,0.95),skChin:q(gauss()*0.90,-0.90,0.90),
+      skCheek:q(gauss()*0.95,-0.95,0.95),skBrow:q(gauss()*0.90,-0.90,0.90),skNoseBridge:q(gauss()*0.95,-0.95,0.95),skNoseWidth:q(gauss()*0.95,-0.95,0.95),
+      skNoseLen:q(gauss()*0.85,-0.85,0.85),skEyeSpace:q(gauss()*0.75,-0.75,0.75),skEyeTilt:q(gauss()*0.80,-0.80,0.80),skLipFull:q(gauss()*0.95,-0.95,0.95),skMouthW:q(gauss()*0.75,-0.75,0.75)},
+    colors:{skin,deep,hair,iris}
+  };
+}
+function mixFaceGenomes(a,b,t){
+  t=clamp(+t||0,0,1);const pa=a.params||a,pb=b.params||b,outP=Object.assign({},t<0.5?pa:pb);
+  for(const k of [...SKULL_KEYS,'fEyeScale']){if(k in pa&&k in pb)outP[k]=+mix(pa[k],pb[k],t).toFixed(3);}
+  const ca=a.colors||{},cb=b.colors||{},outC={};
+  for(const k of ['skin','deep','hair','iris']){if(ca[k]&&cb[k])outC[k]=[0,1,2].map(i=>+mix(ca[k][i],cb[k][i],t).toFixed(3));}
+  return {params:outP,colors:outC};
+}
 return {setTheme,themeState,THEMES,getThemeColors,setThemeColors,resetThemeColors,
   getParams,getDefaultParams,setParams,resetParams,getParamSchema,setCamera,resetCamera,setFaceOverride,clearFaceOverride,getFaceOverride,
+  FACE_PRESETS,SKULL_KEYS,randomFaceGenome,mixFaceGenomes,
   _dev:{neutral,addR,computeBones,affApply,BI,BDEF,clonePose},N,NP,NB,G,ROWS,LOOP,STEPS,COLS,DT,step,stepBlend,draw,resetSim,setSize,canvas:cv,gl,poke,burst,REACT_DUR,FIDGET_DUR,LOOK,FX,
   rowPose,simulate:physics,mixPose,clonePose,setFrameAccel:(ax,ay)=>{FAX=ax;FAY=ay;},drawGate,SCENE,GX,GZ,POSTX,FLOOR,CAMR,CAMU,fxReset,fxShockBurst,conDetonate,conSetAge,conState,
   setScene:o=>{Object.assign(SCENE,o);},

@@ -778,7 +778,7 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.2)}
 
 <div class="toast" id="toast"></div>
 
-<script src="live/engine14.js?v=b06470c"></script>
+<script src="live/engine14.js?v=695558a"></script>
 <script>
 "use strict";
 const cv = document.getElementById('cv');
@@ -865,7 +865,8 @@ const MORPH_PRESETS = [
     params:{
       skHeight:1.02, skLegLen:1.24, skTorsoLen:1.10, skShoulderW:0.94, skHipW:0.92, skArmLen:1.08, skNeckLen:1.06, skHeadScale:0.74,
       mMuscleMass:0.66, mUpperBulk:0.95, mArmBulk:0.92, mLegBulk:0.96, mWaistTaper:0.94, mChestShape:0.15, mMuscleDef:0.82, mTendon:0.95, mBodyFat:0.02, mLimbThick:0.84, mHandFoot:0.88, mPillBlend:0.0,
-      fEyeStyle:1, fEyeScale:0.92, fHeadShape:-0.32, fEarStyle:1, fDecoMode:1, fDivineAura:0, fSkinMat:1, fInkOutline:0.0, fOutfit:2, fHandPose:0.24,
+      fEyeStyle:1, fEyeScale:0.98, fHeadShape:0.0, fEarStyle:1, fDecoMode:1, fDivineAura:0, fSkinMat:1, fInkOutline:0.0, fOutfit:2, fHandPose:0.24,
+      fSkullArch:1.0, skSexDim:0.45, skAge:0.15, skBeard:0.22, skFaceLen:0.12, skJaw:0.38, skChin:0.34, skCheek:0.32, skBrow:0.32, skNoseBridge:0.12, skNoseWidth:0.05, skNoseLen:0.10, skEyeSpace:0.0, skEyeTilt:0.08, skLipFull:0.05, skMouthW:0.08,
       skinBlend:1.08, aoStrength:9.5, camTy:0.12, camDist:3.18
     },
     colors:{skin:[0.90,0.68,0.54], deep:[0.94,0.42,0.30], hair:[0.24,0.15,0.09], cloth:[0.14,0.20,0.30], accent:[0.76,0.78,0.84], iris:[0.26,0.48,0.64]}
@@ -875,7 +876,8 @@ const MORPH_PRESETS = [
     params:{
       skHeight:1.04, skLegLen:1.24, skTorsoLen:1.10, skShoulderW:0.96, skHipW:0.92, skArmLen:1.10, skNeckLen:1.08, skHeadScale:0.74,
       mMuscleMass:1.04, mWaistTaper:0.92, mMuscleDef:1.55, mTendon:1.55, mVascular:0.50, mBodyFat:-0.22, mLimbThick:0.86, mHandFoot:0.88, mPillBlend:0.0,
-      fEyeStyle:1, fEyeScale:0.90, fHeadShape:-0.55, fEarStyle:1, fDecoMode:2, fDivineAura:0, fSkinMat:1, fInkOutline:0.0, fOutfit:3, fHandPose:0.06,
+      fEyeStyle:1, fEyeScale:0.96, fHeadShape:0.0, fEarStyle:1, fDecoMode:2, fDivineAura:0, fSkinMat:1, fInkOutline:0.0, fOutfit:3, fHandPose:0.06,
+      fSkullArch:1.0, skSexDim:0.42, skCheek:0.55, skBrow:0.52, skJaw:0.42, skChin:0.32,
       skinBlend:0.82, aoStrength:12.5, camTy:0.13, camDist:3.20
     },
     colors:{skin:[0.78,0.22,0.18], deep:[0.48,0.08,0.08], iris:[0.35,0.42,0.48]}
@@ -898,7 +900,7 @@ const MORPH_PRESETS = [
 const STYLE_ENUMS = {
   fEyeStyle:['Theme Default','Realistic Human','Anime Oni','Minion Goggles (2-Eye)','Minion Cyclops (1-Eye)','Cute Chibi Himbo','Glowing Celestial God'],
   fEarStyle:['Theme Default','Human Ears','Pointed Oni / Elf','Hidden / Smooth'],
-  fDecoMode:['Theme Default','Swept Human Hair','Bald / Smooth Dome','Minion Sprout Hairs','Fluffy Chibi Spikes','Laurel God Mane','Solar Diadem + Locks'],
+  fDecoMode:['Theme Default','Swept Human Hair','Bald / Smooth Dome','Minion Sprout Hairs','Fluffy Chibi Spikes','Laurel God Mane','Solar Diadem + Locks','Long Flowing Waves','Short Athletic Crop','Curly Crown / Afro','Topknot / Samurai Bun','Architectural Bob'],
   fDivineAura:['None','Solar Halo + Runes','Seraphim Wings','Storm Crown + Bolts','Raijin Chakram Ring','God Ram Horns + Halo','Celestial Silk Sash'],
   fSkinMat:['Theme Default','Realistic Satin Human','Glossy Liquid Jelly','Matte Pixar Vinyl','Metallic Chrome','Painted Cel-SSS Bodybuilder'],
   fOutfit:['Theme Default','Minion Denim Overalls','Athletic Shorts','Bare Anatomical Écorché','Chibi Shorts + Sneakers','Olympian Gold Armor','Astral Wraps + Tattoos'],
@@ -2418,6 +2420,104 @@ function renderBody(){
   }
 
   if (ST.subTab === 'face') {
+    // ── Card 1: 3D Craniofacial Skull & Face Genome Studio ──
+    const skCard = document.createElement('div'); skCard.className = 'loom-card';
+    const skHd = document.createElement('div'); skHd.className = 'sec-row';
+    skHd.innerHTML = `<span class="sec-label">3D Skull &amp; Face Genome</span>
+      <div class="sec-tools">
+        <button class="chip-btn spark" id="skNewSoul" title="Synthesize an infinite brand-new human character (osteology + genetics + hair)">${ICON.spark} New Soul</button>
+        <button class="chip-btn" id="skPortCam" title="Toggle close-up portrait camera framing">Portrait</button>
+        <button class="chip-btn" id="skRst" title="Reset skull architecture to theme default">${ICON.reset}</button>
+      </div>`;
+    const applyGenome = (g, label) => {
+      const curP = E.getParams();
+      const baseP = (curP.skHeadScale > 0.88 && ST.theme === 'oni')
+        ? {skHeight:1.02, skLegLen:1.22, skTorsoLen:1.10, skShoulderW:0.94, skHipW:0.94, skArmLen:1.06, skNeckLen:1.04, skHeadScale:0.78, mMuscleMass:0.62, mMuscleDef:0.80, fOutfit:2}
+        : {};
+      E.setParams(Object.assign(baseP, g.params));
+      if (g.colors) E.setThemeColors(ST.theme, g.colors);
+      E.resetSim();
+      ST.activeFace = label || '';
+      renderBody(); updateDirtyIndicators(); pushHistory();
+    };
+    skHd.querySelector('#skNewSoul').onclick = () => {
+      const g = E.randomFaceGenome();
+      ST.breedFrom = {params: E.getParams(), colors: E.getThemeColors(ST.theme)};
+      ST.breedTo = g; ST.breedT = 1.0;
+      applyGenome(g, 'Custom Soul');
+      toast('Synthesized new living character genome');
+    };
+    skHd.querySelector('#skPortCam').onclick = () => {
+      const cp = E.getParams();
+      if (cp.camDist < 1.8) E.setCamera({yaw:-0.42, el:0.12, dist:3.18, ty:0.12});
+      else E.setCamera({yaw:-0.30, el:0.06, dist:1.24, ty:cp.skHeadScale < 0.85 ? 0.55 : 0.48});
+      renderBody();
+    };
+    skHd.querySelector('#skRst').onclick = () => {
+      E.resetParams(SCHEMA.filter(p => p.group === 'head').map(p => p.key));
+      ST.activeFace = ''; renderBody(); updateDirtyIndicators(); pushHistory(); toast('Reset skull architecture');
+    };
+    skCard.appendChild(skHd);
+
+    // 8 Curated Living Character Archetypes
+    const archRow = document.createElement('div'); archRow.className = 'pill-wrap';
+    for (const pr of E.FACE_PRESETS) {
+      const b = document.createElement('button');
+      b.className = 'choice-pill' + (ST.activeFace === pr.id ? ' active' : '');
+      b.textContent = pr.label; b.title = pr.title;
+      b.onclick = () => {
+        ST.breedFrom = {params: E.getParams(), colors: E.getThemeColors(ST.theme)};
+        ST.breedTo = pr; ST.breedT = 1.0;
+        applyGenome(pr, pr.id);
+        toast(`Skull Genome → ${pr.label}`);
+      };
+      archRow.appendChild(b);
+    }
+    skCard.appendChild(archRow);
+
+    // Live Biological Genome Blender (continuously morphs previous/current face <-> target soul!)
+    const blendRow = document.createElement('div'); blendRow.className = 'chan';
+    blendRow.innerHTML = `<span class="chan-lbl" title="Smoothly cross-breed between your last two faces / souls">Genome Blend</span>
+      <div class="chan-mid"><input type="range" min="0" max="1" step="0.02" value="${(ST.breedT ?? 1).toFixed(2)}"></div>
+      <input type="number" class="chan-num" min="0" max="1" step="0.02" value="${(ST.breedT ?? 1).toFixed(2)}">`;
+    const bRng = blendRow.querySelector('input[type="range"]'), bNum = blendRow.querySelector('input[type="number"]');
+    const applyBlend = v => {
+      const t = Math.max(0, Math.min(1, +v || 0)); ST.breedT = t;
+      bRng.value = t; bNum.value = t.toFixed(2);
+      if (!ST.breedFrom || !ST.breedTo) {
+        ST.breedFrom = E.FACE_PRESETS[0]; ST.breedTo = E.FACE_PRESETS[1];
+      }
+      const m = E.mixFaceGenomes(ST.breedFrom, ST.breedTo, t);
+      E.setParams(m.params);
+      if (m.colors) E.setThemeColors(ST.theme, m.colors);
+      updateDirtyIndicators();
+    };
+    bRng.oninput = () => applyBlend(bRng.value);
+    bRng.onchange = () => pushHistory();
+    bNum.onchange = () => { applyBlend(bNum.value); pushHistory(); };
+    skCard.appendChild(blendRow);
+
+    // Simple Macro Controls (4 sliders + Hair & Ear pickers)
+    const macroList = document.createElement('div'); macroList.className = 'chan-list';
+    for (const k of ['fSkullArch', 'skSexDim', 'skAge', 'skBeard', 'fDecoMode', 'fEarStyle']) {
+      const p = SCHEMA.find(x => x.key === k);
+      if (p) macroList.appendChild(makeChannel(p));
+    }
+    skCard.appendChild(macroList);
+
+    // Expandable Osteology DNA (12 individual cranial & facial bone/soft-tissue traits)
+    const dnaKeys = ['skFaceLen','skJaw','skChin','skCheek','skBrow','skNoseBridge','skNoseWidth','skNoseLen','skEyeSpace','skEyeTilt','skLipFull','skMouthW'];
+    const dnaParams = dnaKeys.map(k => SCHEMA.find(x => x.key === k)).filter(Boolean);
+    const dnaOpen = !!ST.openDisc.skullDna;
+    const dnaBtn = document.createElement('button'); dnaBtn.className = 'disc-btn';
+    dnaBtn.innerHTML = `<span>Osteology DNA <span class="meta">${dnaParams.length} traits</span></span><span>${dnaOpen ? '▴' : '▾'}</span>`;
+    const dnaBody = document.createElement('div'); dnaBody.className = 'disc-body' + (dnaOpen ? ' open' : '');
+    for (const p of dnaParams) dnaBody.appendChild(makeChannel(p));
+    dnaBtn.onclick = () => { ST.openDisc.skullDna = !ST.openDisc.skullDna; dnaBody.classList.toggle('open', ST.openDisc.skullDna); dnaBtn.lastElementChild.textContent = ST.openDisc.skullDna ? '▴' : '▾'; };
+    skCard.appendChild(dnaBtn); skCard.appendChild(dnaBody);
+    box.appendChild(skCard);
+
+    // ── Card 2: Expression Override ──
     const card = document.createElement('div'); card.className = 'loom-card';
     const hd = document.createElement('div'); hd.className = 'sec-row';
     hd.innerHTML = `<span class="sec-label">Expression Override</span>
@@ -2520,11 +2620,11 @@ function updateDirtyIndicators(){
     look: nC > 0 || SCHEMA.some(p => p.group === 'shading' && p.key in dp),
     fluid: SCHEMA.some(p => (p.group === 'physics' || p.group === 'fluid' || p.group === 'jiggle') && p.key in dp),
     stage: SCHEMA.some(p => (p.group === 'camera' || p.group === 'lighting' || p.group === 'debug') && p.key in dp),
-    face: ST.faceOverrideOn
+    face: ST.faceOverrideOn || SCHEMA.some(p => p.group === 'head' && p.key in dp)
   };
   document.querySelectorAll('.sub-tab').forEach(t => t.classList.toggle('dirty', !!subDirty[t.dataset.sub]));
 
-  const shaderDirty = nC > 0 || SCHEMA.some(p => (p.group==='skeleton'||p.group==='anatomy'||p.group==='style'||p.group==='shading'||p.group==='lighting'||p.group==='camera'||p.group==='debug'||p.key==='fluidIso'||p.key==='fluidScale'||p.key==='fluidBlend') && p.key in dp);
+  const shaderDirty = nC > 0 || SCHEMA.some(p => (p.group==='skeleton'||p.group==='anatomy'||p.group==='style'||p.group==='head'||p.group==='shading'||p.group==='lighting'||p.group==='camera'||p.group==='debug'||p.key==='fluidIso'||p.key==='fluidScale'||p.key==='fluidBlend') && p.key in dp);
   const dot = document.getElementById('statusDot');
   dot.className = 'status-dot ' + (ST.comparing ? 'cmp' : (shaderDirty ? 'tuned' : ''));
   document.getElementById('sbShader').textContent = ST.comparing ? 'COMPARE' : (shaderDirty ? 'TUNED' : 'BASE');

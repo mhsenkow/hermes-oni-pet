@@ -185,7 +185,7 @@ function petWorkerMain(){
 
 (function(){
   if(typeof window==='undefined'||window.__dyadPetLive)return;
-  const api=window.__dyadPetLive={v:4.4,mode:'armed',errors:[],ctrls:null};
+  const api=window.__dyadPetLive={v:4.5,mode:'armed',errors:[],ctrls:null};
   try{if(localStorage.getItem('dyad.petLive')==='0'){api.mode='off';return;}}catch(e){}
   if(typeof createPetEngine!=='function'){api.mode='no-engine';return;}
   const P2D=CanvasRenderingContext2D.prototype,oDraw=P2D.drawImage,oClear=P2D.clearRect;
@@ -198,7 +198,7 @@ function petWorkerMain(){
   try{physical=localStorage.getItem(FINISH_KEY)!=='0';}catch(e){}
   const saveFinish=value=>{physical=!!value;try{localStorage.setItem(FINISH_KEY,physical?'1':'0');}catch(e){}};
   // 3D Navier-Stokes Multiphysics, Evolving Hand Constructs & Body/God Morph Archetypes (persisted + synced)
-  const FX_KEY='dyad.petFx.v1',CON_KEY='dyad.petConstruct.v1',MORPH_KEY='dyad.petMorph.v1';
+  const FX_KEY='dyad.petFx.v1',CON_KEY='dyad.petConstruct.v1',MORPH_KEY='dyad.petMorph.v1',FACE_KEY='dyad.petFace.v1';
   const FX_MODES=[
     {id:'off',code:0,label:'Off',title:'3D Navier-Stokes multiphysics off'},
     {id:'sacred',code:7,label:'Sacred',title:'Cultural Auto · bespoke 3D multiphysics for all 21 Pantheon gods & gates'},
@@ -252,16 +252,18 @@ function petWorkerMain(){
         fEyeStyle:5,fEyeScale:1.14,fHeadShape:0.30,fEarStyle:1,fDecoMode:4,fDivineAura:0,fSkinMat:5,fInkOutline:0.62,fOutfit:4,fHandPose:0.36,
         skinBlend:0.92,aoStrength:10.5,specGain:0.85,camTy:0.08,camDist:3.05},
       colors:{skin:[0.95,0.67,0.42],deep:[0.78,0.36,0.18],hair:[1.0,0.88,0.38],cloth:[0.11,0.19,0.40],accent:[1.0,0.84,0.36],iris:[0.16,0.62,1.0]}},
-    {id:'human',label:'Human',title:'7-Head Athletic Human · realistic satin skin & proportions',
-      params:{skHeight:1.02,skLegLen:1.24,skTorsoLen:1.10,skShoulderW:0.94,skHipW:0.92,skArmLen:1.08,skNeckLen:1.06,skHeadScale:0.74,
+    {id:'human',label:'Human',title:'7-Head Athletic Human · 3D craniofacial skull, recessed eyes & satin skin',
+      params:{skHeight:1.02,skLegLen:1.24,skTorsoLen:1.10,skShoulderW:0.94,skHipW:0.92,skArmLen:1.08,skNeckLen:1.06,skHeadScale:0.78,
         mMuscleMass:0.66,mUpperBulk:0.95,mArmBulk:0.92,mLegBulk:0.96,mWaistTaper:0.94,mChestShape:0.15,mMuscleDef:0.82,mTendon:0.95,mBodyFat:0.02,mLimbThick:0.84,mHandFoot:0.88,mPillBlend:0.0,
-        fEyeStyle:1,fEyeScale:0.92,fHeadShape:-0.32,fEarStyle:1,fDecoMode:1,fDivineAura:0,fSkinMat:1,fInkOutline:0.0,fOutfit:2,fHandPose:0.24,
+        fEyeStyle:1,fEyeScale:0.98,fHeadShape:0.0,fEarStyle:1,fDecoMode:1,fDivineAura:0,fSkinMat:1,fInkOutline:0.0,fOutfit:2,fHandPose:0.24,
+        fSkullArch:1.0,skSexDim:0.45,skAge:0.15,skBeard:0.22,skFaceLen:0.12,skJaw:0.38,skChin:0.34,skCheek:0.32,skBrow:0.32,skNoseBridge:0.12,skNoseWidth:0.05,skNoseLen:0.10,skEyeSpace:0.0,skEyeTilt:0.08,skLipFull:0.05,skMouthW:0.08,
         skinBlend:1.08,aoStrength:9.5,camTy:0.12,camDist:3.18},
       colors:{skin:[0.90,0.68,0.54],deep:[0.94,0.42,0.30],hair:[0.24,0.15,0.09],cloth:[0.14,0.20,0.30],accent:[0.76,0.78,0.84],iris:[0.26,0.48,0.64]}},
-    {id:'anatomy',label:'Anatomy',title:'Bare Écorché · exposed muscle fibers, tendons & vasculature',
-      params:{skHeight:1.04,skLegLen:1.24,skTorsoLen:1.10,skShoulderW:0.96,skHipW:0.92,skArmLen:1.10,skNeckLen:1.08,skHeadScale:0.74,
+    {id:'anatomy',label:'Anatomy',title:'Bare Écorché · 3D anatomical skull, exposed muscle fibers, tendons & veins',
+      params:{skHeight:1.04,skLegLen:1.24,skTorsoLen:1.10,skShoulderW:0.96,skHipW:0.92,skArmLen:1.10,skNeckLen:1.08,skHeadScale:0.78,
         mMuscleMass:1.04,mWaistTaper:0.92,mMuscleDef:1.55,mTendon:1.55,mVascular:0.50,mBodyFat:-0.22,mLimbThick:0.86,mHandFoot:0.88,mPillBlend:0.0,
-        fEyeStyle:1,fEyeScale:0.90,fHeadShape:-0.55,fEarStyle:1,fDecoMode:2,fDivineAura:0,fSkinMat:1,fInkOutline:0.0,fOutfit:3,fHandPose:0.06,
+        fEyeStyle:1,fEyeScale:0.96,fHeadShape:0.0,fEarStyle:1,fDecoMode:2,fDivineAura:0,fSkinMat:1,fInkOutline:0.0,fOutfit:3,fHandPose:0.06,
+        fSkullArch:1.0,skSexDim:0.42,skCheek:0.55,skBrow:0.52,skJaw:0.42,skChin:0.32,
         skinBlend:0.82,aoStrength:12.5,camTy:0.13,camDist:3.20},
       colors:{skin:[0.78,0.22,0.18],deep:[0.48,0.08,0.08],iris:[0.35,0.42,0.48]}},
     {id:'minion',label:'Minion',title:'2-Eye Pill · goggles, sprout hair & denim overalls',
@@ -272,21 +274,81 @@ function petWorkerMain(){
       colors:{skin:[1.0,0.83,0.18],deep:[0.92,0.56,0.10],hair:[0.06,0.06,0.07],cloth:[0.16,0.34,0.64],accent:[0.86,0.89,0.94],iris:[0.46,0.28,0.13]}}
   ];
   const MORPH_BY_ID={};for(const x of MORPHS)MORPH_BY_ID[x.id]=x;
-  let fxMode=0,fxConstruct=0,morph='default';
+  const SKULL_KEYS=['fSkullArch','skSexDim','skAge','skBeard','skFaceLen','skJaw','skChin','skCheek','skBrow','skNoseBridge','skNoseWidth','skNoseLen','skEyeSpace','skEyeTilt','skLipFull','skMouthW'];
+  const HUMAN_BODY={skHeight:1.02,skLegLen:1.22,skTorsoLen:1.10,skShoulderW:0.94,skHipW:0.94,skArmLen:1.06,skNeckLen:1.04,skHeadScale:0.78,mMuscleMass:0.62,mMuscleDef:0.80,fOutfit:2,camTy:0.12,camDist:3.18};
+  const FACES=[
+    {id:'stock',label:'Stock',title:'Native Pantheon theme head & face',params:null,colors:null},
+    {id:'skull',label:'3D Skull',title:'Upgrade ANY of the 21 Pantheon gods with true 3D orbital sockets, eyeballs, nose & lips',params:{fSkullArch:1.0},colors:null,keepTheme:true},
+    {id:'hero',label:'Hero',title:'Heroic Classic · chiseled jaw, straight nose, swept hair & light stubble',
+      params:Object.assign({},HUMAN_BODY,{fSkullArch:1,fEyeStyle:1,fEyeScale:1.0,fEarStyle:1,fDecoMode:1,fSkinMat:1,skSexDim:0.55,skAge:0.18,skBeard:0.26,skFaceLen:0.15,skJaw:0.45,skChin:0.42,skCheek:0.35,skBrow:0.38,skNoseBridge:0.15,skNoseWidth:0.05,skNoseLen:0.12,skEyeSpace:0,skEyeTilt:0.10,skLipFull:0,skMouthW:0.08}),
+      colors:{skin:[0.86,0.64,0.50],deep:[0.88,0.38,0.28],hair:[0.16,0.11,0.08],iris:[0.22,0.46,0.68]}},
+    {id:'muse',label:'Muse',title:'Graceful Muse · high cheekbones, soft V-jaw, almond eyes, full lips & flowing waves',
+      params:Object.assign({},HUMAN_BODY,{mChestShape:-0.55,skShoulderW:0.86,skHipW:1.04,fSkullArch:1,fEyeStyle:1,fEyeScale:1.08,fEarStyle:1,fDecoMode:7,fSkinMat:1,skSexDim:-0.78,skAge:0.05,skBeard:0,skFaceLen:0.08,skJaw:-0.48,skChin:-0.20,skCheek:0.65,skBrow:-0.45,skNoseBridge:-0.25,skNoseWidth:-0.32,skNoseLen:-0.12,skEyeSpace:0.12,skEyeTilt:0.42,skLipFull:0.55,skMouthW:-0.05}),
+      colors:{skin:[0.92,0.74,0.62],deep:[0.92,0.46,0.38],hair:[0.34,0.14,0.09],iris:[0.22,0.54,0.42]}},
+    {id:'sage',label:'Sage',title:'Weathered Sage · deep-set eyes, aquiline nose, elder creases & full silvered beard',
+      params:Object.assign({},HUMAN_BODY,{fSkullArch:1,fEyeStyle:1,fEyeScale:0.94,fEarStyle:1,fDecoMode:7,fSkinMat:1,skSexDim:0.68,skAge:0.86,skBeard:0.95,skFaceLen:0.36,skJaw:0.22,skChin:0.30,skCheek:0.48,skBrow:0.62,skNoseBridge:0.62,skNoseWidth:0.15,skNoseLen:0.40,skEyeSpace:-0.10,skEyeTilt:-0.15,skLipFull:-0.28,skMouthW:0.05}),
+      colors:{skin:[0.84,0.66,0.55],deep:[0.82,0.42,0.34],hair:[0.58,0.57,0.56],iris:[0.34,0.52,0.66]}},
+    {id:'vanguard',label:'Vanguard',title:'Sharp Vanguard · angular malars, athletic crop & focused amber gaze',
+      params:Object.assign({},HUMAN_BODY,{fSkullArch:1,fEyeStyle:1,fEyeScale:1.0,fEarStyle:1,fDecoMode:8,fSkinMat:1,skSexDim:0.25,skAge:0.16,skBeard:0.18,skFaceLen:0.22,skJaw:0.32,skChin:0.24,skCheek:0.72,skBrow:0.24,skNoseBridge:0.08,skNoseWidth:0.22,skNoseLen:0.06,skEyeSpace:0.06,skEyeTilt:0.25,skLipFull:0.28,skMouthW:0.12}),
+      colors:{skin:[0.56,0.37,0.25],deep:[0.62,0.24,0.16],hair:[0.07,0.06,0.06],iris:[0.58,0.36,0.14]}},
+    {id:'artisan',label:'Artisan',title:'Warm Artisan · friendly broad cheeks, full lips & sculpted curly crown',
+      params:Object.assign({},HUMAN_BODY,{fSkullArch:1,fEyeStyle:1,fEyeScale:1.06,fEarStyle:1,fDecoMode:9,fSkinMat:1,skSexDim:-0.22,skAge:0.12,skBeard:0,skFaceLen:-0.16,skJaw:-0.08,skChin:-0.10,skCheek:-0.25,skBrow:-0.18,skNoseBridge:-0.20,skNoseWidth:0.62,skNoseLen:-0.18,skEyeSpace:0.18,skEyeTilt:0.12,skLipFull:0.68,skMouthW:0.22}),
+      colors:{skin:[0.38,0.23,0.16],deep:[0.48,0.17,0.12],hair:[0.05,0.04,0.04],iris:[0.26,0.16,0.10]}},
+    {id:'sovereign',label:'Sovereign',title:'Noble Sovereign · tall poised cranium, serene almond eyes & high topknot bun',
+      params:Object.assign({},HUMAN_BODY,{fSkullArch:1,fEyeStyle:1,fEyeScale:0.96,fEarStyle:1,fDecoMode:10,fSkinMat:1,skSexDim:-0.15,skAge:0.22,skBeard:0,skFaceLen:0.38,skJaw:-0.18,skChin:0.12,skCheek:0.52,skBrow:-0.12,skNoseBridge:0.18,skNoseWidth:-0.22,skNoseLen:0.16,skEyeSpace:0.08,skEyeTilt:0.36,skLipFull:0.12,skMouthW:-0.10}),
+      colors:{skin:[0.90,0.75,0.60],deep:[0.88,0.48,0.36],hair:[0.06,0.06,0.08],iris:[0.16,0.13,0.11]}},
+    {id:'fae',label:'Fae',title:'Ethereal Fae · sculpted elven ears, luminous tilted eyes & flowing silver waves',
+      params:Object.assign({},HUMAN_BODY,{mChestShape:-0.45,skShoulderW:0.86,fSkullArch:1,fEyeStyle:1,fEyeScale:1.16,fEarStyle:2,fDecoMode:7,fSkinMat:1,skSexDim:-0.65,skAge:0,skBeard:0,skFaceLen:0.28,skJaw:-0.62,skChin:0.08,skCheek:0.78,skBrow:-0.42,skNoseBridge:-0.12,skNoseWidth:-0.48,skNoseLen:0.05,skEyeSpace:0.28,skEyeTilt:0.72,skLipFull:0.32,skMouthW:-0.12}),
+      colors:{skin:[0.94,0.82,0.74],deep:[0.92,0.52,0.48],hair:[0.86,0.88,0.94],iris:[0.20,0.78,0.62]}},
+    {id:'warrior',label:'Warrior',title:'Stoic Warrior · heavy brow ridge, square gonial jaw, trimmed beard & buzz crop',
+      params:Object.assign({},HUMAN_BODY,{mMuscleMass:0.96,skShoulderW:1.06,fSkullArch:1,fEyeStyle:1,fEyeScale:0.94,fEarStyle:1,fDecoMode:8,fSkinMat:1,skSexDim:0.92,skAge:0.36,skBeard:0.68,skFaceLen:0.05,skJaw:0.86,skChin:0.78,skCheek:0.42,skBrow:0.82,skNoseBridge:0.42,skNoseWidth:0.42,skNoseLen:0.22,skEyeSpace:-0.12,skEyeTilt:-0.08,skLipFull:-0.20,skMouthW:0.18}),
+      colors:{skin:[0.76,0.54,0.41],deep:[0.78,0.32,0.22],hair:[0.22,0.14,0.09],iris:[0.36,0.46,0.34]}}
+  ];
+  const FACE_BY_ID={};for(const x of FACES)FACE_BY_ID[x.id]=x;
+  function genSoul(seed){
+    let s=((seed!=null?seed:(Math.random()*0x7fffffff))|0)||1337;
+    const rnd=()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return ((s>>>0)%100000)/100000;};
+    const gauss=()=>((rnd()+rnd()+rnd())/3-0.5)*2.0,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),q=(v,a,b)=>+cl(v,a,b).toFixed(2);
+    const dim=q(gauss()*1.15,-1,1),age=q(Math.pow(rnd(),1.45),0,0.95);
+    const stops=[[[0.95,0.81,0.73],[0.94,0.50,0.42]],[[0.92,0.73,0.60],[0.92,0.44,0.34]],[[0.85,0.64,0.49],[0.86,0.38,0.28]],[[0.71,0.49,0.35],[0.76,0.30,0.20]],[[0.52,0.34,0.23],[0.60,0.22,0.15]],[[0.34,0.21,0.15],[0.45,0.16,0.12]]];
+    const mp=rnd()*(stops.length-1),mi=Math.min(stops.length-2,mp|0),mf=mp-mi;
+    const jit=(c,a)=>c.map(v=>+cl(v+(rnd()-0.5)*a,0.03,0.99).toFixed(3));
+    const skin=jit([0,1,2].map(i=>stops[mi][0][i]*(1-mf)+stops[mi+1][0][i]*mf),0.05);
+    const deep=jit([0,1,2].map(i=>stops[mi][1][i]*(1-mf)+stops[mi+1][1][i]*mf),0.04);
+    const hPool=[[0.05,0.05,0.06],[0.12,0.08,0.06],[0.24,0.14,0.09],[0.42,0.22,0.12],[0.62,0.32,0.14],[0.80,0.64,0.34],[0.86,0.84,0.80]];
+    const hair=jit(hPool[mp>3.0?Math.min(2,Math.floor(rnd()*3)):Math.floor(rnd()*hPool.length)],0.06);
+    const iPool=[[0.18,0.12,0.09],[0.36,0.22,0.12],[0.54,0.36,0.14],[0.24,0.48,0.34],[0.22,0.46,0.68],[0.42,0.52,0.60]];
+    const iris=jit(iPool[mp>3.2?Math.min(3,Math.floor(rnd()*3.4)):Math.floor(rnd()*iPool.length)],0.07);
+    const hModes=dim<-0.15?[7,11,10,9,1]:(dim>0.25?[1,8,9,10,2,7]:[1,7,8,9,10,11]);
+    const beard=(dim>0.12&&rnd()<0.52)?q(0.15+rnd()*0.82,0,1):0;
+    return {
+      params:Object.assign({},HUMAN_BODY,{mChestShape:dim<-0.3?-0.45:0.15,skShoulderW:dim<-0.3?0.88:0.96,fSkullArch:1,fEyeStyle:1,fEyeScale:q(1.0+gauss()*0.14,0.84,1.18),fEarStyle:rnd()<0.08?2:1,fDecoMode:hModes[Math.floor(rnd()*hModes.length)],fSkinMat:1,
+        skSexDim:dim,skAge:age,skBeard:beard,skFaceLen:q(gauss()*0.85,-0.85,0.85),skJaw:q(gauss()*0.95,-0.95,0.95),skChin:q(gauss()*0.90,-0.90,0.90),
+        skCheek:q(gauss()*0.95,-0.95,0.95),skBrow:q(gauss()*0.90,-0.90,0.90),skNoseBridge:q(gauss()*0.95,-0.95,0.95),skNoseWidth:q(gauss()*0.95,-0.95,0.95),
+        skNoseLen:q(gauss()*0.85,-0.85,0.85),skEyeSpace:q(gauss()*0.75,-0.75,0.75),skEyeTilt:q(gauss()*0.80,-0.80,0.80),skLipFull:q(gauss()*0.95,-0.95,0.95),skMouthW:q(gauss()*0.75,-0.75,0.75)}),
+      colors:{skin,deep,hair,iris}
+    };
+  }
+  let fxMode=0,fxConstruct=0,morph='default',face='stock',customFace=null;
   try{const v=localStorage.getItem(FX_KEY);if(v&&hasOwn(FX_BY_ID,v))fxMode=FX_BY_ID[v].code;else if(v!=null&&hasOwn(FX_BY_CODE,+v))fxMode=FX_BY_CODE[+v].code;}catch(e){}
   try{const v=localStorage.getItem(CON_KEY);if(v&&hasOwn(CON_BY_ID,v))fxConstruct=CON_BY_ID[v].code;else if(v!=null&&hasOwn(CON_BY_CODE,+v))fxConstruct=CON_BY_CODE[+v].code;}catch(e){}
   try{const v=localStorage.getItem(MORPH_KEY);if(v&&hasOwn(MORPH_BY_ID,v))morph=v;}catch(e){}
+  try{const v=localStorage.getItem(FACE_KEY);if(v){if(hasOwn(FACE_BY_ID,v))face=v;else if(v[0]==='{'){const o=JSON.parse(v);if(o&&o.params){face='soul';customFace=o;}}}}catch(e){}
   const saveFx=code=>{fxMode=code|0;try{localStorage.setItem(FX_KEY,FX_BY_CODE[fxMode].id);}catch(e){}};
   const saveCon=code=>{fxConstruct=code|0;try{localStorage.setItem(CON_KEY,CON_BY_CODE[fxConstruct].id);}catch(e){}};
   const saveMorph=id=>{morph=id;try{localStorage.setItem(MORPH_KEY,id);}catch(e){}};
+  const saveFace=(id,custom)=>{face=id;customFace=custom||null;try{localStorage.setItem(FACE_KEY,id==='soul'&&custom?JSON.stringify(custom):id);}catch(e){}};
   function buildStatePatch(){
-    const mp=MORPH_BY_ID[morph]||MORPH_BY_ID.default,fxOn=fxMode>0||fxConstruct>0;
-    const p={fPhysical:physical,fEnhance:!!(physical||fxOn||morph!=='default'),
+    const mp=MORPH_BY_ID[morph]||MORPH_BY_ID.default,fc=(face==='soul'?customFace:FACE_BY_ID[face])||FACE_BY_ID.stock;
+    const fxOn=fxMode>0||fxConstruct>0,fcOn=face!=='stock';
+    const p={fPhysical:physical,fEnhance:!!(physical||fxOn||morph!=='default'||fcOn),
       fxMode,fxEmitter:fxOn?6:0,fxIntensity:fxOn?1.08:1.0,fxSmoke:fxOn?0.95:1.0,fxVorticity:fxOn?3.4:3.2,
       fxParticles:fxOn?1.20:1.0,fxLight:fxOn?1.08:1.0,
       fxConstruct,fxConstructRate:1.0,fxConstructScale:fxOn?1.04:1.0};
     if(mp&&mp.params)Object.assign(p,mp.params);
-    const tc=(mp&&mp.colors)?{oni:mp.colors}:null;
+    if(fc&&fc.params)Object.assign(p,fc.params);
+    let tc=(mp&&mp.colors)?{oni:mp.colors}:null;
+    if(fc&&fc.colors)tc={oni:fc.colors};
     return {patch:p,themeColors:tc};
   }
   // camera of the engine (yaw −0.5, elevation 0.15, focal 3.04 at distance 3): screen axes in world space
@@ -324,8 +386,8 @@ function petWorkerMain(){
   const mirrored=el=>{for(let k=0;k<6&&el;k++,el=el.parentElement){const t=el.style&&el.style.transform;if(t&&t.indexOf('scaleX(-1)')>=0)return true;}return false;};
   const workerSrc=()=>'"use strict";\n'+createPetEngine.toString()+'\n'+createPetDirector.toString()+'\n('+petWorkerMain.toString()+')();';
 
-  // ════════════════ the gate: a separate, draggable object in the main window ════════════════
-  const GATE_KEY='dyad.petGate.v1';
+  // ════════════ the gate: a separate, draggable object in any window that hosts a live pet ════════════
+  const GATE_KEY=PRIMARY?'dyad.petGate.v1':'dyad.petGate.overlay.v1';   // main window and overlay keep their own gate spot
   const gate={cv:null,ctx:null,pos:null,w:0,h:0,mask:null,maskW:0,maskH:0,shown:false,drag:null,wantImg:true,busy:false,lastLive:0,fx:null,theme:null};
   // Themes (oni = his default look; Codex's first gods, the pantheon by Claude 2026-12-04). Chosen from the pet menu, saved
   // across launches. The menu shows them as a compact grid of short names; the full name is the tooltip.
@@ -339,7 +401,6 @@ function petWorkerMain(){
   let theme='oni';try{const t=localStorage.getItem(THEME_KEY);if(t&&Object.prototype.hasOwnProperty.call(THEME_LABELS,t))theme=t;}catch(e){}
   try{const s=JSON.parse(localStorage.getItem(GATE_KEY)||'null');if(s&&isFinite(s.x)&&isFinite(s.y))gate.pos={x:s.x,y:s.y};}catch(e){}
   function gateEnsure(rect){
-    if(!PRIMARY)return;
     if(!gate.cv){const c=document.createElement('canvas');c.setAttribute('aria-hidden','true');c.dataset.dyadGate='1';
       Object.assign(c.style,{position:'fixed',left:'0px',top:'0px',zIndex:'59',pointerEvents:'none',display:'none',
         transition:'opacity 170ms ease, transform 240ms cubic-bezier(.2,1.6,.4,1)',transformOrigin:'50% 85%'});
@@ -408,15 +469,17 @@ function petWorkerMain(){
     },gate.shown&&gate.pos?170:0);
   }
   // housekeeping: show while he is here or popped out; keep it inside the window
-  const hk=PRIMARY?setInterval(()=>{
+  const hk=setInterval(()=>{
     if(!gate.cv)return;
     let any=false;for(const c of ctrls.values())if(c&&!c.dead&&c.live&&c.cv.isConnected){any=true;break;}
     if(any)gate.lastLive=performance.now();
-    let popped=false;try{popped=localStorage.getItem('hermes.desktop.pet-overlay-active.v1')==='true';}catch(e){}
-    const show=!!gate.pos&&!gate.wantImg&&(any||popped||performance.now()-gate.lastLive<2000);
+    const show=!!gate.pos&&!gate.wantImg&&(any||performance.now()-gate.lastLive<2000);
     gateShow(show);if(show&&gate.pos&&!gate.drag)gatePlace(gate.pos.x,gate.pos.y,false);
-  },500):0;
+  },500);
   api.gate=gate;
+  // The FX shrine menu asks the gate these two things (hit-test + where it sits in CSS px).
+  window.__dyadGateHit=(x,y)=>{try{return gateHit(x,y);}catch(e){return false;}};
+  window.__dyadGateAt=()=>(gate.shown&&gate.pos)?{x:gate.pos.x+gate.w*0.5,y:gate.pos.y+gate.h*0.62}:null;
 
   class Ctrl{
     constructor(cv,ctx){
@@ -470,7 +533,7 @@ function petWorkerMain(){
         if(!this.dead&&this.cv.isConnected)this.blit(m.bmp);
         m.bmp.close&&m.bmp.close();this.events(m.ev);}
     }
-    events(ev){if(!ev||!ev.length)return;for(const e of ev)if(e==='poof'&&PRIMARY){const r=this.cv.getBoundingClientRect();if(r.width>2)gatePoofTo(r);}}
+    events(ev){if(!ev||!ev.length)return;for(const e of ev)if(e==='poof'){const r=this.cv.getBoundingClientRect();if(r.width>2)gatePoofTo(r);}}
     note(a){this.row=Math.round(a[2]/a[4]);this.dst=[a[5],a[6],a[7],a[8]];this.lastNote=performance.now();}
     blit(src){
       const c=this.ctx,[dx,dy,dw,dh]=this.dst;
@@ -480,7 +543,6 @@ function petWorkerMain(){
       c.restore();if(!this.live)this.liveSince=performance.now();this.live=true;this.frames++;
     }
     gateInfo(r,mir){
-      if(!PRIMARY)return {on:false,has:false,x:0,y:0,z:0,drawHere:false};
       const has=!!gate.cv&&!gate.wantImg;
       if(!gate.pos||!gate.shown||Math.abs(gate.w-r.width)>1)return {on:false,has,x:0,y:0,z:0,drawHere:false};
       const k=WORLD_H/r.height;let dx=(gate.pos.x-r.left)*k;const dy=-(gate.pos.y-r.top)*k;if(mir)dx=-dx;
@@ -495,7 +557,7 @@ function petWorkerMain(){
       const r=this.cv.getBoundingClientRect();if(r.width<2||r.height<2)return;
       const q=Math.min(1,MAXH/Math.max(1,this.dst[3])),rw=Math.max(32,Math.round(this.dst[2]*q)),rh=Math.max(32,Math.round(this.dst[3]*q));
       // the gate image (rendered by the same engine, same camera) — once per size
-      if(PRIMARY&&this.live){gateEnsure(r);
+      if(this.live){gateEnsure(r);
         if((gate.wantImg||gate.theme!==theme)&&!this.gatePending){
           if(this.mode==='worker'){this.gatePending=true;this.worker.postMessage({t:'gate',w:rw,h:rh,theme,physical});}
           else{try{if(this.E.setTheme)this.E.setTheme(theme);const keep=Object.assign({},this.E.SCENE);this.E.setScene({draw:true,x:GX,y:0,z:GZ});this.E.setSize(rw,rh);this.E.drawGate();gateSetImage(this.E.canvas);gate.theme=theme;this.E.setScene(keep);}catch(e){}}
@@ -563,10 +625,12 @@ function petWorkerMain(){
   const onMenu=e=>{const b=e.target&&e.target.closest&&e.target.closest('#__shrineMenu button');if(!b||!anyLive())return;
     const ex=b.dataset.liveExtra;
     if(ex==='finish'){e.stopPropagation();api.finish(!physical);closeMenu(b);return;}
-    if(ex==='fx'||ex==='construct'||ex==='morph'){e.stopPropagation();toggleDrawer(b.closest('#__shrineMenu'),ex);return;}
+    if(ex==='fx'||ex==='construct'||ex==='morph'||ex==='face'){e.stopPropagation();toggleDrawer(b.closest('#__shrineMenu'),ex);return;}
     if(b.dataset.fxChoice){e.stopPropagation();api.fx(b.dataset.fxChoice);closeMenu(b);return;}
     if(b.dataset.conChoice){e.stopPropagation();api.construct(b.dataset.conChoice);closeMenu(b);return;}
     if(b.dataset.morphChoice){e.stopPropagation();api.morph(b.dataset.morphChoice);closeMenu(b);return;}
+    if(b.dataset.faceChoice){e.stopPropagation();api.face(b.dataset.faceChoice);closeMenu(b);return;}
+    if(ex==='soul'){e.stopPropagation();api.newSoul();closeMenu(b);return;}
     if(ex==='detonate'){e.stopPropagation();api.detonate();closeMenu(b);return;}
     if(ex==='shock'){e.stopPropagation();api.shock(1.25);closeMenu(b);return;}
     if(ex==='reel'){e.stopPropagation();api.showReel(!reel.on);closeMenu(b);return;}
@@ -599,7 +663,7 @@ function petWorkerMain(){
     const opening=box.dataset.openKind!==kind;
     box.innerHTML='';box.dataset.openKind=opening?kind:'';
     box.style.display=opening?'grid':'none';
-    for(const k of ['fx','construct','morph']){
+    for(const k of ['fx','construct','morph','face']){
       const trig=m.querySelector(`[data-live-extra="${k}"]`);
       if(trig)trig.setAttribute('aria-expanded',String(opening&&k===kind));
     }
@@ -607,8 +671,9 @@ function petWorkerMain(){
       const model=[...m.querySelectorAll('button')].find(x=>!x.dataset.liveExtra&&x.textContent!=='explode!')||m.querySelector('button');
       const items=kind==='fx'?FX_MODES.map(x=>({id:x.id,label:x.label,title:x.title,cur:fxMode===x.code,attr:'fxChoice'}))
         :kind==='construct'?CONSTRUCTS.map(x=>({id:x.id,label:x.label,title:x.title,cur:fxConstruct===x.code,attr:'conChoice'}))
+        :kind==='face'?FACES.map(x=>({id:x.id,label:x.label,title:x.title,cur:face===x.id,attr:'faceChoice'}))
         :MORPHS.map(x=>({id:x.id,label:x.label,title:x.title,cur:morph===x.id,attr:'morphChoice'}));
-      box.style.gridTemplateColumns=kind==='fx'?'repeat(4,minmax(0,1fr))':'repeat(3,minmax(0,1fr))';
+      box.style.gridTemplateColumns=(kind==='fx'||kind==='face')?'repeat(4,minmax(0,1fr))':'repeat(3,minmax(0,1fr))';
       for(const it of items){
         const b=document.createElement('button');b.type='button';b.textContent=(it.cur?'✓ ':'')+it.label;
         if(model){b.className=model.className;b.style.cssText=model.style.cssText;}
@@ -651,12 +716,15 @@ function petWorkerMain(){
     const stylePill=(b,active,accent)=>{b.style.padding='3px 7px';b.style.textAlign='center';b.style.whiteSpace='nowrap';b.style.overflow='hidden';b.style.textOverflow='ellipsis';
       if(active){b.dataset.cur='1';b.style.background=accent||'rgba(123,107,246,0.20)';}};
     const fxCur=FX_BY_CODE[fxMode]||FX_MODES[0],conCur=CON_BY_CODE[fxConstruct]||CONSTRUCTS[0],mpCur=MORPH_BY_ID[morph]||MORPHS[0];
+    const fcCur=face==='soul'?{label:'Soul',title:'Custom synthesized 3D human genome'}:(FACE_BY_ID[face]||FACES[0]);
     const bFx=add('FX: '+fxCur.label+' ▾','fx',pGrid);bFx.title=fxCur.title+' (click to pick from 8 3D fluid modes)';bFx.setAttribute('aria-expanded','false');stylePill(bFx,fxMode>0);
     const bCon=add('Orb: '+conCur.label+' ▾','construct',pGrid);bCon.title=conCur.title+' (click to pick from 7 hand constructs)';bCon.setAttribute('aria-expanded','false');stylePill(bCon,fxConstruct>0);
     const bMp=add('Body: '+mpCur.label+' ▾','morph',pGrid);bMp.title=mpCur.title+' (click to pick from 9 sculpted morphs)';bMp.setAttribute('aria-expanded','false');stylePill(bMp,morph!=='default');
+    const bFc=add('Face: '+fcCur.label+' ▾','face',pGrid);bFc.title=fcCur.title+' (click to pick 3D Skull or 8 living human archetypes)';bFc.setAttribute('aria-expanded','false');stylePill(bFc,face!=='stock','rgba(94,214,175,0.20)');
     const bDet=add('Detonate!','detonate',pGrid);bDet.title='Trigger cosmic construct supernova + 18-chunk rigid-body shatter';stylePill(bDet,false);bDet.style.color='#ff9c6e';
     const bShk=add('Shockwave','shock',pGrid);bShk.title='Fire a 3D radial Navier-Stokes multiphysics shockwave burst';stylePill(bShk,false);bShk.style.color='#9be3ff';
-    const bReel=add(reel.on?'■ Stop Reel':'▶ Show Reel','reel',pGrid);bReel.title='Play a choreographed loop of Pantheon gods, morphs, multiphysics & supernovas';bReel.setAttribute('aria-pressed',String(reel.on));stylePill(bReel,reel.on,'rgba(242,162,75,0.22)');if(reel.on)bReel.style.color='#ffd28e';
+    const bSoul=add('✦ New Soul','soul',pGrid);bSoul.title='Synthesize an infinite brand-new living 3D human character genome';stylePill(bSoul,face==='soul','rgba(164,142,255,0.22)');bSoul.style.color='#d7c8ff';
+    const bReel=add(reel.on?'■ Stop Reel':'▶ Show Reel','reel',pGrid);bReel.title='Play a choreographed loop of Pantheon gods, 3D faces, morphs, multiphysics & supernovas';bReel.setAttribute('aria-pressed',String(reel.on));stylePill(bReel,reel.on,'rgba(242,162,75,0.22)');if(reel.on)bReel.style.color='#ffd28e';
     const drawer=document.createElement('div');drawer.dataset.liveExtra='drawer';drawer.style.cssText='display:none;gap:2px;margin:2px 0;padding:4px;border-radius:7px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);';m.appendChild(drawer);
     const finish=add((physical?'✓ ':'')+'Sculpted finish','finish');finish.setAttribute('aria-pressed',String(physical));
     finish.title='Cohesive anatomy, satin skin, responsive eyes and grounded feet';};
@@ -691,7 +759,8 @@ function petWorkerMain(){
     {title:'Oni · Micro-Planet → Supernova',theme:'oni',fx:7,con:2,conAge:0.56,detMs:1900},
     {title:'Sun God · Solar Titan Morph',theme:'oni',morph:'sungod',fx:7,con:5,conAge:0.46,react:'dance'},
     {title:'Poseidon · Tidal Colonnade',theme:'poseidon',fx:7,con:2,conAge:0.48},
-    {title:'Zeus · Olympus Storm & Plasma',theme:'zeus',fx:7,con:1,conAge:0.54,shockMs:1350},
+    {title:'Zeus · 3D Skull & Olympus Storm',theme:'zeus',face:'skull',fx:7,con:1,conAge:0.54,shockMs:1350},
+    {title:'Muse · 3D Craniofacial Genome',theme:'oni',face:'muse',fx:7,con:4,conAge:0.46},
     {title:'Sun Wukong · Cloud Mountain',theme:'wukong',fx:7,con:5,conAge:0.48},
     {title:'Thor · Fimbulwinter & Mjölnir',theme:'thor',fx:7,con:1,conAge:0.50},
     {title:'Anubis · Duat & Black Hole',theme:'anubis',fx:7,con:3,conAge:0.50},
@@ -719,7 +788,7 @@ function petWorkerMain(){
     if(!reel.on)return;
     reel.idx=((idx%REEL_BEATS.length)+REEL_BEATS.length)%REEL_BEATS.length;
     const b=REEL_BEATS[reel.idx];
-    theme=b.theme||'oni';morph=b.morph||'default';fxMode=b.fx??7;fxConstruct=b.con??6;physical=true;
+    theme=b.theme||'oni';morph=b.morph||'default';face=b.face||'stock';customFace=null;fxMode=b.fx??7;fxConstruct=b.con??6;physical=true;
     applyLiveState(true);
     sendFx({t:'fx',op:'reset'});
     if(b.conAge!=null)sendFx({t:'fx',op:'conAge',age:b.conAge});
@@ -736,7 +805,7 @@ function petWorkerMain(){
     reel.on=false;clearTimeout(reel.timer);clearTimeout(reel.subTimer);reel.timer=0;reel.subTimer=0;
     reelBadge(null);
     const sv=reel.saved;reel.saved=null;
-    if(restore&&sv){theme=sv.theme;morph=sv.morph;fxMode=sv.fxMode;fxConstruct=sv.fxConstruct;physical=sv.physical;applyLiveState(true);}
+    if(restore&&sv){theme=sv.theme;morph=sv.morph;face=sv.face;customFace=sv.customFace;fxMode=sv.fxMode;fxConstruct=sv.fxConstruct;physical=sv.physical;applyLiveState(true);}
   }
 
   // ---- full stop before hot-swapping in a newer version (the prototype hooks stay as pass-throughs) ----
@@ -745,6 +814,10 @@ function petWorkerMain(){
     else if(e.key===FX_KEY&&e.newValue&&hasOwn(FX_BY_ID,e.newValue)){fxMode=FX_BY_ID[e.newValue].code;applyLiveState(false);}
     else if(e.key===CON_KEY&&e.newValue&&hasOwn(CON_BY_ID,e.newValue)){fxConstruct=CON_BY_ID[e.newValue].code;applyLiveState(false);}
     else if(e.key===MORPH_KEY&&e.newValue&&hasOwn(MORPH_BY_ID,e.newValue)){morph=e.newValue;applyLiveState(true);}
+    else if(e.key===FACE_KEY&&e.newValue){
+      if(hasOwn(FACE_BY_ID,e.newValue)){face=e.newValue;customFace=null;applyLiveState(true);}
+      else if(e.newValue[0]==='{'){try{const o=JSON.parse(e.newValue);if(o&&o.params){face='soul';customFace=o;applyLiveState(true);}}catch(er){}}
+    }
     else if(e.key===THEME_KEY&&e.newValue&&hasOwn(THEME_LABELS,e.newValue)){theme=e.newValue;gate.wantImg=true;}
   };
   addEventListener('storage',onStorage);
@@ -761,12 +834,15 @@ function petWorkerMain(){
   api.theme=name=>{if(name===undefined)return theme;if(!hasOwn(THEME_LABELS,name))return false;
     if(reel.on)stopReel(false);
     theme=name;try{localStorage.setItem(THEME_KEY,name);}catch(e){}
-    if(morph!=='default'){saveMorph('default');applyLiveState(true);}
+    let changed=false;
+    if(morph!=='default'){saveMorph('default');changed=true;}
+    if(face!=='stock'&&face!=='skull'){saveFace('stock',null);changed=true;}
+    if(changed)applyLiveState(true);
     return true;};
   // Discovery for Hermes: return fresh copies so external callers cannot mutate internal catalogues.
   api.themes=()=>Object.entries(THEME_LABELS).map(([name,label])=>({name,label,title:THEME_TITLES[name]}));
   api.finish=value=>{if(value===undefined)return physical;if(typeof value!=='boolean')return false;
-    saveFinish(value);sendParams({t:'params',patch:{fEnhance:!!(value||fxMode>0||fxConstruct>0||morph!=='default'),fPhysical:value}});gate.wantImg=true;return true;};
+    saveFinish(value);sendParams({t:'params',patch:{fEnhance:!!(value||fxMode>0||fxConstruct>0||morph!=='default'||face!=='stock'),fPhysical:value}});gate.wantImg=true;return true;};
   api.fxModes=()=>FX_MODES.map(x=>({id:x.id,code:x.code,label:x.label,title:x.title}));
   api.fx=mode=>{
     if(mode===undefined)return (FX_BY_CODE[fxMode]||FX_MODES[0]).id;
@@ -810,10 +886,50 @@ function petWorkerMain(){
     if(id!=='default'&&theme!=='oni'){theme='oni';try{localStorage.setItem(THEME_KEY,'oni');}catch(e){}}
     applyLiveState(true);return true;
   };
+  api.faces=()=>FACES.map(x=>({id:x.id,label:x.label,title:x.title}));
+  api.face=spec=>{
+    if(spec===undefined)return face;
+    if(spec==='random'||spec==='soul'){api.newSoul();return true;}
+    if(typeof spec==='string'){
+      if(!hasOwn(FACE_BY_ID,spec))return false;
+      if(reel.on)stopReel(false);
+      const rec=FACE_BY_ID[spec];
+      saveFace(spec,null);
+      if(spec!=='stock'&&!rec.keepTheme){
+        if(morph!=='default')saveMorph('default');
+        if(theme!=='oni'){theme='oni';try{localStorage.setItem(THEME_KEY,'oni');}catch(e){}}
+      }
+      applyLiveState(true);return true;
+    }
+    if(spec&&typeof spec==='object'&&!Array.isArray(spec)){
+      if(reel.on)stopReel(false);
+      const p=spec.params&&typeof spec.params==='object'?Object.assign({fSkullArch:1},spec.params):Object.assign({fSkullArch:1},spec);
+      const g={params:p,colors:(spec.colors&&typeof spec.colors==='object')?spec.colors:null};
+      saveFace('soul',g);applyLiveState(true);return true;
+    }
+    return false;
+  };
+  api.newSoul=seed=>{
+    if(reel.on)stopReel(false);
+    const g=genSoul(seed);
+    if(morph!=='default')saveMorph('default');
+    if(theme!=='oni'){theme='oni';try{localStorage.setItem(THEME_KEY,'oni');}catch(e){}}
+    saveFace('soul',g);applyLiveState(true);
+    return {params:Object.assign({},g.params),colors:Object.assign({},g.colors)};
+  };
+  api.breedFace=(a,b,t)=>{
+    const ga=typeof a==='string'&&hasOwn(FACE_BY_ID,a)?FACE_BY_ID[a]:a;
+    const gb=typeof b==='string'&&hasOwn(FACE_BY_ID,b)?FACE_BY_ID[b]:b;
+    if(!ga||!gb||!ga.params||!gb.params||typeof t!=='number'||!isFinite(t))return false;
+    const u=Math.max(0,Math.min(1,t)),p=Object.assign({},u<0.5?ga.params:gb.params);
+    for(const k of [...SKULL_KEYS,'fEyeScale']){if(k in ga.params&&k in gb.params)p[k]=+(ga.params[k]*(1-u)+gb.params[k]*u).toFixed(3);}
+    const c={};if(ga.colors&&gb.colors)for(const k of ['skin','deep','hair','iris'])if(ga.colors[k]&&gb.colors[k])c[k]=[0,1,2].map(i=>+(ga.colors[k][i]*(1-u)+gb.colors[k][i]*u).toFixed(3));
+    return api.face({params:p,colors:Object.keys(c).length?c:null});
+  };
   api.showReel=on=>{
     if(on===undefined)return reel.on;
     if(typeof on!=='boolean')return false;
-    if(on){if(!reel.on){reel.saved={theme,morph,fxMode,fxConstruct,physical};reel.on=true;runReelBeat(0);}}
+    if(on){if(!reel.on){reel.saved={theme,morph,face,customFace,fxMode,fxConstruct,physical};reel.on=true;runReelBeat(0);}}
     else stopReel(true);
     return reel.on;
   };
@@ -822,12 +938,14 @@ function petWorkerMain(){
     v:api.v,
     themes:api.themes(),
     morphs:api.morphs(),
+    faces:api.faces(),
+    skullTraits:SKULL_KEYS.slice(),
     fxModes:api.fxModes(),
     constructs:api.constructs(),
     reactions:['explode','poke','rice','sake','bell','incense','bow','dance'],
     gateActions:['pullup','sit','lean','pray','summon'],
     fidgets:[0,1,2,3],
-    current:{theme,morph,fx:api.fx(),construct:api.construct(),physical,showReel:reel.on}
+    current:{theme,morph,face,fx:api.fx(),construct:api.construct(),physical,showReel:reel.on}
   });
   api.params=patch=>{if(!patch||typeof patch!=='object')return false;
     if(hasOwn(patch,'fPhysical'))saveFinish(patch.fPhysical);
@@ -835,8 +953,8 @@ function petWorkerMain(){
     if(hasOwn(patch,'fxConstruct')&&hasOwn(CON_BY_CODE,patch.fxConstruct|0))saveCon(patch.fxConstruct|0);
     sendParams({t:'params',patch});gate.wantImg=true;return true;};
   api.themeColors=(name,colors)=>{if(!name||!colors)return false;sendParams({t:'params',themeColors:{[name]:colors}});gate.wantImg=true;return true;};
-  api.resetParams=()=>{if(reel.on)stopReel(false);saveFinish(false);saveFx(0);saveCon(0);saveMorph('default');sendParams({t:'params',reset:true,resetColors:true});gate.wantImg=true;return true;};
+  api.resetParams=()=>{if(reel.on)stopReel(false);saveFinish(false);saveFx(0);saveCon(0);saveMorph('default');saveFace('stock',null);sendParams({t:'params',reset:true,resetColors:true});gate.wantImg=true;return true;};
   api.status=()=>[...ctrls.values()].filter(Boolean).map(c=>({mode:c.mode,live:c.live,dead:c.dead,row:c.row,st:c.st,physical:c.finish,
-    fx:(FX_BY_CODE[c.fxMode|0]||FX_MODES[0]).id,construct:(CON_BY_CODE[c.fxConstruct|0]||CONSTRUCTS[0]).id,con:c.con||null,morph,reel:reel.on,
+    fx:(FX_BY_CODE[c.fxMode|0]||FX_MODES[0]).id,construct:(CON_BY_CODE[c.fxConstruct|0]||CONSTRUCTS[0]).id,con:c.con||null,morph,face,reel:reel.on,
     ms:+c.ms.toFixed(2),blitMs:+(c.blitMs||0).toFixed(2),frames:c.frames}));
 })();
