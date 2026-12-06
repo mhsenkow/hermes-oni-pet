@@ -66,6 +66,7 @@
       <button class="dice" id="auto">🎲 explore — surprise me</button>
       <button id="gateBtn" class="on">⛩ gate</button>
       <button id="finishBtn" class="on" aria-pressed="true">Sculpted finish</button>
+      <button id="skullBtn" aria-pressed="false" title="Upgrade humanoid heads; native animal forms stay distinct">3D heads</button>
       <button id="shot">📸 save frame</button>
     </div>
     <p class="hint"><a href="tuner.html">Open the sculpting workbench</a> to experiment with anatomy, skeleton proportions, materials and morph presets.</p>
@@ -74,7 +75,7 @@
   </div>
 </main>
 <footer>Engine: <code>live/engine14.js</code> (MIT) · art CC BY 4.0 · <a href="https://github.com/mhsenkow/hermes-oni-pet">github.com/mhsenkow/hermes-oni-pet</a></footer>
-<script src="live/engine14.js?v=695558a"></script>
+<script src="live/engine14.js?v=head-finish-2"></script>
 <script>
 (() => {
 if (!window.createPetEngine) { document.getElementById('what').textContent = 'live/engine14.js failed to load'; return; }
@@ -93,6 +94,17 @@ function setFinish(value){
 }
 setFinish(physical);
 document.getElementById('finishBtn').onclick = () => setFinish(!physical);
+const SKULL_KEY = 'oni.explore.skull.v1';
+let skull = false;
+try { skull = localStorage.getItem(SKULL_KEY) === '1'; } catch (err) {}
+function setSkull(value){
+  skull = value; E.setParams({fSkullArch:value ? 1 : 0});
+  const b = document.getElementById('skullBtn');
+  b.classList.toggle('on',value); b.setAttribute('aria-pressed',String(value));
+  try { localStorage.setItem(SKULL_KEY,value ? '1' : '0'); } catch (err) {}
+}
+setSkull(skull);
+document.getElementById('skullBtn').onclick = () => setSkull(!skull);
 
 const THEME_LABELS = Object.fromEntries(Object.entries(E.THEMES).map(([name, t]) =>
   [name, name === 'woodland' ? 'Woodland guardian' : t.label.split(' · ')[0]]));

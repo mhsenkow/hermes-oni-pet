@@ -292,6 +292,15 @@ const PARAM_SCHEMA=[
   {key:'fxConstruct',group:'fx',label:'Hand-Held Construct',type:'int',min:0,max:6,step:1,def:0,desc:'0 Off, 1 Plasma Singularity, 2 Evolving Micro-Planet, 3 Black Hole Disk, 4 Crystal Tesseract, 5 Living Solar Star, 6 Cultural Construct Auto'},
   {key:'fxConstructRate',group:'fx',label:'Evolution Speed',min:0.0,max:3.0,step:0.05,def:1.0,desc:'Speed of 4-stage nucleation -> growth -> critical instability -> detonation cycle (0 holds stage)'},
   {key:'fxConstructScale',group:'fx',label:'Construct Size',min:0.5,max:1.8,step:0.05,def:1.0,desc:'Scale multiplier for the evolving construct held above the god palm'},
+  // Material Reality: Phase-Change Physics, Two-Way Coupling, Volumetric Weather, Adaptive Surface Wear & Destructible Kintsugi Gates
+  {key:'matPhase',group:'mat',label:'Matter Phase State',type:'int',min:0,max:4,step:1,def:0,desc:'0 Solid, 1 Liquid Melt (SPH droplets), 2 Vapor/Steam Boil, 3 Crystalline Ice Freeze, 4 Ionized Plasma'},
+  {key:'matPhaseAmt',group:'mat',label:'Phase Transition',min:0.0,max:1.0,step:0.02,def:0.0,desc:'0 solid intact <-> 1 full phase transformation (melts, boils, freezes or ionizes selected body zone)'},
+  {key:'matPhaseZone',group:'mat',label:'Phase Target Zone',type:'int',min:0,max:4,step:1,def:0,desc:'0 Full Body, 1 Hands & Arms, 2 Lower Body & Feet, 3 Head & Crown, 4 Rising Dissolve Wave'},
+  {key:'matWeather',group:'mat',label:'Micro-Climate Biome',type:'int',min:0,max:5,step:1,def:0,desc:'0 Clear, 1 Monsoon Rain, 2 Heavy Blizzard, 3 Sakura Petals, 4 Desert Heat Haze, 5 Cultural Biome Auto'},
+  {key:'matWeatherAmt',group:'mat',label:'Weather Intensity',min:0.0,max:1.5,step:0.05,def:1.0,desc:'Density and physical strength of rain splashes, snow accumulation, sakura wind or heat shimmer'},
+  {key:'matCoupling',group:'mat',label:'Two-Way Vortex Coupling',min:0.0,max:2.0,step:0.05,def:0.0,desc:'Strength of limb vortex-ring shedding, fluid->hair wind coupling, and hot debris steam splashes'},
+  {key:'matWear',group:'mat',label:'Adaptive Surface State',min:0.0,max:1.5,step:0.05,def:0.0,desc:'Per-bone wetness rivulets, soot/magma cracks, snow/frost accumulation & kinetic exertion sweat/flush'},
+  {key:'matGateFracture',group:'mat',label:'Gate Fracture / Kintsugi',min:0.0,max:1.0,step:0.02,def:0.0,desc:'Fractures any of the 21 cultural gateways into levitating Voronoi stone/timber chunks with golden Kintsugi seams'},
   // Debug visualization
   {key:'debugMode',group:'debug',label:'Debug View',type:'int',min:0,max:6,step:1,def:0,desc:'0 Shaded, 1 Normals, 2 AO, 3 Fluid Field, 4 Raymarch Cost, 5 Material Masks, 6 Depth'},
 ];
@@ -843,7 +852,7 @@ function relax(){measureDensity(false);if(nAct<2)return;
 // ---------- row control ----------
 const CTL={bind:new Float32Array(N),rate:new Float32Array(N),wind:[0,0,0],windG:null,impulses:[],soft:new Float32Array(NB),tailWind:[0,0,0],noTail:false,skin:1,grow:[0,0,0,9]};
 // one rigid prop at a time (menu offerings): pinned to a point on a bone, oriented in world space
-// Themes (made by Codex, ported from the archived v7 2026-12-04): body palette, head pieces and gate. oni = his default look, unchanged.
+// Themes: body palette, head pieces and gate. The default Oni appearance is unchanged.
 // Gods refined 2026-12-04 (Claude): skin albedo + under-skin tint (deep), gold (accent), garment base (cloth), hair,
 // gate stone/bark (gate), gate detail (trim), iris colour. The oni ignores iris; his values are unchanged.
 const THEME_COLS=['deep','skin','accent','cloth','hair','gate','trim','iris'];
@@ -926,7 +935,9 @@ function setParams(patch){
 function resetParams(keys){
   let geomDirty=false;
   if(Array.isArray(keys)){for(const k of keys)if(k in PARAM_DEF){if(CFG[k]!==PARAM_DEF[k]&&MORPH_GEOM_SET.has(k))geomDirty=true;CFG[k]=PARAM_DEF[k];}}
-  else{for(const k of MORPH_GEOM_KEYS)if(CFG[k]!==PARAM_DEF[k])geomDirty=true;Object.assign(CFG,PARAM_DEF);}
+  else{for(const k of MORPH_GEOM_KEYS)if(CFG[k]!==PARAM_DEF[k])geomDirty=true;Object.assign(CFG,PARAM_DEF);
+    if(typeof SURF_STATE!=='undefined')SURF_STATE.fill(0);
+    if(typeof GATE_FX!=='undefined'){GATE_FX.dmg=0;GATE_FX.kintsugi=0;GATE_FX.reforming=false;GATE_FX.timer=0;GATE_FX.hitPos=[0,0.45,0];}}
   syncDerived();
   if(geomDirty)applyMorph();
   return Object.assign({},CFG);
@@ -953,7 +964,10 @@ const kick=(g,f)=>CTL.impulses.push([g,f]);
 function resetSim(){resetCtl();const W=computeBones(neutral());BW=W;skinTargets(W);
   for(let i=0;i<N;i++){px[i]=TX[i];py[i]=TY[i];pz[i]=TZ[i];vx[i]=vy[i]=vz[i]=0;S[i]=1;SE[i]=1;}
   LAG.fill(0);COH.fill(1);simT=0;tailReset();
-  for(let i=0;i<NP;i++){const c=affApply(W[PRIMS[i].bone],PBS[i].c);JC.set(c,i*3);JC2.set(c,i*3);}JO.fill(0);JV.fill(0);WOB.x=WOB.v=0;if(typeof fxReset==='function')fxReset();}
+  for(let i=0;i<NP;i++){const c=affApply(W[PRIMS[i].bone],PBS[i].c);JC.set(c,i*3);JC2.set(c,i*3);}JO.fill(0);JV.fill(0);WOB.x=WOB.v=0;
+  if(typeof SURF_STATE!=='undefined')SURF_STATE.fill(0);
+  if(typeof GATE_FX!=='undefined'){GATE_FX.dmg=0;GATE_FX.kintsugi=0;GATE_FX.reforming=false;GATE_FX.timer=0;GATE_FX.hitPos=[0,0.45,0];}
+  if(typeof fxReset==='function')fxReset();}
 function jiggle(dt,fa){
   const jk=CFG.jk,jd=CFG.jd,js=CFG.jiggleScale;
   for(let i=0;i<NP;i++){const P=PRIMS[i];const c=affApply(BW[P.bone],PBS[i].c);
@@ -977,9 +991,32 @@ function physics(P){
   if(FAX||FAY){CTL.tailWind=[CTL.tailWind[0]-FA[0]*0.8,CTL.tailWind[1]-FA[1]*0.8,CTL.tailWind[2]-FA[2]*0.8];}
   BW=computeBones(P);jiggle(DT,FA);skinTargets(BW);
   const tailOn=!CTL.noTail||CFG.showPonytail;
-  if(tailOn){tailStep(DT,CTL.tailWind);tailTargets();}
+  if(tailOn){
+    // Two-way Fluid -> Verlet Hair/Ponytail wind coupling!
+    if(matCouplingEff()>0.01){
+      const ta=tailAnchor();fxSampleVel(ta[0],ta[1],ta[2],fxTmpV);
+      const cw=matCouplingEff()*0.48;
+      CTL.tailWind=[CTL.tailWind[0]+fxTmpV[0]*cw,CTL.tailWind[1]+fxTmpV[1]*cw,CTL.tailWind[2]+fxTmpV[2]*cw];
+    }
+    tailStep(DT,CTL.tailWind);tailTargets();
+  }
   const dt=DT,spK=CFG.spring,dmK=CFG.damp,prK=CFG.proj,grV=CFG.grav,vmx=CFG.vmax,lmax=CFG.lagMax;
-  for(let i=0;i<N;i++){const bt=CTL.bind[i];S[i]+=(bt-S[i])*(bt<S[i]?0.55:CTL.rate[i]);SOFT[i]=CTL.soft[B1[i]];}
+  const ph=CFG.matPhase|0,phA=clamp(CFG.matPhaseAmt,0,1),phZ=CFG.matPhaseZone|0;
+  // Phase 3 (Crystalline Ice): stiffen tissue jiggle & wobble into solid crystal!
+  if(ph===3&&phA>0.02){const dIce=1-0.65*phA;for(let q=0;q<NP*3;q++){JO[q]*=dIce;JV[q]*=dIce;}WOB.v*=dIce;}
+  for(let i=0;i<N;i++){
+    let bt=CTL.bind[i];
+    // Phase 1 (Liquid Melt): progressively release SPH particles in target zone so body literally melts into splashing liquid droplets!
+    if(ph===1&&phA>0.02){
+      const zm=phaseZoneBone(B1[i],TY[i],phZ);
+      if(zm>0.01){
+        const frac=((i*7)%11)/11;
+        if(frac<phA*zm*0.86){bt=0.0;vy[i]-=0.85*phA*zm*dt;vx[i]+=Math.sin(i*1.7+simT*3.0)*0.18*phA*zm*dt;}
+        else bt*=clamp(1-phA*zm*0.65,0.12,1);
+      }
+    }
+    S[i]+=(bt-S[i])*(bt<S[i]?0.55:CTL.rate[i]);SOFT[i]=CTL.soft[B1[i]];
+  }
   for(const [g,f] of CTL.impulses)for(const i of G[g]){const v=typeof f==='function'?f(i):f;vx[i]+=v[0];vy[i]+=v[1];vz[i]+=v[2];}
   if(FAX||FAY){const fx=FA[0]*DT,fy=FA[1]*DT,fz=FA[2]*DT;for(let i=0;i<N;i++){const k=0.30+0.70*(1-SE[i]);vx[i]-=fx*k;vy[i]-=fy*k;vz[i]-=fz*k;}}
   pxo.set(px);pyo.set(py);pzo.set(pz);
@@ -1013,7 +1050,8 @@ function physics(P){
     const L=Math.hypot(lx,ly,lz),m=L>lmax?lmax/L:1;LAG[b*3]=lx*m;LAG[b*3+1]=ly*m;LAG[b*3+2]=lz*m;
     COH[b]=sstep(0.12,0.85,LAG_SSUM[b]/n)*CTL.skin;}
   simT+=dt;
-  if(CFG.fxMode>0||CFG.fxConstruct>0)fxStep(dt);
+  const matOn=isMatRealityActive();
+  if(CFG.fxMode>0||CFG.fxConstruct>0||matOn)fxStep(dt);
   lastSimMs=performance.now()-t0;
 }
 function step(row,t){resetCtl();resetFX();physics(ROWS[row](t));}
@@ -1125,14 +1163,103 @@ function conReset(startAge){
   CON.shockR=0;CON.shockT=0;CON.detonated=(CON.age>=0.86);
   dbL.fill(0);
 }
+// ── Material Reality State: Adaptive Per-Bone Surface Buffer, Destructible Kintsugi Gate & Weather Helpers ──
+const SURF_STATE=new Float32Array(NB*4); // per-bone [wetness, scorch/magma, frost/snow, exertion sweat/flush]
+const GATE_FX={dmg:0,kintsugi:0,reforming:false,timer:0,hitPos:[0,0.45,0]};
+function effWeather(){
+  const w=CFG.matWeather|0;
+  if(w!==5)return w;
+  const curT=THEMES[themeName],tid=curT?curT.id:0;
+  if(tid===9||tid===15||tid===20)return 1; // Poseidon, Ganesha, Shango -> Monsoon Rain
+  if(tid===7||tid===12||tid===18||tid===10)return 2; // Thor, Shiva, Odin, Cernunnos -> Heavy Blizzard
+  if(tid===2||tid===8||tid===1||tid===5||tid===19)return 4; // Ra, Anubis, Lugh, Zeus, Inanna -> Desert Heat Haze
+  return 3; // Oni, Amaterasu, Woodland, Athena, Hermes, Freyja, Quetzalcoatl, Isis, Wukong -> Sakura/Petal Drift
+}
+function matCouplingEff(){
+  if(CFG.matCoupling>0.005)return CFG.matCoupling;
+  return (CFG.fxMode>0||CFG.fxConstruct>0||CFG.matWeather>0||CFG.matPhase>0)?0.85:0.0;
+}
+function matWearEff(){
+  if(CFG.matWear>0.005)return CFG.matWear;
+  return (CFG.fxMode>0||CFG.fxConstruct>0||CFG.matWeather>0||CFG.matPhase>0||GATE_FX.dmg>0.01)?0.95:0.0;
+}
+function isMatRealityActive(){
+  return (CFG.matPhase>0&&CFG.matPhaseAmt>0.01)||CFG.matWeather>0||CFG.matCoupling>0.01||CFG.matWear>0.01||CFG.matGateFracture>0.005||GATE_FX.dmg>0.005||GATE_FX.kintsugi>0.005;
+}
+function phaseZoneBone(b,yW,zMode){
+  if(zMode===0)return 1.0;
+  if(zMode===1)return (b===BI.handL||b===BI.handR)?1.0:((b===BI.farmL||b===BI.farmR)?0.72:((b===BI.uarmL||b===BI.uarmR)?0.35:0.0));
+  if(zMode===2)return (b===BI.footL||b===BI.footR||b===BI.shinL||b===BI.shinR)?1.0:((b===BI.thighL||b===BI.thighR)?0.65:0.0);
+  if(zMode===3)return b===BI.head?1.0:(b===BI.neck?0.55:0.0);
+  const waveY=mix(FLOOR-0.05,0.68,clamp(CFG.matPhaseAmt,0,1));
+  return clamp((waveY-yW)*4.5,0,1);
+}
+function shatterGate(power,hx,hy,hz){
+  const p=clamp(power==null?0.92:power,0.25,1.0);
+  GATE_FX.dmg=Math.max(GATE_FX.dmg,p);
+  GATE_FX.kintsugi=1.0;GATE_FX.reforming=true;GATE_FX.timer=1.55;
+  GATE_FX.hitPos=[hx!=null?hx:0,hy!=null?hy:0.46,hz!=null?hz:0];
+  if(fxHasGate()){
+    const gxS=SCENE.x+GATE_FX.hitPos[0],gyS=SCENE.y+GATE_FX.hitPos[1],gzS=SCENE.z+GATE_FX.hitPos[2];
+    fxInjectSphere(gxS,gyS,gzS,0.34,1.35*p,0.65*p,0.25*p,0,0.85*p,0.25*p,0.48);
+    // Spawn 16 architectural shrine stone/timber chunks colliding with floor!
+    for(let i=0;i<Math.min(16,FX_ND);i++){
+      const a=fxRng()*TAU,u=fxRng()*2-1,r=Math.sqrt(1-u*u),sp=(0.95+fxRng()*2.1)*p;
+      const sx=(i%3===0?-POSTX:(i%3===1?POSTX:0))*(0.5+0.5*fxRng());
+      const sy=i%3===2?0.74:(0.15+fxRng()*0.62);
+      dbX[i]=SCENE.x+sx+(fxRng()-0.5)*0.12;dbY[i]=SCENE.y+sy;dbZ[i]=SCENE.z+(fxRng()-0.5)*0.10;
+      dbVX[i]=r*Math.cos(a)*sp+sx*1.4;dbVY[i]=u*sp*0.6+1.15*p;dbVZ[i]=r*Math.sin(a)*sp+0.45*p;
+      dbL[i]=1.8+fxRng()*1.2;dbLM[i]=dbL[i];
+      dbSz[i]=0.022+fxRng()*0.020;dbSp[i]=(fxRng()-0.5)*11.0;dbK[i]=11;
+    }
+    for(let q=0;q<48;q++){
+      const a=fxRng()*TAU,sp=0.6+fxRng()*1.8;
+      fxSpawnPart(gxS+(fxRng()-0.5)*0.6,gyS+(fxRng()-0.5)*0.4,gzS+(fxRng()-0.5)*0.15,Math.cos(a)*sp,0.5+fxRng()*1.2,Math.sin(a)*sp,0.8+fxRng()*0.9,0.9,0.006+fxRng()*0.008,4);
+    }
+  }
+  return true;
+}
+function repairGate(instant){
+  if(instant){GATE_FX.dmg=0;GATE_FX.kintsugi=0;GATE_FX.reforming=false;GATE_FX.timer=0;return true;}
+  GATE_FX.reforming=true;GATE_FX.timer=0;GATE_FX.kintsugi=Math.max(GATE_FX.kintsugi,0.85);return true;
+}
+function setSurface(boneIdx,wet,scorch,frost,exert){
+  if(boneIdx&&typeof boneIdx==='object'){wet=boneIdx;boneIdx=-1;}
+  if(wet&&typeof wet==='object'){const o=wet;wet=o.wet;scorch=o.scorch;frost=o.frost;exert=o.exert;}
+  const setOne=b=>{
+    if(wet!=null)SURF_STATE[b*4]=clamp(wet,0,1);
+    if(scorch!=null)SURF_STATE[b*4+1]=clamp(scorch,0,1);
+    if(frost!=null)SURF_STATE[b*4+2]=clamp(frost,0,1);
+    if(exert!=null)SURF_STATE[b*4+3]=clamp(exert,0,1);
+  };
+  if(boneIdx==null||boneIdx==='all'||boneIdx<0){for(let b=0;b<NB;b++)setOne(b);return true;}
+  const bi=typeof boneIdx==='string'?BI[boneIdx]:(boneIdx|0);
+  if(bi==null||bi<0||bi>=NB)return false;
+  setOne(bi);return true;
+}
+function materialState(){
+  let w=0,s=0,f=0,e=0;
+  for(let b=0;b<NB;b++){w+=SURF_STATE[b*4];s+=SURF_STATE[b*4+1];f+=SURF_STATE[b*4+2];e+=SURF_STATE[b*4+3];}
+  const wet=+(w/NB).toFixed(2),scorch=+(s/NB).toFixed(2),frost=+(f/NB).toFixed(2),exert=+(e/NB).toFixed(2);
+  const kintsugi=+GATE_FX.kintsugi.toFixed(3);
+  return {
+    phase:CFG.matPhase|0,phaseAmt:+CFG.matPhaseAmt.toFixed(2),phaseZone:CFG.matPhaseZone|0,
+    weather:effWeather(),weatherMode:CFG.matWeather|0,weatherAmt:+CFG.matWeatherAmt.toFixed(2),
+    gateDmg:+Math.max(GATE_FX.dmg,CFG.matGateFracture).toFixed(3),gateKintsugi:kintsugi,kintsugi,reforming:!!GATE_FX.reforming,
+    wet,scorch,frost,exert,
+    surface:{wet,scorch,frost,exert}
+  };
+}
 function conDetonate(){
   const ck=conEffectiveKind();if(ck<=0)return;
   const cx=CON.pos[0],cy=CON.pos[1],cz=CON.pos[2];
   CON.age=0.865;CON.detonated=true;CON.r=0;
   CON.shockPos[0]=cx;CON.shockPos[1]=cy;CON.shockPos[2]=cz;
   CON.shockR=0.05;CON.shockT=1.0;
-  // Physical recoil impulse on the god's muscles!
+  // Physical recoil impulse on the god's muscles + scorch chest/arms + shatter nearby shrine gate with golden Kintsugi!
   WOB.v-=1.4;
+  for(let b=0;b<NB;b++){SURF_STATE[b*4+1]=Math.min(1,SURF_STATE[b*4+1]+0.45);SURF_STATE[b*4]*=0.35;SURF_STATE[b*4+2]*=0.25;}
+  if(fxHasGate()){shatterGate(0.88,clamp(cx-SCENE.x,-0.45,0.45),clamp(cy-SCENE.y,0.1,0.75),clamp(cz-SCENE.z,-0.1,0.1));}
   // Massive 3D Navier-Stokes combustion + outward radial pressure blast!
   const p=1.25*CFG.fxConstructScale;
   fxInjectSphere(cx,cy,cz,0.28,1.15*p,ck===3?1.4*p:2.4*p,2.0*p,0,0.95*p,0,0.55);
@@ -1431,16 +1558,26 @@ function fxAuraAnchors(ch,hd){
 function fxStep(dt){
   const t0=performance.now();
   const md=CFG.fxMode|0,st=fxEffectiveStyle(),conOn=(CFG.fxConstruct|0)>0,gateOn=fxHasGate();
-  const modeKey=md*32+st+(gateOn?1024:0);
+  const wxMode=effWeather(),wxAmt=clamp(CFG.matWeatherAmt,0,1.5),ph=CFG.matPhase|0,phA=clamp(CFG.matPhaseAmt,0,1),phZ=CFG.matPhaseZone|0;
+  const coup=matCouplingEff(),wear=matWearEff(),matOn=isMatRealityActive();
+  const modeKey=md*32+st+(gateOn?1024:0)+wxMode*2048;
   if(modeKey!==fxPrevMode){fxReset();fxPrevMode=modeKey;}
-  if((md<=0&&!conOn)||!BW||!BW.length){lastFxMs=0;return;}
+  if((md<=0&&!conOn&&!matOn)||!BW||!BW.length){lastFxMs=0;return;}
   const inten=CFG.fxIntensity,buoy=CFG.fxBuoyancy,vort=CFG.fxVorticity,turb=CFG.fxTurbulence,wx=CFG.fxWindX,pGain=CFG.fxParticles,em=CFG.fxEmitter|0;
-  const isSacred=(md===7),isFrost=(st===6||st===17),isStorm=(st===4||st===15),isAsh=(st===5||st===18),isPlasma=(st===3||st===14||st===16);
+  const isSacred=(md===7),isFrost=(st===6||st===17||wxMode===2||(ph===3&&phA>0.2)),isStorm=(st===4||st===15||wxMode===1),isAsh=(st===5||st===18),isPlasma=(st===3||st===14||st===16||(ph===4&&phA>0.2));
   const isCombust=(st===1||st===2||st===5||st===10||st===11||st===12||st===18||conOn);
   const effBuoy=isFrost?(buoy>0?-Math.abs(buoy)*0.78:buoy):(st===13?Math.min(0.45,buoy*0.38):buoy);
+  // 0. Step Destructible Shrine Gate Kintsugi Self-Repair (holds levitating fracture, then knits back with molten-gold seams!)
+  if(GATE_FX.reforming){
+    if(GATE_FX.timer>0){GATE_FX.timer=Math.max(0,GATE_FX.timer-dt);}
+    else{
+      GATE_FX.dmg=Math.max(0,GATE_FX.dmg-dt*0.24);
+      if(GATE_FX.dmg<=0.002){GATE_FX.dmg=0;GATE_FX.kintsugi=Math.max(0.28,GATE_FX.kintsugi-dt*0.08);if(GATE_FX.kintsugi<=0.29)GATE_FX.reforming=false;}
+    }
+  }
   // 1. Live animated entity bone velocities + SDF obstacle rasterization + Shrine Gate Architecture Obstacles!
   fxObs.fill(0);
-  fxRasterizeGate();
+  if(Math.max(GATE_FX.dmg,CFG.matGateFracture)<0.45)fxRasterizeGate();
   const bVel=new Float32Array(NB*3);
   const bPosW=new Float32Array(NB*3);
   for(let b=0;b<NB;b++){
@@ -1469,6 +1606,52 @@ function fxStep(dt){
           if(d<R){const o=base+i;fxObs[o]=1;fxU[o]=vxB;fxV[o]=vyB;fxW[o]=vzB;}
           else if(d<Rout){const o=base+i,sh=(1-(d-R)/0.09)*0.45;
             fxU[o]+=vxB*sh;fxV[o]+=vyB*sh;fxW[o]+=vzB*sh;}}}}
+    // Two-Way Limb Vortex-Ring Shedding! Rapid punches, dances & jumps carve true 3D curl rings through smoke/petals/rain!
+    if(coup>0.05){
+      const spd=Math.hypot(vxB,vyB,vzB);
+      if(spd>0.55){
+        const nx=vxB/spd,ny=vyB/spd,nz=vzB/spd,ringR=R+0.16,str=clamp((spd-0.55)*0.65,0,2.2)*coup;
+        const rx2=ringR*FX_INV[0],ry2=ringR*FX_INV[1],rz2=ringR*FX_INV[2];
+        const ax0=Math.max(1,Math.floor(gx-rx2)),ax1=Math.min(FX_NX-2,Math.ceil(gx+rx2));
+        const ay0=Math.max(1,Math.floor(gy-ry2)),ay1=Math.min(FX_NY-2,Math.ceil(gy+ry2));
+        const az0=Math.max(1,Math.floor(gz-rz2)),az1=Math.min(FX_NZ-2,Math.ceil(gz+rz2));
+        for(let k=az0;k<=az1;k++){const dz=(k/FX_INV[2]+FX_MIN[2])-cz;
+          for(let j=ay0;j<=ay1;j++){const dy=(j/FX_INV[1]+FX_MIN[1])-cy;const base=k*FX_XY+j*FX_NX;
+            for(let i=ax0;i<=ax1;i++){const dx=(i/FX_INV[0]+FX_MIN[0])-cx;const d=Math.hypot(dx,dy,dz);
+              if(d<=R||d>=ringR)continue;
+              const o=base+i,w=Math.sin(((d-R)/(ringR-R))*Math.PI)*str;
+              // Toroidal curl: (r x v_hat) x r_hat pushes fluid forward in wake & curls outward into a ring!
+              const cx1=dy*nz-dz*ny,cy1=dz*nx-dx*nz,cz1=dx*ny-dy*nx;
+              const tx=cy1*dz-cz1*dy,ty=cz1*dx-cx1*dz,tz=cx1*dy-cy1*dx;
+              const tL=Math.hypot(tx,ty,tz)+1e-4;
+              fxU[o]+=(tx/tL+nx*0.4)*w;fxV[o]+=(ty/tL+ny*0.4)*w;fxW[o]+=(tz/tL+nz*0.4)*w;}}}
+      }
+    }
+  }
+  // 1b. Adaptive Per-Bone Physical Surface State (Wetness, Scorch/Magma, Frost/Snow, Kinetic Exertion Sweat/Flush)!
+  if(wear>0.01){
+    for(let b=0;b<NB;b++){
+      const o4=b*4,spd=Math.hypot(bVel[b*3],bVel[b*3+1],bVel[b*3+2]);
+      const zm=ph>0?phaseZoneBone(b,bPosW[b*3+1],phZ):0;
+      let wet=SURF_STATE[o4],scr=SURF_STATE[o4+1],frs=SURF_STATE[o4+2],exr=SURF_STATE[o4+3];
+      // Kinetic exertion builds sweat & capillary flush when running, dancing, flexing, fighting!
+      if(spd>0.35)exr=Math.min(1,exr+(spd-0.35)*0.22*dt*wear);
+      else exr=Math.max(0,exr-0.06*dt);
+      // Weather & Phase coupling to per-bone surface memory!
+      if(wxMode===1){wet=Math.min(1,wet+0.36*wxAmt*dt*wear);scr=Math.max(0,scr-0.24*wxAmt*dt);frs=Math.max(0,frs-0.32*wxAmt*dt);}
+      else if(wxMode===2){frs=Math.min(1,frs+0.34*wxAmt*dt*wear);wet=Math.max(0,wet-0.15*dt);}
+      else if(wxMode===4){wet=Math.max(0,wet-0.32*wxAmt*dt);frs=Math.max(0,frs-0.45*wxAmt*dt);}
+      else{wet=Math.max(0,wet-0.05*dt);frs=Math.max(0,frs-0.05*dt);}
+      if(ph===1&&phA>0.1&&zm>0.1)wet=Math.min(1,wet+0.65*phA*zm*dt);
+      if(ph===3&&phA>0.1&&zm>0.1)frs=Math.min(1,frs+0.75*phA*zm*dt);
+      if((md===1||md===5||st===12||st===11||(ph===2&&phA>0.2))&&inten>0.2){
+        scr=Math.min(1,scr+0.12*inten*dt*wear);
+        if(frs>0.02){const m=Math.min(frs,0.45*dt);frs-=m;wet=Math.min(1,wet+m*0.8);} // Fire melts frost into wetness!
+        wet=Math.max(0,wet-0.20*inten*dt);
+      }else if(md===6||st===17){frs=Math.min(1,frs+0.25*inten*dt*wear);}
+      else{scr=Math.max(0,scr-0.03*dt);}
+      SURF_STATE[o4]=wet;SURF_STATE[o4+1]=scr;SURF_STATE[o4+2]=frs;SURF_STATE[o4+3]=exr;
+    }
   }
   // Two-way SPH <-> Eulerian coupling (splashing/free SPH droplets stir air & release steam/sparks, air drags droplets!)
   for(let i=0;i<N;i+=2){
@@ -1506,6 +1689,48 @@ function fxStep(dt){
   };
   if(conOn)conStep(dt,hL,ch);
   else{CON.r=0;CON.shockR=0;CON.shockT=0;}
+  // 2a. Phase-Change Physics Emitters (Liquid Melt Drips, Vapor Steam Boil, Crystalline Ice Dust, Ionized Plasma Arcs!)
+  if(ph>=1&&phA>0.04){
+    for(let q=0;q<obsDefs.length;q++){
+      const b=obsDefs[q][0],bx=bPosW[b*3],by=bPosW[b*3+1],bz=bPosW[b*3+2];
+      const zm=phaseZoneBone(b,by,phZ);if(zm<0.15)continue;
+      const sA=phA*zm;
+      if(ph===1){ // Liquid Melt: glossy heavy droplets streaming down from liquefying limbs!
+        if(fxRng()<0.55*sA)fxSpawnPart(bx+(fxRng()-0.5)*0.14,by-0.02+(fxRng()-0.5)*0.10,bz+(fxRng()-0.5)*0.14,(fxRng()-0.5)*0.22,-0.95-fxRng()*0.85,(fxRng()-0.5)*0.22,0.58+fxRng()*0.38,0.88,0.0065+fxRng()*0.0045,9);
+      }else if(ph===2){ // Vapor / Steam Boil: buoyant 3D steam plumes rising off the boiling body!
+        fxInjectSphere(bx,by,bz,0.12,0.85*sA,0.35*sA,0.0,wx*0.4,1.15*sA,0,0.22);
+        if(fxRng()<0.45*sA)fxSpawnPart(bx+(fxRng()-0.5)*0.16,by+(fxRng()-0.5)*0.16,bz+(fxRng()-0.5)*0.16,(fxRng()-0.5)*0.3,0.65+fxRng()*0.5,(fxRng()-0.5)*0.3,0.9+fxRng()*0.6,0.5,0.012+fxRng()*0.014,0);
+      }else if(ph===3){ // Crystalline Ice: sinking cryogenic vapor & ice crystals!
+        fxInjectSphere(bx,by,bz,0.11,0.45*sA,0.55*sA,0.0,wx*0.3,-0.55*sA,0,0.18);
+        if(fxRng()<0.40*sA)fxSpawnPart(bx+(fxRng()-0.5)*0.16,by+(fxRng()-0.5)*0.16,bz+(fxRng()-0.5)*0.16,(fxRng()-0.5)*0.25,-0.35-fxRng()*0.3,(fxRng()-0.5)*0.25,1.1+fxRng()*0.7,0.3,0.006+fxRng()*0.008,2);
+      }else if(ph===4){ // Ionized Plasma: glowing electric fuel + crackling plasma arcs!
+        fxInjectSphere(bx,by,bz,0.12,0.25*sA,0.82*sA,0.95*sA,(fxRng()-0.5)*0.9,0.75*sA,(fxRng()-0.5)*0.9,0.25);
+        if(fxRng()<0.65*sA)fxSpawnPart(bx+(fxRng()-0.5)*0.16,by+(fxRng()-0.5)*0.16,bz+(fxRng()-0.5)*0.16,(fxRng()-0.5)*1.6,0.6+fxRng()*0.9,(fxRng()-0.5)*1.6,0.45+fxRng()*0.45,1.0,0.005+fxRng()*0.007,3);
+      }
+    }
+  }
+  // 2b. Volumetric Micro-Climate Weather & Biomes (Rain + Splashes, Blizzard Snow, Sakura Petals, Desert Heat Haze!)
+  if(wxMode>0&&wxAmt>0.02){
+    const nW=Math.round((wxMode===1?18:(wxMode===2?11:(wxMode===3?8:5)))*wxAmt);
+    for(let k=0;k<nW;k++){
+      const rx=pc[0]+(fxRng()-0.5)*1.55,rz=pc[2]+(fxRng()-0.5)*1.25;
+      if(wxMode===1){ // Monsoon Rain streaks falling diagonally!
+        const ry=0.88+fxRng()*0.22;
+        fxSpawnPart(rx,ry,rz,wx*0.7-0.55,-3.6-fxRng()*1.2,(fxRng()-0.5)*0.2,0.52+fxRng()*0.25,0.85,0.0045+fxRng()*0.0025,9);
+      }else if(wxMode===2){ // Heavy Blizzard wind-driven snowflakes + low drifting mist!
+        const ry=0.78+fxRng()*0.32;
+        fxSpawnPart(rx,ry,rz,wx*0.9-0.85-(fxRng()*0.5),-0.65-fxRng()*0.45,(fxRng()-0.5)*0.4,1.6+fxRng()*1.2,0.2,0.0065+fxRng()*0.0075,2);
+      }else if(wxMode===3){ // Drifting Sakura / Cherry Blossom Petals!
+        const ry=0.55+fxRng()*0.55;
+        fxSpawnPart(rx,ry,rz,0.42+wx*0.6+(fxRng()-0.5)*0.35,-0.22-fxRng()*0.22,(fxRng()-0.5)*0.35,2.2+fxRng()*1.4,0.9,0.011+fxRng()*0.007,10);
+      }else if(wxMode===4){ // Desert Heat Haze golden sand motes & dry updraft!
+        const ry=FLOOR+0.04+fxRng()*0.65;
+        fxSpawnPart(rx,ry,rz,0.75+wx*0.8,0.22+fxRng()*0.35,(fxRng()-0.5)*0.25,1.2+fxRng()*0.9,0.95,0.0045+fxRng()*0.0055,k%3===0?4:0);
+      }
+    }
+    if(wxMode===2)fxInjectSphere(pc[0],FLOOR+0.08,pc[2],0.32,0.55*wxAmt,0.45*wxAmt,0,-0.65+wx*0.6,-0.15,0,0.16);
+    else if(wxMode===4)fxInjectSphere(pc[0],FLOOR+0.12,pc[2],0.32,0.28*wxAmt,0.09*wxAmt,0,0.65+wx*0.5,0.45*wxAmt,0,0.14);
+  }
   if(md>0&&isSacred&&(em===0||em===5||em===6)){
     // ── BESPOKE CULTURAL + ARCHITECTURAL MULTIPHYSICS PER PANTHEON CULTURE & DIVINE AURA ──
     const bodyOn=(em!==5);
@@ -1808,21 +2033,40 @@ function fxStep(dt){
     let x=epX[i],y=epY[i],z=epZ[i],ux=epVX[i],uy=epVY[i],uz=epVZ[i];
     fxSampleVel(x,y,z,fxTmpV);
     const kind=epKnd[i];
-    const drag=kind===2||kind===5?3.0:(kind===3?2.2:(kind===4?2.6:4.0));
+    const drag=kind===9?0.45:(kind===2||kind===5||kind===10?3.0:(kind===3?2.2:(kind===4?2.6:4.0)));
     ux+=(fxTmpV[0]-ux)*drag*dt;
-    const pGrav=(kind===2?-0.52:(kind===5?-0.38:(kind===0?-0.22:(kind===4?0.10:0.28))));
+    const pGrav=(kind===9?-5.2:(kind===2?-0.52:(kind===10?-0.24:(kind===5?-0.38:(kind===0?-0.22:(kind===4?0.10:0.28))))));
     uy+=(fxTmpV[1]-uy)*drag*dt+pGrav*dt;
     uz+=(fxTmpV[2]-uz)*drag*dt;
-    // Flutter for snowflakes/leaves/ash, organic hover for fireflies/motes, crisp jitter for electric sparks
+    // Flutter for snowflakes/leaves/sakura petals/ash, organic hover for fireflies/motes, crisp jitter for electric sparks
     if(kind===2||kind===0){ux+=Math.sin(simT*5.0+i*1.7)*0.45*dt;uz+=Math.cos(simT*4.3+i*2.3)*0.45*dt;}
-    else if(kind===5){ux+=Math.sin(simT*3.8+i*2.1)*0.95*dt;uy+=Math.cos(simT*4.6+i*1.4)*0.30*dt;uz+=Math.cos(simT*3.2+i*1.9)*0.85*dt;}
+    else if(kind===5||kind===10){ux+=Math.sin(simT*3.4+i*2.1)*0.95*dt;uy+=Math.cos(simT*4.2+i*1.4)*0.32*dt;uz+=Math.cos(simT*3.0+i*1.9)*0.85*dt;}
     else if(kind===4){ux+=Math.sin(simT*2.6+i*3.1)*0.55*dt;uy+=Math.cos(simT*2.9+i*2.7)*0.35*dt;uz+=Math.cos(simT*2.4+i*1.9)*0.55*dt;}
     else if(kind===3&&fxRng()<0.15){ux+=(fxRng()-0.5)*2.4;uy+=(fxRng()-0.5)*2.4;uz+=(fxRng()-0.5)*2.4;}
     x+=ux*dt;y+=uy*dt;z+=uz*dt;
-    if(y<FLOOR+0.012){y=FLOOR+0.012;uy=Math.abs(uy)*0.25;ux*=0.72;uz*=0.72;}
-    // Softly push embers/snow outside the character's core chest sphere so they flow cleanly around muscles
-    const dcx=x-ch[0],dcy=y-ch[1],dcz=z-ch[2],dc=Math.hypot(dcx,dcy,dcz);
-    if(dc<0.16&&dc>1e-4){const m=0.16/dc;x=ch[0]+dcx*m;y=ch[1]+dcy*m;z=ch[2]+dcz*m;ux+=dcx/dc*0.6;uz+=dcz/dc*0.6;}
+    if(y<FLOOR+0.012){
+      y=FLOOR+0.012;
+      if(kind===9&&uy<-1.2){ // Raindrop splash crown on floor puddle!
+        uy=0.65+fxRng()*0.55;ux=(fxRng()-0.5)*1.1;uz=(fxRng()-0.5)*1.1;epL[i]=Math.min(epL[i],0.16);
+      }else{uy=Math.abs(uy)*0.25;ux*=0.72;uz*=0.72;}
+    }
+    // Raindrops colliding with head / shoulders / chest splash outward & wet the character!
+    if(kind===9&&uy<-0.8){
+      for(const [biC,rC] of [[BI.head,0.145],[BI.chest,0.165]]){
+        const bx=bPosW[biC*3],by=bPosW[biC*3+1],bz=bPosW[biC*3+2];
+        const dx=x-bx,dy=y-by,dz=z-bz,d=Math.hypot(dx,dy,dz);
+        if(d<rC&&d>1e-4){
+          const m=rC/d;x=bx+dx*m;y=by+dy*m;z=bz+dz*m;
+          ux=dx/d*0.95+(fxRng()-0.5)*0.4;uy=0.45+fxRng()*0.4;uz=dz/d*0.95+(fxRng()-0.5)*0.4;
+          epL[i]=Math.min(epL[i],0.18);
+          SURF_STATE[biC*4]=Math.min(1,SURF_STATE[biC*4]+0.03*wear);
+          break;
+        }
+      }
+    }else{
+      const dcx=x-ch[0],dcy=y-ch[1],dcz=z-ch[2],dc=Math.hypot(dcx,dcy,dcz);
+      if(dc<0.16&&dc>1e-4){const m=0.16/dc;x=ch[0]+dcx*m;y=ch[1]+dcy*m;z=ch[2]+dcz*m;ux+=dcx/dc*0.6;uz+=dcz/dc*0.6;}
+    }
     epX[i]=x;epY[i]=y;epZ[i]=z;epVX[i]=ux;epVY[i]=uy;epVZ[i]=uz;
     const lFrac=clamp(lf/epLM[i],0,1);
     const o10=act*10;
@@ -1845,10 +2089,18 @@ function fxStep(dt){
     fxSampleVel(x,y,z,fxTmpV);
     ux+=(fxTmpV[0]-ux)*0.55*dt;uy+=(-7.2+(fxTmpV[1]-uy)*0.35)*dt;uz+=(fxTmpV[2]-uz)*0.55*dt;
     x+=ux*dt;y+=uy*dt;z+=uz*dt;
-    // Floor bounce with dust-impact puff into 3D Navier-Stokes smoke field!
+    // Floor bounce with dust-impact puff, wet puddle steam-flash & secondary ignition!
     if(y<FLOOR+sz){
       y=FLOOR+sz;
-      if(Math.abs(uy)>0.55)fxInjectSphere(x,FLOOR+0.03,z,0.09,0.55*lFrac,0.25*lFrac,0,ux*0.25,0.45,uz*0.25,0.28);
+      if(Math.abs(uy)>0.55){
+        const wetFloor=(wxMode===1||(ph===1&&phA>0.25));
+        if(wetFloor&&(dbK[i]===6||dbK[i]===8)){ // Hot debris splashes puddle -> boiling steam cloud + water spray!
+          fxInjectSphere(x,FLOOR+0.05,z,0.14,1.15*lFrac,0.35*lFrac,0,ux*0.2,0.95,uz*0.2,0.34);
+          for(let q=0;q<5;q++)fxSpawnPart(x,FLOOR+0.02,z,(fxRng()-0.5)*1.4,0.85+fxRng()*0.7,(fxRng()-0.5)*1.4,0.28,0.8,0.005,9);
+        }else{
+          fxInjectSphere(x,FLOOR+0.03,z,0.09,0.55*lFrac,0.25*lFrac,dbK[i]===6?0.45*lFrac:0,ux*0.25,0.45,uz*0.25,0.28);
+        }
+      }
       uy=Math.abs(uy)*0.42;ux*=0.72;uz*=0.72;dbSp[i]*=0.78;
     }
     // Shrine Gate pillar collision bounce!
@@ -3772,6 +4024,7 @@ function buildTunedFS(src,god){
     'uniform vec4 uShade1,uShade2,uShade3,uFluidP;\n'+
     'uniform vec4 uHeadXform,uLand1,uLand2,uLand3,uMorph1,uMorph2,uMorph3;\n'+
     'uniform vec4 uSkull1,uSkull2,uSkull3,uSkull4;\n'+
+    'uniform vec4 uMat1,uMat2;uniform vec3 uGateHit;uniform vec4 uSurf[${NB}];\n'.replaceAll('${NB}',NB)+
     'uniform vec4 uExt1,uExt2,uExt3;\n'+
     'uniform highp sampler3D uFxVol;uniform vec3 uFxMin,uFxSz;uniform vec4 uFxP1,uFxP2;\n'+
     'uniform vec4 uCon1,uCon2,uCon3;\n'+
@@ -4313,6 +4566,21 @@ float sdEll(vec3 q,vec3 c,vec3 r){
   return k0*(k0-1.0)/max(k1,1e-5);
 }
 float sSub(float dA,float dB,float k){return -smin(-dA,dB,k);}
+// One aperture definition for both the geometry and its lash shading. A full
+// blink closes both lids at the same seam, including wide/tilted genome eyes.
+float cranioBlink(float side){
+  // Odin's native left socket stays closed; an explicitly chosen human face can override it.
+  return uTheme==18&&uMorph1.x<0.5&&uMorph1.w<0.5&&side<0.0?1.0:clamp(uFace.x,0.0,1.0);
+}
+vec2 cranioLidBounds(float x,float radius,float side){
+  float ex=clamp(x,-1.35,1.35);
+  float blink=cranioBlink(side),happy=clamp(uFace.y,0.0,1.0),sad=clamp(uFace.z,0.0,1.0);
+  float top=radius*(0.40-0.38*ex*ex+0.05*ex-0.14*sad*(1.0-ex));
+  float bottom=radius*(-0.31+0.30*ex*ex-0.03*ex+0.16*happy*(1.0-0.6*ex*ex));
+  float seam=radius*(-0.05+0.10*ex*ex);
+  return vec2(mix(top,seam-0.0002,max(blink,happy*0.88)),
+              mix(bottom,seam+0.0002,max(blink,happy*0.57)));
+}
 // ── 8-Layer Parametric Osteological & Soft-Tissue Craniofacial Skull Architecture ──
 // skPart: 1.0 facial skin/skull, 2.0 3D recessed spherical eyeball, 3.0 3D sculpted lips,
 //         4.0 open oral cavity / curved dental arc, 5.0 carved nostril / ear canal cavity
@@ -4418,12 +4686,10 @@ float cranioHeadSDF(vec3 p,out float skPart){
   vec2 et=vec2(er.x*cc+er.y*sc,-er.x*sc+er.y*cc);
   float ew=rEye*0.92;
   float ex=clamp(et.x/ew,-1.35,1.35);
-  float blk=clamp(uFace.x,0.0,1.0),hap=clamp(uFace.y,0.0,1.0),sad=clamp(uFace.z,0.0,1.0);
-  float yTopO=rEye*(0.40-0.38*ex*ex+0.05*ex-0.14*sad*(1.0-ex));
-  float yBotO=rEye*(-0.31+0.30*ex*ex-0.03*ex+0.16*hap*(1.0-0.6*ex*ex));
-  float yMeet=rEye*(-0.05+0.10*ex*ex);
+  float blk=cranioBlink(q.x),hap=clamp(uFace.y,0.0,1.0),sad=clamp(uFace.z,0.0,1.0);
   float cl=max(blk,hap*0.88);
-  float yTop=mix(yTopO,yMeet,cl),yBot=mix(yBotO,yMeet-0.0005,cl*0.65);
+  vec2 lids=cranioLidBounds(ex,rEye,q.x);
+  float yTop=lids.x,yBot=lids.y;
   float lidShell=abs(length(er)-(rEye+0.0014))-0.0018;
   float openD=max(max(et.y-yTop,yBot-et.y),abs(et.x)-ew);
   float dLids=length(vec2(max(lidShell,0.0),max(-openD,0.0)))+min(max(lidShell,-openD),0.0)-0.0009;
@@ -4442,27 +4708,27 @@ float cranioHeadSDF(vec3 p,out float skPart){
   // Gentle philtrum groove between nose septum and Cupid's bow
   float dPhil=sdEll(q,vec3(0.0,mix(nBase.y,my+lt,0.48),0.125),vec3(0.0044,0.0070,0.0044));
   d=sSub(d,dPhil,0.0050);
-  vec3 mCorn=vec3(mw,my+0.0035*sm-0.0015*op,0.106);
+  vec3 mCorn=vec3(mw,my+0.0035*sm-0.0015*op,0.120);
   // Upper lip with Cupid's bow peaks + central tubercle
-  float dUpL=hornSeg(a,vec3(0.0058,my+lt*0.56+0.002*op,0.122),mCorn,lt*0.68,lt*0.30);
-  dUpL=smin(dUpL,sdEll(q,vec3(0.0,my+lt*0.28+0.002*op,0.125),vec3(0.0076,lt*0.54,0.0068)),0.0050);
+  float dUpL=hornSeg(a,vec3(0.0058,my+lt*0.56+0.002*op,0.128),mCorn,lt*0.68,lt*0.30);
+  dUpL=smin(dUpL,sdEll(q,vec3(0.0,my+lt*0.28+0.002*op,0.130),vec3(0.0076,lt*0.54,0.0068)),0.0050);
   // Lower lip pillow (slightly behind upper lip for natural overjet; drops smoothly when mouth opens!)
-  float dLoL=hornSeg(a,vec3(0.0,my-lt*0.64-0.014*op,0.120-0.004*op),mCorn,lt*0.76,lt*0.32);
+  float dLoL=hornSeg(a,vec3(0.0,my-lt*0.64-0.014*op,0.127-0.004*op),mCorn,lt*0.76,lt*0.32);
   float dLips=smin(dUpL,dLoL,0.0030);
   float dBeforeLip=d;
   d=smin(d,dLips,0.0080);
   if(dLips<dBeforeLip+0.0013)skPart=3.0;
   // Oral parting line or open mouth cavity + curved upper teeth!
   if(op>0.05){
-    float dCav=sdEll(q,vec3(0.0,my-0.006*op,0.114),vec3(mw*0.76,0.0128*op+0.0025,0.022));
+    float dCav=sdEll(q,vec3(0.0,my-0.006*op,0.129),vec3(mw*0.76,0.0128*op+0.0025,0.022));
     float dPreCav=d;
     d=sSub(d,dCav,0.003);
     if(d>dPreCav+0.0005)skPart=4.0;
-    float dTeeth=sdEll(q,vec3(0.0,my+0.0015,0.110),vec3(mw*0.66,0.0052,0.013));
+    float dTeeth=sdEll(q,vec3(0.0,my+0.0015,0.124),vec3(mw*0.66,0.0052,0.013));
     dTeeth=max(dTeeth,q.y-(my+0.0038));
     if(dTeeth<d&&op>0.12){d=dTeeth;skPart=4.0;}
   }else{
-    float dPart=hornSeg(a,vec3(0.0,my-0.0005,0.126),mCorn+vec3(0.0,0.0,0.003),0.0015,0.0010);
+    float dPart=hornSeg(a,vec3(0.0,my-0.0005,0.137),mCorn+vec3(0.0,0.0,0.003),0.0015,0.0010);
     d=sSub(d,dPart,0.0024);
   }
 
@@ -4680,7 +4946,7 @@ vec3 cranioShadeFace(vec3 hp,vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao,vec3 col,in
   vec3 v=-rd,h1=normalize(L1+v),h2=normalize(L2+v);
   float nl=dot(n,L1),nv=max(dot(n,v),0.0);
   float dim=clamp(uSkull4.w,-1.0,1.0),flen=clamp(uSkull1.y,-1.0,1.0);
-  float brwT=clamp(uSkull2.y+dim*0.42,-1.35,1.35),nLen=clamp(uSkull3.x+flen*0.22,-1.35,1.35);
+  float brwT=clamp(uSkull2.y+dim*0.38,-1.35,1.35),nLen=clamp(uSkull3.x+flen*0.20,-1.35,1.35);
   float eSpc=clamp(uSkull3.y,-1.0,1.0),eTlt=clamp(uSkull3.z-dim*0.14,-1.2,1.2);
   float age=clamp(uSkull4.y,0.0,1.0),brd=clamp(uSkull4.z,0.0,1.0);
   float eSc=clamp(uMorph1.y,0.55,1.65);
@@ -4719,7 +4985,8 @@ vec3 cranioShadeFace(vec3 hp,vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao,vec3 col,in
       float f1=sin(an*28.0+ir*14.0)*sin(an*11.0+1.7);
       float f2=sin(an*54.0-ir*22.0);
       // Concave iris dish refracts light strongest on the side OPPOSITE the key light!
-      vec2 lDir2=normalize(vec2(L1.x,L1.y)+vec2(1e-4));
+      vec3 headLight=(uInv[HEADB]*vec4(L1,0.0)).xyz;
+      vec2 lDir2=normalize(headLight.xy+vec2(1e-4));
       float refractGlow=smoothstep(-0.25,0.85,-dot(normalize(gz+vec2(1e-4)),lDir2))*smoothstep(pupR,irisR*0.82,ir);
       vec3 ib=uIris*(0.72+0.26*f1+0.10*f2);
       // Warm amber/gold collarette ring around pupil
@@ -4756,13 +5023,14 @@ vec3 cranioShadeFace(vec3 hp,vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao,vec3 col,in
     lc+=vec3(1.0,0.92,0.90)*pow(max(dot(n,h1),0.0),38.0)*0.26*uShade2.x*ao*gSh;
     // Dark crisp parting line between upper & lower lip
     float partLine=abs(hp.y-(my+0.0035*uFace.w*pow(hp.x/0.028,2.0)));
-    if(uFace2.x<0.06)lc*=mix(0.32,1.0,smoothstep(0.0012,0.0042,partLine));
-    return mix(col,lc,0.86);
+    if(uFace2.x<0.06)lc*=mix(0.58,1.0,smoothstep(0.0012,0.0042,partLine));
+    float edge=1.0-smoothstep(0.70,1.04,abs(hp.x)/(0.0320+0.0065*uSkull4.x));
+    return mix(col,lc,0.58*edge);
   }
 
   // 3. OPEN ORAL CAVITY & CURVED TEETH (gSkullPart == 4.0)
   if(gSkullPart>3.5&&gSkullPart<4.5){
-    bool isTeeth=hp.y>my-0.0035&&hp.z>0.105&&abs(hp.x)<0.022;
+    bool isTeeth=hp.y>my-0.0035&&hp.z>0.119&&abs(hp.x)<0.022;
     if(isTeeth){
       float gap=0.92+0.08*smoothstep(0.0,0.25,abs(fract(hp.x*165.0)-0.5));
       return vec3(0.93,0.90,0.84)*gap*(0.42+0.60*max(nl,0.0))*mix(0.55,1.0,ao);
@@ -4784,6 +5052,15 @@ vec3 cranioShadeFace(vec3 hp,vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao,vec3 col,in
   col*=mix(vec3(1.0),vec3(1.045,0.955,0.935),clamp(zMid*0.45+zNose*0.55,0.0,0.75));
   col*=mix(vec3(1.0),vec3(0.965,0.985,1.015),zLow*0.32*(0.4+0.6*max(0.0,dim)));
 
+  // Keep the existing theme identity when upgrading its head architecture.
+  if(uMorph1.x<0.5&&uMorph1.w<0.5&&hp.z>0.07){
+    if(uTheme==17){float mask=length(vec2(hp.x/.103,(hp.y-.457)/.098));
+      col=mix(vec3(.92,.73,.47)*(.45+.55*length(col)),col,smoothstep(.88,1.02,mask));}
+    if(uTheme==12&&hp.y>.524&&hp.y<.555&&abs(hp.x)<.046){
+      if(abs(hp.x)<.006&&abs(hp.y-.540)<.009)return vec3(.20,.11,.07);
+      if(abs(fract((hp.y-.524)*100.)-.5)<.25)return mix(col,vec3(.91,.90,.84),.85);}
+  }
+
   // Rosy cheek blush (uFace3.x)
   if(uFace3.x>0.01){
     vec2 cq=vec2((a.x-0.064)/0.028,(hp.y-0.436)/0.016);
@@ -4796,10 +5073,10 @@ vec3 cranioShadeFace(vec3 hp,vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao,vec3 col,in
   vec2 et=vec2(er.x*cc+er.y*sc,-er.x*sc+er.y*cc);
   float ew=rEye*0.92;
   float ex=clamp(et.x/ew,-1.3,1.3);
-  float blk=clamp(uFace.x,0.0,1.0),hap=clamp(uFace.y,0.0,1.0),sad=clamp(uFace.z,0.0,1.0);
+  float blk=cranioBlink(hp.x),hap=clamp(uFace.y,0.0,1.0),sad=clamp(uFace.z,0.0,1.0);
   float cl=max(blk,hap*0.88);
-  float yTop=mix(rEye*(0.40-0.38*ex*ex+0.05*ex-0.14*sad*(1.0-ex)),rEye*(-0.05+0.10*ex*ex),cl);
-  float yBot=mix(rEye*(-0.31+0.30*ex*ex-0.03*ex+0.16*hap*(1.0-0.6*ex*ex)),rEye*(-0.05+0.10*ex*ex),cl*0.65);
+  vec2 lids=cranioLidBounds(ex,rEye,hp.x);
+  float yTop=lids.x,yBot=lids.y;
   if(er.z>0.005&&abs(et.x)<ew*1.08){
     float dUL=abs(et.y-yTop),dLL=abs(et.y-yBot);
     float rDist=abs(length(er)-(rEye+0.0016));
@@ -4809,6 +5086,14 @@ vec3 cranioShadeFace(vec3 hp,vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao,vec3 col,in
       float lM=smoothstep(0.0018,0.0004,dLL)*smoothstep(ew*0.92,ew*0.60,abs(et.x))*0.38;
       col=mix(col,lashC,max(uM,lM));
     }
+  }
+
+  // Ra's kohl follows the new orbit instead of the old painted-eye coordinates.
+  if(uTheme==2&&uMorph1.x<0.5&&uMorph1.w<0.5&&hp.z>.08){
+    float outer=et.x/ew;
+    float wing=1.-smoothstep(.0012,.0024,abs(et.y-.003*(outer-1.)));
+    wing*=smoothstep(.80,1.02,outer)*(1.-smoothstep(1.60,1.95,outer));
+    col=mix(col,vec3(.025,.020,.027),wing*.90);
   }
 
   // 3D-Aligned Sculpted Eyebrows riding cleanly on the supraorbital brow ridge!
@@ -5764,8 +6049,168 @@ vec3 minionFace(vec3 hp,vec3 col,bool cyc){
   }
   return col;
 }
+// ── 5-Pillar Material Reality Shaders: Destructible Kintsugi Gate, Phase-Change Materials, Adaptive Wear & Weather ──
+vec3 hash33(vec3 p){
+  p=fract(p*vec3(0.1031,0.1030,0.0973));
+  p+=dot(p,p.yxz+33.33);
+  return fract((p.xxy+p.yxx)*p.zyx);
+}
+// 3D Voronoi fracture field: returns (edgeDist, cellHash, cellSeedY)
+vec3 gateVoronoi(vec3 x){
+  vec3 n=floor(x),f=fract(x);
+  float d1=8.0,d2=8.0;vec3 bestId=n;
+  for(int k=-1;k<=1;k++)for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+    vec3 g=vec3(float(i),float(j),float(k));
+    vec3 o=hash33(n+g);
+    vec3 r=g+o-f;
+    float d=dot(r,r);
+    if(d<d1){d2=d1;d1=d;bestId=n+g;}else if(d<d2){d2=d;}
+  }
+  return vec3(sqrt(d2)-sqrt(d1),hash33(bestId).x,hash33(bestId).y);
+}
+float gateFrac(vec3 p,out float gm){
+  float dmg=uMat2.z;
+  if(dmg<0.005)return gate(p,gm);
+  vec3 gq=p-uGate.xyz;
+  // Tight bounds check expanded slightly for levitating shattered blocks
+  vec3 bq=max(abs(gq-vec3(0.0,0.22,0.0))-vec3(0.95,1.02,0.45),0.0);
+  if(length(bq)>0.04){gm=1.0;return length(bq);}
+  vec3 vor=gateVoronoi(gq*5.4);
+  float edge=vor.x,cid=vor.y;
+  // Directional blast outward + gentle mystical levitation rise from impact uGateHit!
+  vec3 dir=gq-uGateHit;float dist=length(dir)+0.06;
+  float blast=smoothstep(1.35,0.05,dist)*dmg;
+  vec3 rndDir=normalize(hash33(vec3(cid*37.0,vor.z*53.0,1.7))-0.5+vec3(0.0,0.45,0.0));
+  vec3 shift=(normalize(dir+vec3(0.0,0.02,0.0))*0.24+rndDir*0.16)*blast;
+  shift.y+=0.08*blast*sin(uTime*2.8+cid*18.0);
+  float d=gate(p-shift,gm);
+  // Carve crisp Voronoi fracture gaps between exploding stone/timber blocks!
+  float gap=0.055*blast;
+  if(gap>0.002)d=max(d,gap-edge*0.18);
+  return d*0.72;
+}
+vec3 shadeGateMaterial(vec3 p,vec3 n,vec3 rd,vec3 L1,vec3 L2,vec3 col){
+  vec3 gq=p-uGate.xyz,v=-rd,h1=normalize(L1+v);
+  float dmg=uMat2.z,kin=max(uMat2.w,smoothstep(0.02,0.25,dmg));
+  int wx=int(uMat1.w+0.5);float wAmt=uMat2.x;
+  // 1. Golden Kintsugi Seams & Impact Scorch along Voronoi fracture planes!
+  if(kin>0.01||dmg>0.005){
+    vec3 vor=gateVoronoi(gq*5.4);
+    float edge=vor.x;
+    float hitD=length(gq-uGateHit);
+    float zone=smoothstep(1.35,0.18,hitD);
+    // Scorch halo around blast impact
+    col*=1.0-0.55*smoothstep(0.65,0.05,hitD)*max(dmg,kin*0.55);
+    // Luminous molten-gold Kintsugi lacquer filling fracture cracks -> cools into lustrous gold!
+    float seam=smoothstep(0.075+0.04*dmg,0.012,edge)*zone*kin;
+    if(seam>0.01){
+      float hot=smoothstep(0.05,0.75,dmg+kin*0.45);
+      vec3 gold=vec3(1.18,0.86,0.24)*(0.45+0.95*max(dot(n,L1),0.0))+vec3(1.4,1.2,0.7)*pow(max(dot(n,h1),0.0),42.0)*0.85;
+      vec3 molten=vec3(2.45,1.45,0.22)*(0.9+0.25*sin(uTime*6.0+vor.y*25.0));
+      col=mix(col,mix(gold,molten,hot),seam);
+    }
+  }
+  // 2. Micro-Climate Weather Accumulation on Shrine Gate (Wet Rain Sheen / Roof Snow Cap)!
+  if(wx==1&&wAmt>0.05){
+    float wet=clamp(wAmt*0.75,0.0,1.0);
+    col*=1.0-0.22*wet;
+    col+=vec3(0.95,0.98,1.05)*pow(max(dot(n,h1),0.0),72.0)*0.55*wet+sky(reflect(rd,n))*pow(1.0-max(dot(n,v),0.0),3.5)*0.32*wet;
+  }else if(wx==2&&wAmt>0.05){
+    float sn=smoothstep(0.32,0.78,n.y)*clamp(wAmt*0.95,0.0,1.0);
+    float spk=pow(max(0.0,sin(gq.x*160.0)*sin(gq.z*160.0)),8.0)*0.35;
+    vec3 snowCol=vec3(0.92,0.96,1.02)*(0.48+0.62*max(dot(n,L1),0.0))+vec3(0.8,0.9,1.0)*spk;
+    col=mix(col,snowCol,sn*0.88);
+  }
+  return col;
+}
+float phaseZoneMask(int bb,vec3 p){
+  int z=int(uMat1.z+0.5);
+  if(z==0)return 1.0;
+  if(z==1)return (bb==${BI.handL}||bb==${BI.handR})?1.0:((bb==${BI.farmL}||bb==${BI.farmR})?0.78:((bb==${BI.uarmL}||bb==${BI.uarmR})?0.40:0.0));
+  if(z==2)return (bb==${BI.footL}||bb==${BI.footR}||bb==${BI.shinL}||bb==${BI.shinR})?1.0:((bb==${BI.thighL}||bb==${BI.thighR})?0.65:0.0);
+  if(z==3)return bb==${BI.head}?1.0:(bb==${BI.neck}?0.55:0.0);
+  float wY=mix(FLOORY-0.05,0.68,clamp(uMat1.y,0.0,1.0));
+  return smoothstep(wY+0.12,wY-0.12,p.y);
+}
+vec3 applyPhaseSurface(vec3 col,vec3 p,vec3 lq,vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao,int bb){
+  int ph=int(uMat1.x+0.5);float amt=clamp(uMat1.y,0.0,1.0);
+  if(ph<=0||amt<0.01)return col;
+  float zm=phaseZoneMask(bb,p)*amt;
+  if(zm<0.01)return col;
+  vec3 v=-rd,h1=normalize(L1+v);float nl=max(dot(n,L1),0.0),nv=max(dot(n,v),0.0),fr=pow(1.0-nv,3.2);
+  if(ph==1){ // 1 · LIQUID MELT: glossy dripping liquid mercury/water tension sheen + sliding ripples!
+    float rip=0.5+0.5*sin(p.y*75.0+uTime*7.5+sin(p.x*35.0)*2.0);
+    vec3 liq=col*(0.78+0.25*rip)+sky(reflect(rd,n))*(0.35+0.55*fr)+vec3(1.0,0.98,1.0)*pow(max(dot(n,h1),0.0),96.0)*1.15*ao;
+    return mix(col,liq,zm*0.85);
+  }
+  if(ph==2){ // 2 · VAPOR / STEAM BOIL: iridescent boiling translucent mist + evaporating white-cyan edge!
+    float boil=fxFbm3(p*9.5-vec3(0.0,uTime*2.8,0.0));
+    vec3 steam=mix(vec3(0.72,0.82,0.92),vec3(1.15,1.22,1.30),boil)*(0.45+0.65*nl)+vec3(0.65,0.88,1.15)*fr*1.15;
+    return mix(col,steam,clamp(zm*(0.45+0.65*fr+0.35*boil),0.0,0.95));
+  }
+  if(ph==3){ // 3 · CRYSTALLINE ICE FREEZE: faceted Voronoi glacial refraction + frost-blue subsurface + razor specular!
+    vec3 vor=gateVoronoi(p*18.0);
+    vec3 fn=normalize(n+(hash33(floor(p*18.0))-0.5)*0.42*zm);
+    float fnl=max(dot(fn,L1),0.0),fsp=pow(max(dot(fn,h1),0.0),110.0);
+    vec3 iceDeep=vec3(0.14,0.44,0.78),iceHi=vec3(0.76,0.94,1.08);
+    vec3 ice=mix(iceDeep,iceHi,0.35+0.65*fnl)*mix(0.6,1.0,ao);
+    ice+=vec3(0.55,0.92,1.25)*smoothstep(0.16,0.0,vor.x)*0.65; // bright internal ice fracture planes!
+    ice+=vec3(1.35,1.45,1.60)*fsp*1.25+vec3(0.65,0.90,1.25)*fr*0.95;
+    return mix(col,ice,zm*0.92);
+  }
+  // 4 · IONIZED PLASMA PHASE: glowing high-voltage internal plasma veins + electric violet-cyan corona!
+  vec3 vor=gateVoronoi(p*13.0+vec3(0.0,-uTime*1.8,0.0));
+  float vein=smoothstep(0.18,0.015,vor.x);
+  vec3 core=mix(vec3(0.10,0.05,0.32),vec3(0.32,0.85,1.65),fr)+vec3(1.15,1.95,2.55)*vein*(0.75+0.35*sin(uTime*9.0+p.y*16.0));
+  core+=vec3(0.85,0.42,1.85)*fr*1.15;
+  return mix(col,core,zm*0.92);
+}
+vec3 applySurfWear(vec3 col,vec3 p,vec3 lq,vec3 n,vec3 rd,vec3 L1,float ao,int bb){
+  float wGain=uMat2.y;
+  if(wGain<0.01)return col;
+  vec4 st=uSurf[bb]*clamp(wGain,0.0,1.5);
+  float wet=clamp(st.x,0.0,1.0),scr=clamp(st.y,0.0,1.0),frs=clamp(st.z,0.0,1.0),exr=clamp(st.w,0.0,1.0);
+  if(wet+scr+frs+exr<0.015)return col;
+  vec3 v=-rd,h1=normalize(L1+v);float nl=max(dot(n,L1),0.0),nv=max(dot(n,v),0.0),fr=pow(1.0-nv,3.5);
+  // 1. Wetness: darker saturated wet skin + crisp wet clearcoat + animated sliding raindrop rivulets!
+  if(wet>0.02){
+    float rivX=fract(lq.x*34.0+sin(lq.y*14.0)*0.25)-0.5;
+    float rivDrop=smoothstep(0.14,0.0,abs(rivX))*smoothstep(0.55,0.95,sin(lq.y*48.0+uTime*6.2+floor(lq.x*34.0)*3.7));
+    col*=1.0-0.22*wet;
+    col+=vec3(1.0,0.99,1.04)*pow(max(dot(n,h1),0.0),92.0)*(0.52+0.95*rivDrop)*wet*ao;
+    col+=sky(reflect(rd,n))*fr*0.28*wet;
+  }
+  // 2. Scorch / Soot & Glowing Magma Cracks in Crevices!
+  if(scr>0.02){
+    float soot=smoothstep(0.95,0.35,ao)*0.55+0.45*fxN3(lq*22.0);
+    col=mix(col,col*vec3(0.24,0.20,0.18),scr*soot*0.72);
+    float mag=smoothstep(0.58,0.18,ao)*smoothstep(0.25,0.85,scr)*(0.6+0.4*sin(uTime*4.5+lq.y*18.0));
+    col+=vec3(2.15,0.52,0.05)*mag*0.75;
+  }
+  // 3. Frost Rime & Sparkling Accumulated Snow on upward-facing hair, shoulders & arms!
+  if(frs>0.02){
+    float snowCap=smoothstep(0.30,0.76,n.y)*frs;
+    float rime=fr*frs*0.55;
+    float glit=pow(max(0.0,sin(lq.x*190.0)*sin(lq.y*190.0)*sin(lq.z*190.0)),6.0)*0.45;
+    vec3 snowC=vec3(0.90,0.95,1.02)*(0.45+0.62*nl)+vec3(0.85,0.95,1.15)*glit;
+    col=mix(col,snowC,clamp(snowCap*0.82+rime*0.35,0.0,0.88));
+  }
+  // 4. Kinetic Exertion Flush & Glistening Sweat Sheen!
+  if(exr>0.04){
+    col=mix(col,col*vec3(1.10,0.90,0.86),exr*0.42);
+    float beads=smoothstep(0.72,0.95,fxN3(lq*85.0));
+    col+=vec3(1.0,0.96,0.94)*pow(max(dot(n,h1),0.0),76.0)*(0.26+0.55*beads)*exr*ao;
+  }
+  return col;
+}
 void main(){
   vec2 uv=(gl_FragCoord.xy-0.5*R)/(0.5*R.y);
+  // Desert Heat Haze Volumetric Mirage Shimmer (effWeather == 4)
+  if(int(uMat1.w+0.5)==4&&uMat2.x>0.05){
+    float hz=uMat2.x*0.0042*smoothstep(0.85,-0.55,uv.y);
+    uv.x+=sin(uv.y*34.0-uTime*7.5+sin(uv.x*14.0))*hz;
+    uv.y+=cos(uv.x*26.0-uTime*6.2)*hz*0.5;
+  }
   float yaw=uCam.x,el=uCam.y;vec3 ta=uCamTgt;
   vec3 ro=ta+vec3(sin(yaw)*cos(el),sin(el),cos(yaw)*cos(el))*uCam.z;
   vec3 fw=normalize(ta-ro),rt=normalize(cross(fw,vec3(0,1,0))),up=cross(rt,fw);
@@ -5773,14 +6218,15 @@ void main(){
   vec3 L1=normalize(uL1),L2=normalize(uL2);
   float tG=1e9,gm=1.0;int gSteps=0;
   if(uGate.w>0.5){float t=max(0.08,uCam.z-2.5),tMaxG=max(5.0,uCam.z+2.0);
-    for(int i=0;i<90;i++){vec3 p=ro+rd*t;float m;float d=gate(p,m);if(d<0.0008){tG=t;gm=m;gSteps=i+1;break;}t+=d;if(t>tMaxG){gSteps=i+1;break;}}}
+    for(int i=0;i<90;i++){vec3 p=ro+rd*t;float m;float d=gateFrac(p,m);if(d<0.0008){tG=t;gm=m;gSteps=i+1;break;}t+=d;if(t>tMaxG){gSteps=i+1;break;}}}
   vec3 safeRd=vec3(abs(rd.x)<1e-6?1e-6:rd.x,abs(rd.y)<1e-6?1e-6:rd.y,abs(rd.z)<1e-6?1e-6:rd.z);
   vec3 t1=(uBMin-ro)/safeRd,t2=(uBMax-ro)/safeRd,tmn=min(t1,t2),tmx=max(t1,t2);
   float tn=max(max(tmn.x,tmn.y),max(tmn.z,0.1)),tf=min(min(min(tmx.x,tmx.y),tmx.z),tG);if(uOnly>0.5)tf=-1.0;
   float tHit=1e9,mat=0.0;int bSteps=0;
+  float hitEps=cranioActive()?0.00025:0.0009;
   if(tn<tf){float t=tn;
     for(int i=0;i<170;i++){vec3 p=ro+rd*t;float m;float d=body(p,m);
-      if(d<0.0009){tHit=t;mat=m;bSteps=i+1;break;}t+=max(d*0.82,0.0018);if(t>tf){bSteps=i+1;break;}}}
+      if(d<hitEps){tHit=t;mat=m;bSteps=i+1;break;}t+=max(d*0.82,hitEps*2.0);if(t>tf){bSteps=i+1;break;}}}
   if(uDebug==4){
     float cost=float(bSteps+gSteps)/170.0;
     vec3 hc=heatMap(cost);float ha=(bSteps+gSteps)>0?0.92:0.0;
@@ -6009,20 +6455,24 @@ void main(){
               if(sm>0.25&&hp.x>0.007&&hp.x<0.015&&hp.y<yy&&hp.y>yy-0.010+abs(hp.x-0.011)*1.6)col=vec3(1.0);}}
         }
       }
+      // Adaptive per-bone surface wear (wetness rivulets, soot/magma, snow/frost, sweat) + Phase-Change Material Transform!
+      col=applySurfWear(col,p,lq,n,rd,L1,ao,bb);
+      col=applyPhaseSurface(col,p,lq,n,rd,L1,L2,ao,bb);
     }
     col+=fxSurfaceLight(p,n,v)+conSurfaceLight(p,n,v);
     a=1.0;
   }else if(tG<1e8){
     vec3 p=ro+rd*tG;vec2 e=vec2(0.0015,0.0);float mm;
-    vec3 n=normalize(vec3(gate(p+e.xyy,mm)-gate(p-e.xyy,mm),gate(p+e.yxy,mm)-gate(p-e.yxy,mm),gate(p+e.yyx,mm)-gate(p-e.yyx,mm)));
+    vec3 n=normalize(vec3(gateFrac(p+e.xyy,mm)-gateFrac(p-e.xyy,mm),gateFrac(p+e.yxy,mm)-gateFrac(p-e.yxy,mm),gateFrac(p+e.yyx,mm)-gateFrac(p-e.yyx,mm)));
     if(uDebug==1){O=vec4(n*0.5+0.5,1.0);return;}
     if(uDebug==6){float z=1.0-clamp((tG-(uCam.z-1.2))/2.4,0.0,1.0);O=vec4(vec3(z),1.0);return;}
     if(uDebug==5){O=vec4((gm>1.5?vec3(0.30,0.34,0.42):vec3(0.86,0.22,0.26))*(0.65+0.35*max(dot(n,L1),0.0)),1.0);return;}
-    if(uDebug==2){float occ=0.0,sc=1.0;for(int k=1;k<=4;k++){float hh=0.016*float(k);occ+=(hh-gate(p+n*hh,mm))*sc;sc*=0.72;}O=vec4(vec3(clamp(1.0-occ*uShade1.z,0.2,1.0)),1.0);return;}
+    if(uDebug==2){float occ=0.0,sc=1.0;for(int k=1;k<=4;k++){float hh=0.016*float(k);occ+=(hh-gateFrac(p+n*hh,mm))*sc;sc*=0.72;}O=vec4(vec3(clamp(1.0-occ*uShade1.z,0.2,1.0)),1.0);return;}
     vec3 v=-rd,h1=normalize(L1+v);float nl=max(dot(n,L1),0.0);
     vec3 base=custOni?(gm>1.5?uGateTrim:uGateBase):(gm>1.5?vec3(0.06,0.05,0.07):vec3(0.80,0.17,0.08));
     if(uTheme!=0)col=gateGodCol(p-uGate.xyz,n,rd,gm,L1,L2);
     else col=base*(0.28+0.80*nl)+vec3(1.0,0.9,0.85)*pow(max(dot(n,h1),0.0),40.0)*(gm>1.5?0.35:0.55)*uShade2.x+vec3(0.6,0.4,0.9)*pow(1.0-max(dot(n,v),0.0),3.0)*0.25*uShade2.y;
+    col=shadeGateMaterial(p,n,rd,L1,L2,col);
     col+=(fxSurfaceLight(p,n,v)+conSurfaceLight(p,n,v))*0.85;
     a=1.0;tHit=tG;
   }
@@ -6040,7 +6490,22 @@ void main(){
     if(tg>0.0&&tg<tHit){vec3 gp=ro+rd*tg;vec2 d=(gp.xz-uShadow.xy)/vec2(uShadow.z,uShadow.z*0.75);
       float sh=uShadow.w*exp(-dot(d,d)*2.2);
       if(uOnly>0.5)sh=0.0;if(uGate.w>0.5){vec2 pq=vec2(abs(gp.x-uGate.x)-${POSTX.toFixed(3)},gp.z-uGate.z);sh=max(sh,0.55*exp(-dot(pq,pq)*600.0));}
-      if(a<0.5){col=vec3(0.04,0.02,0.07);a=sh*0.55;}}}
+      if(a<0.5){
+        col=vec3(0.04,0.02,0.07);a=sh*0.55;
+        // Expanding floor raindrop puddle ripples during Monsoon Rain or Liquid Melt!
+        if((int(uMat1.w+0.5)==1&&uMat2.x>0.05)||(int(uMat1.x+0.5)==1&&uMat1.y>0.25)){
+          float pud=exp(-dot(gp.xz-uShadow.xy,gp.xz-uShadow.xy)*4.2);
+          float rip=0.0;
+          for(int r=0;r<3;r++){
+            float tR=fract(uTime*1.35+float(r)*0.333);
+            vec2 cR=uShadow.xy+vec2(sin(float(r)*5.1+floor(uTime*1.35+float(r)*0.333)*2.3),cos(float(r)*4.7+floor(uTime*1.35+float(r)*0.333)*3.1))*0.24;
+            float rdR=length(gp.xz-cR);
+            rip+=smoothstep(0.016,0.0,abs(rdR-tR*0.26))*(1.0-tR);
+          }
+          col=mix(col,vec3(0.62,0.84,1.05),clamp(rip*pud*0.85,0.0,0.9));
+          a=max(a,clamp(rip*pud*0.52,0.0,0.65));
+        }
+      }}}
   float glow=0.0;if(uFluid>0.5){float t0=tn,t1=min(tf,tHit);if(t0<t1){float st=(t1-t0)/40.0;
       for(int i=0;i<40;i++){glow+=glowAt(ro+rd*(t0+st*(float(i)+0.5)))*st;}}}
   glow*=uShade3.y;
@@ -6134,11 +6599,15 @@ void main(){
 }`;
   return s.slice(0,mainIdx)+tunedMain;
 }
-// Codex physical finish: one post-build shader layer, isolated from simulation and effect passes.
-// Keep the stock and Gemini-only paths intact; a uniform enables the finish for every existing form.
+// Physical finish: one post-build shader layer, isolated from simulation and effect passes.
+// Keep the stock and enhanced-sculpt paths intact; a uniform enables the finish for every existing form.
 function buildPhysicalFS(src){
   const put=(a,b)=>{if(!src.includes(a))throw new Error('physical shader patch miss: '+a.slice(0,64));src=src.replace(a,b);};
   put('uniform int uTheme;', 'uniform float uPhysical;uniform vec4 uContact[2];\nuniform int uTheme;');
+  // Wrapped skin still receives light past the diffuse terminator. Ease the
+  // shadow there so the shadow early-out cannot draw a hard patch on the chin.
+  put('gSh=godShadow(p,n,L1);',
+    'gSh=mix(1.0,godShadow(p,n,L1),uPhysical>.5?smoothstep(-.25,.10,nl):1.0);');
   put('vec3 godSkin(vec3 n,vec3 rd,vec3 L1,vec3 L2,float ao,float hy){', `
 // GGX microfacet specular with Schlick Fresnel and Smith masking. Soft tissue scattering below
 // is an inexpensive wrapped-light approximation, not a claim of volumetric path tracing.
@@ -6233,7 +6702,12 @@ float headDetailWeight(){return uPhysical*uHeadDetail*(1.-smoothstep(.12,.65,uMo
 // Smooth, compact relief modifies the raymarched surface itself: its silhouette, normals and shadows.
 // It is a continuous facial surface, not an independent mesh or a new simulated particle topology.
 float sculptHeadSurface(vec3 p,float ds,float gr){
-  float amount=headDetailWeight();if(amount<.001)return ds;
+  // The parametric skull already owns sockets, eyelids, nose and lips. Fade the
+  // legacy relief out as that surface takes over; stacking both displaces the
+  // eyeballs and leaves duplicate eyelid rings and pinched mouth corners.
+  float amount=headDetailWeight();
+  if(cranioActive())amount*=1.-smoothstep(0.,.75,uSkull1.x);
+  if(amount<.001)return ds;
   vec3 q=headLocal(p),a=vec3(abs(q.x),q.y,q.z);float sc=uHeadXform.w*uDS;
   if(a.x>.29||q.y<.265||q.y>.80||q.z<-.10||q.z>.29||abs(ds)>.07*sc)return ds;
   float relief=0.,front=smoothstep(.055,.115,q.z);
@@ -6458,13 +6932,14 @@ void main(){
   float zc=dot(d,fw);
   if(zc<0.12){gl_Position=vec4(2.0,2.0,2.0,1.0);return;}
   float xc=dot(d,rt),yc=dot(d,up);
-  // Screen-space velocity streak for glowing embers (1) & electric sparks (3), gentle elongation for tumbling leaves (5)
+  // Screen-space velocity streak for rain (9), glowing embers (1) & electric sparks (3), elongation for leaves (5) & sakura (10)
   vec2 sv=vec2(dot(aVel,rt),dot(aVel,up));
-  float sp=length(sv),str=(aMeta.w==1.0||aMeta.w==3.0)?clamp(sp*1.6,1.0,4.2):(aMeta.w==5.0?1.65:1.0);
+  float sp=length(sv),str=(aMeta.w>8.5&&aMeta.w<9.5)?clamp(sp*2.6,2.8,8.5):((aMeta.w==1.0||aMeta.w==3.0)?clamp(sp*1.6,1.0,4.2):((aMeta.w==5.0||aMeta.w==10.0)?1.55:1.0));
   vec2 dir=sp>0.02?sv/sp:vec2(0.0,1.0);
   vec2 perp=vec2(-dir.y,dir.x);
   float sz=aMeta.z*(aMeta.w==2.0?1.15:1.0);
-  vec2 off=(dir*(q.y*str)+perp*q.x)*sz;
+  float wScale=(aMeta.w>8.5&&aMeta.w<9.5)?0.42:1.0;
+  vec2 off=(dir*(q.y*str)+perp*(q.x*wScale))*sz;
   float asp=R.y/max(1.0,R.x);
   vec2 ndc=vec2((xc+off.x)/zc*F*asp,(yc+off.y)/zc*F);
   float zn=0.1,zf=16.0;
@@ -6547,8 +7022,26 @@ void main(){
       col=rock+vec3(2.35,0.62,0.06)*crk*tp*1.25+vec3(1.85,0.45,0.04)*smoothstep(0.65,1.0,rNorm)*tp*0.55;
     }else if(kd<7.5){ // Shattered Crystal Tesseract shimmering faceted prism shard!
       col=mix(vec3(0.42,0.28,0.95),vec3(0.35,0.95,1.25),0.5+0.5*n.x)*(0.35+0.85*nl)+vec3(1.4)*sp*1.2;
-    }else{ // Shattered Plasma Singularity glowing golden-cyan containment fragment!
+    }else if(kd<8.5){ // Shattered Plasma Singularity glowing golden-cyan containment fragment!
       col=vec3(0.95,0.75,0.32)*(0.30+0.85*nl)+vec3(0.35,1.45,2.25)*tp*0.85+vec3(1.0)*sp;
+    }else if(kd<9.5){ // Glistening 3D Raindrop Streak / Splash Crown!
+      float strk=smoothstep(1.0,0.0,abs(vUV.x))*smoothstep(1.0,0.15,abs(vUV.y));
+      col=vec3(0.76,0.90,1.15)*(0.85+0.45*strk);
+      alpha=strk*0.68*lf;
+      O=vec4(col*alpha,alpha*0.72);
+      return;
+    }else if(kd<10.5){ // Fluttering Notched Sakura / Cherry Blossom Petal!
+      float notch=smoothstep(0.0,0.28,abs(vUV.x))*smoothstep(0.45,0.95,vUV.y);
+      float pet=1.0-smoothstep(0.35,0.76,abs(vUV.x)*1.30+vUV.y*vUV.y*0.88+notch*0.24);
+      if(pet<0.02)discard;
+      col=mix(vec3(1.0,0.76,0.86),vec3(1.0,0.94,0.96),0.45+0.45*vUV.y);
+      alpha=pet*0.92*lf;
+      O=vec4(col*alpha,alpha);
+      return;
+    }else{ // 11 · Shattered Architectural Shrine Gate Stone/Timber Chunk with Glowing Golden Kintsugi Rim!
+      vec3 stone=mix(vec3(0.46,0.18,0.12),vec3(0.68,0.58,0.48),0.45)*(0.35+0.82*nl);
+      float kRim=smoothstep(0.58,0.96,rNorm);
+      col=mix(stone,vec3(2.25,1.52,0.28),kRim*0.75)+vec3(1.0,0.9,0.6)*sp*0.65;
     }
     col=col/(1.0+col*uTone);
     float aD=smoothstep(polyR,polyR-0.08,rr)*min(1.0,tp*3.5);
@@ -6578,7 +7071,7 @@ function uploadPrims(){const PA=new Float32Array(NP*4),PB=new Float32Array(NP*4)
   PRIMS.forEach((P,i)=>{PA.set([P.a[0],P.a[1],P.a[2],P.r1],i*4);PB.set([P.b[0],P.b[1],P.b[2],P.r2],i*4);PI.set([P.t,P.bone,P.k,P.m],i*4);});
   gl.uniform4fv(U('uPA'),PA);gl.uniform4fv(U('uPB'),PB);gl.uniform4fv(U('uPI'),PI);}
 uploadPrims();PROG[0].body='oni';PROG[0].morphRev=morphRev;
-const SHADER_KEYS=['fluidIso','fluidScale','fluidBlend','skinBlend','pumpGain','aoStrength','specGain','fresnelGain','sssGain','envGain','glitterGain','glowGain','toneMap','keyAz','keyEl','fillAz','fillEl','fillGain','camYaw','camEl','camDist','camFocal','camTx','camTy','camTz','debugMode','fxMode','fxEmitter','fxIntensity','fxBuoyancy','fxVorticity','fxSmoke','fxTurbulence','fxWindX','fxParticles','fxLight','fxConstruct','fxConstructRate','fxConstructScale','fSkullArch','skSexDim','skAge','skBeard','skFaceLen','skJaw','skChin','skCheek','skBrow','skNoseBridge','skNoseWidth','skNoseLen','skEyeSpace','skEyeTilt','skLipFull','skMouthW'];
+const SHADER_KEYS=['fluidIso','fluidScale','fluidBlend','skinBlend','pumpGain','aoStrength','specGain','fresnelGain','sssGain','envGain','glitterGain','glowGain','toneMap','keyAz','keyEl','fillAz','fillEl','fillGain','camYaw','camEl','camDist','camFocal','camTx','camTy','camTz','debugMode','fxMode','fxEmitter','fxIntensity','fxBuoyancy','fxVorticity','fxSmoke','fxTurbulence','fxWindX','fxParticles','fxLight','fxConstruct','fxConstructRate','fxConstructScale','fSkullArch','skSexDim','skAge','skBeard','skFaceLen','skJaw','skChin','skCheek','skBrow','skNoseBridge','skNoseWidth','skNoseLen','skEyeSpace','skEyeTilt','skLipFull','skMouthW','matPhase','matPhaseAmt','matPhaseZone','matWeather','matWeatherAmt','matCoupling','matWear','matGateFracture'];
 function isThemeCustomized(k){const T=THEMES[k],D=THEMES_DEF[k];if(!T||!D)return false;
   for(const c of THEME_COLS)for(let j=0;j<3;j++)if(Math.abs(T[c][j]-D[c][j])>1e-5)return true;return false;}
 function needsTuned(){
@@ -6683,8 +7176,8 @@ function draw(gateOnly){
       {const w=bonePt(b,(T.id>=15||CFG.fPhysical)?themeBindPt(b,q):q);D.push(w[0]+LAG[BI[b]*3],w[1]+LAG[BI[b]*3+1],w[2]+LAG[BI[b]*3+2]);}
     gl.uniform3fv(U('uDrs'),D);}
   if(tuned){
-    const conKind=conEffectiveKind();
-    const fxOn=((CFG.fxMode>0||conKind>0)&&!drawOnly)?1:0;
+    const conKind=conEffectiveKind(),matOn=isMatRealityActive();
+    const fxOn=((CFG.fxMode>0||conKind>0||matOn)&&!drawOnly)?1:0;
     if(fxOn){
       gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_3D,fxTex);
       if(fxDirty){gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,0,FX_NX,FX_NY,FX_NZ,gl.RGBA,gl.UNSIGNED_BYTE,fxPack);fxDirty=false;}
@@ -6711,8 +7204,13 @@ function draw(gateOnly){
     gl.uniform4f(U('uSkull2'),CFG.skCheek,CFG.skBrow,CFG.skNoseBridge,CFG.skNoseWidth);
     gl.uniform4f(U('uSkull3'),CFG.skNoseLen,CFG.skEyeSpace,CFG.skEyeTilt,CFG.skLipFull);
     gl.uniform4f(U('uSkull4'),CFG.skMouthW,CFG.skAge,CFG.skBeard,CFG.skSexDim);
+    const gDmg=Math.max(GATE_FX.dmg,CFG.matGateFracture);
+    gl.uniform4f(U('uMat1'),CFG.matPhase,CFG.matPhaseAmt,CFG.matPhaseZone,effWeather());
+    gl.uniform4f(U('uMat2'),CFG.matWeatherAmt,matWearEff(),gDmg,Math.max(GATE_FX.kintsugi,CFG.matGateFracture>0.01?0.9:0));
+    gl.uniform3fv(U('uGateHit'),GATE_FX.hitPos);
+    gl.uniform4fv(U('uSurf'),SURF_STATE);
     gl.uniform4fv(U('uExt1'),EXT1);gl.uniform4fv(U('uExt2'),EXT2);gl.uniform4fv(U('uExt3'),EXT3);
-    const fxStyle=fxEffectiveStyle()||(conKind===1?3:(conKind===2||conKind===5?1:(conKind===4?16:5)));
+    const fxStyle=fxEffectiveStyle()||(conKind===1?3:(conKind===2||conKind===5?1:(conKind===4?16:(CFG.matPhase===3||effWeather()===2?6:(CFG.matPhase===4?3:(CFG.matPhase===2?13:(effWeather()===4?12:5)))))));
     gl.uniform4f(U('uFxP1'),fxStyle,CFG.fxSmoke,CFG.fxLight,fxOn);
     gl.uniform4f(U('uFxP2'),CFG.fxIntensity,CFG.fxParticles,CFG.fxWindX,CFG.fxTurbulence);
     gl.uniform4f(U('uCon1'),CON.pos[0],CON.pos[1],CON.pos[2],CON.r);
@@ -6723,7 +7221,7 @@ function draw(gateOnly){
   gl.uniform4f(U('uGate'),SCENE.x,SCENE.y,SCENE.z,SCENE.draw?1:0);gl.uniform1f(U('uOnly'),drawOnly?1:0);
   gl.uniform2f(U('R'),cv.width,cv.height);gl.uniform1f(U('uTime'),simT);
   gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);
-  const drawParts=(tuned&&(CFG.fxMode>0||CFG.fxConstruct>0)&&CFG.fxParticles>0.01&&fxActiveParts>0&&!drawOnly&&CFG.debugMode===0);
+  const drawParts=(tuned&&(CFG.fxMode>0||CFG.fxConstruct>0||isMatRealityActive())&&CFG.fxParticles>0.01&&fxActiveParts>0&&!drawOnly&&CFG.debugMode===0);
   if(drawParts){
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.ALWAYS);gl.depthMask(true);
     gl.clearDepth(1.0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -7031,7 +7529,9 @@ resetSim();
 function burst(speed){const c=bonePt('chest',[0,0.08,0.02]);
   for(let i=0;i<N;i++){let dx=px[i]-c[0],dy=py[i]-c[1],dz=pz[i]-c[2];const L=Math.hypot(dx,dy,dz)+1e-4,k=speed*(0.55+0.9*SPARK[i]);
     vx[i]+=dx/L*k;vy[i]+=dy/L*k*0.8+0.35*speed;vz[i]+=dz/L*k;}
-  fxShockBurst(c[0],c[1],c[2],1.45);}
+  fxShockBurst(c[0],c[1],c[2],1.45);
+  if(matWearEff()>0.01)for(let b=0;b<NB;b++)SURF_STATE[b*4+1]=Math.min(1,SURF_STATE[b*4+1]+0.32);
+  if(fxHasGate()&&(CFG.fxMode>0||CFG.matGateFracture>0.01||matCouplingEff()>0.1))shatterGate(0.62,0,0.42,0);}
 function poke(s){s=s||1;WOB.v-=3.4*s;const c=bonePt('chest',[0,0.10,0]);
   for(let i=0;i<N;i++){if(SE[i]<0.5)continue;const dx=px[i]-c[0],dy=py[i]-c[1],dz=pz[i]-c[2],d=Math.hypot(dx,dy,dz)+1e-3,k=0.5*s/d;vx[i]+=dx*k;vy[i]+=dy*k;vz[i]+=dz*k;}
   fxShockBurst(c[0],c[1],c[2],0.85*s);}
@@ -7119,7 +7619,7 @@ return {setTheme,themeState,THEMES,getThemeColors,setThemeColors,resetThemeColor
   getParams,getDefaultParams,setParams,resetParams,getParamSchema,setCamera,resetCamera,setFaceOverride,clearFaceOverride,getFaceOverride,
   FACE_PRESETS,SKULL_KEYS,randomFaceGenome,mixFaceGenomes,
   _dev:{neutral,addR,computeBones,affApply,BI,BDEF,clonePose},N,NP,NB,G,ROWS,LOOP,STEPS,COLS,DT,step,stepBlend,draw,resetSim,setSize,canvas:cv,gl,poke,burst,REACT_DUR,FIDGET_DUR,LOOK,FX,
-  rowPose,simulate:physics,mixPose,clonePose,setFrameAccel:(ax,ay)=>{FAX=ax;FAY=ay;},drawGate,SCENE,GX,GZ,POSTX,FLOOR,CAMR,CAMU,fxReset,fxShockBurst,conDetonate,conSetAge,conState,
+  rowPose,simulate:physics,mixPose,clonePose,setFrameAccel:(ax,ay)=>{FAX=ax;FAY=ay;},drawGate,SCENE,GX,GZ,POSTX,FLOOR,CAMR,CAMU,fxReset,fxShockBurst,conDetonate,conSetAge,conState,shatterGate,repairGate,materialState,setSurface,
   setScene:o=>{Object.assign(SCENE,o);},
   setHook:f=>{HOOK=f;},
   stats:()=>({nAct,simT:+simT.toFixed(2),fluidBox,simMs:+lastSimMs.toFixed(2),drawMs:+lastDrawMs.toFixed(2),fxMs:+lastFxMs.toFixed(2),fxParts:fxActiveParts,uploadBytes:lastUploadBytes,theme:themeName,rho0:+RHO0.toFixed(2)}),

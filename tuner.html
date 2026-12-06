@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Avatar14 Workbench</title>
+<title>Oni Particles · Sculpting workbench</title>
+<link rel="icon" href="favicon.ico">
 <style>
 :root{
   --bg:#09090c;
@@ -778,7 +779,7 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.2)}
 
 <div class="toast" id="toast"></div>
 
-<script src="live/engine14.js?v=695558a"></script>
+<script src="live/engine14.js?v=head-finish-2"></script>
 <script>
 "use strict";
 const cv = document.getElementById('cv');
@@ -906,7 +907,10 @@ const STYLE_ENUMS = {
   fOutfit:['Theme Default','Minion Denim Overalls','Athletic Shorts','Bare Anatomical Écorché','Chibi Shorts + Sneakers','Olympian Gold Armor','Astral Wraps + Tattoos'],
   fxMode:['Off','Solar Fire & Smoke','Violet Spirit Flame','Celestial Plasma','Storm & Dust Vortex','Volcanic Ash & Magma','Blizzard Frost Mist','Sacred · Cultural Auto'],
   fxEmitter:['Full Body Aura','Hands & Fists','Feet & Ground Ring','Crown / Halo','Chest Core','Shrine Gate & Relics','God + Shrine Coupled'],
-  fxConstruct:['Off','Plasma Singularity Orb','Evolving Micro-Planet','Black Hole Accretion Disk','Sacred Crystal Tesseract','Living Solar Star','Cultural Construct Auto']
+  fxConstruct:['Off','Plasma Singularity Orb','Evolving Micro-Planet','Black Hole Accretion Disk','Sacred Crystal Tesseract','Living Solar Star','Cultural Construct Auto'],
+  matPhase:['Solid (Normal)','Liquid Melt (SPH)','Vapor / Steam Boil','Crystalline Ice','Ionized Plasma'],
+  matPhaseZone:['Full Body','Hands & Arms','Lower Body & Feet','Head & Crown','Rising Dissolve Wave'],
+  matWeather:['Clear','Monsoon Rain','Heavy Blizzard','Sakura Petals','Desert Heat Haze','Cultural Biome Auto']
 };
 const CULTURE_FX_DESC = {
   oni:'Torii Onibi Foxfire & Cedar Incense',
@@ -1330,7 +1334,7 @@ function randomizeMorph(){
 
 // Live smooth morph interpolation across presets
 let MORPH_TWEEN = null;
-const DISCRETE_KEYS = new Set(['fEyeStyle','fEarStyle','fDecoMode','fDivineAura','fSkinMat','fOutfit','fEnhance','fPhysical','fxMode','fxEmitter','fxConstruct','debugMode','showPonytail']);
+const DISCRETE_KEYS = new Set(['fEyeStyle','fEarStyle','fDecoMode','fDivineAura','fSkinMat','fOutfit','fEnhance','fPhysical','fxMode','fxEmitter','fxConstruct','matPhase','matPhaseZone','matWeather','debugMode','showPonytail']);
 
 function morphToPreset(pr, instant = false){
   MORPH_TWEEN = null;
@@ -1739,7 +1743,8 @@ const SHORT_LABELS = {
   mMuscleDef:'Muscle Def.',mTendon:'Tendons',mVascular:'Vascularity',mBodyFat:'Body Fat',mLimbThick:'Limb Girth',mHandFoot:'Hands/Feet',mPillBlend:'Pill Fusion',
   fEyeStyle:'Eye Style',fEyeScale:'Eye Scale',fHeadShape:'Skull Shape',fEarStyle:'Ear Style',fDecoMode:'Headgear',fDivineAura:'Divine Aura',fSkinMat:'Material',fInkOutline:'Ink Contour',fOutfit:'Outfit',fHandPose:'Finger Curl',fEnhance:'Enhanced Sculpt',fPhysical:'Physical Finish',
   fxMode:'Elemental FX',fxEmitter:'Emitter Zone',fxIntensity:'Combustion',fxBuoyancy:'Buoyancy',fxVorticity:'Vorticity',fxSmoke:'Smoke / Dust',fxTurbulence:'Vortex Swirl',fxWindX:'Crosswind X',fxParticles:'3D Particles',fxLight:'Firelight',
-  fxConstruct:'Hand Construct',fxConstructRate:'Growth Speed',fxConstructScale:'Construct Size'
+  fxConstruct:'Hand Construct',fxConstructRate:'Growth Speed',fxConstructScale:'Construct Size',
+  matPhase:'Phase State',matPhaseAmt:'Phase Amount',matPhaseZone:'Phase Zone',matWeather:'Micro-Climate',matWeatherAmt:'Weather Power',matCoupling:'2-Way Coupling',matWear:'Surface Wear',matGateFracture:'Gate Fracture'
 };
 function makeChan(p, curVal){
   const el = document.createElement('div');
@@ -2217,6 +2222,134 @@ function renderBody(){
     conCard.appendChild(conList);
     box.appendChild(conCard);
 
+    // 0a. Living Brain · Live Two-Mac Telemetry & Creative Atelier Gifts (:8019)
+    const brainCard = document.createElement('div'); brainCard.className = 'loom-card';
+    const bhd = document.createElement('div'); bhd.className = 'sec-row';
+    bhd.innerHTML = `<span class="sec-label">Living Brain · Telemetry &amp; Atelier</span>
+      <div class="sec-tools">
+        <button class="chip-btn spark" id="brainSyncBtn" title="Pull live Emmett weather, sun elevation, affect &amp; Kintsugi state from pet_react :8019/telemetry">${ICON.bolt} Pull Live</button>
+        <button class="chip-btn" id="brainAtelierBtn" title="Refresh nightly Loom phenotype gifts from ~/brain/atelier">✦ Gifts</button>
+      </div>`;
+    const brainStatus = document.createElement('div');
+    brainStatus.style.cssText = 'font-size:11px;color:#94a3b8;margin:4px 0 6px;line-height:1.35;';
+    brainStatus.textContent = 'Connect to local two-Mac brain (:8019) for live sky, affect & atelier phenotypes.';
+    const giftBar = document.createElement('div');
+    giftBar.className = 'sec-tools'; giftBar.style.cssText = 'flex-wrap:wrap;gap:5px;';
+    const WX_MAP = {off:0, clear:0, rain:1, blizzard:2, blossom:3, heat:4, auto:5};
+    const PH_MAP = {solid:0, liquid:1, gas:2, ice:3, plasma:4};
+    const SUN_MAP = {
+      dawn:{keyEl:16,keyAz:-62,fillGain:0.48,sssGain:0.58},
+      day:{keyEl:46,keyAz:24,fillGain:0.55,sssGain:0.45},
+      golden:{keyEl:14,keyAz:64,fillGain:0.42,sssGain:0.65},
+      twilight:{keyEl:22,keyAz:78,fillGain:0.34,sssGain:0.52},
+      night:{keyEl:34,keyAz:-48,fillGain:0.28,sssGain:0.44}
+    };
+    const pullBrainLive = async () => {
+      try {
+        const d = await fetch('http://127.0.0.1:8019/telemetry?fresh=1', {cache:'no-store'}).then(r => r.json());
+        const nm = d.neuromodulators || {}; const af = nm.affect || {};
+        const p = Object.assign({fEnhance:true, matWear:1.0}, SUN_MAP[d.sun_phase] || {});
+        if (d.weather in WX_MAP) p.matWeather = WX_MAP[d.weather];
+        if (d.pet_patch && d.pet_patch.phase in PH_MAP) { p.matPhase = PH_MAP[d.pet_patch.phase]; p.matPhaseAmt = d.pet_patch.phaseAmt || 0.35; }
+        E.setParams(p);
+        E.setSurface(-1, {exert: Number((d.pet_patch && d.pet_patch.heat) || 0.15)});
+        if (d.kintsugi_heal) E.repairGate(false);
+        syncVisibleInputs(); updateDirtyIndicators();
+        const th = ((d.minds_eye && d.minds_eye.thoughts) || []).slice(-1)[0];
+        brainStatus.textContent = `${nm.mode || 'balanced'} · ${d.sun_phase || 'day'} · ${d.temp_f ?? '?'}°F · ${af.breath_bpm || 13} bpm` + (th ? ` — “${th.text.slice(0,90)}”` : '');
+        toast('Synced Living Brain telemetry');
+      } catch (e) {
+        brainStatus.textContent = 'pet_react :8019 unreachable (start local.dyad.petreact)';
+      }
+    };
+    const loadAtelierGifts = async () => {
+      try {
+        const res = await fetch('http://127.0.0.1:8019/atelier', {cache:'no-store'}).then(r => r.json());
+        giftBar.innerHTML = '';
+        const list = (res && res.phenotypes) || [];
+        if (!list.length) { giftBar.innerHTML = '<span style="font-size:11px;color:#64748b">No atelier gifts yet</span>'; return; }
+        for (const g of list) {
+          const b = document.createElement('button'); b.className = 'chip-btn';
+          b.textContent = `✦ ${g.title || g._file}`;
+          b.title = g.inspiration || '';
+          b.onclick = () => {
+            const patch = {fEnhance:true, fPhysical:true, matWear:1.0};
+            if (g.weather in WX_MAP) patch.matWeather = WX_MAP[g.weather];
+            if (g.phase in PH_MAP) { patch.matPhase = PH_MAP[g.phase]; patch.matPhaseAmt = Number(g.phaseAmt || 0.35); }
+            if (g.head && typeof g.head === 'object') {
+              patch.fSkullArch = 1;
+              if (g.head.jawWidth) patch.skJaw = g.head.jawWidth;
+              if (g.head.cheekHeight) patch.skCheek = g.head.cheekHeight;
+              if (g.head.browRidge) patch.skBrow = g.head.browRidge;
+              if (g.head.eyeScale) patch.fEyeScale = g.head.eyeScale;
+            }
+            E.setParams(patch);
+            syncVisibleInputs(); updateDirtyIndicators(); pushHistory();
+            brainStatus.textContent = `Gift: ${g.title} — ${(g.inspiration || '').slice(0, 110)}`;
+            toast(`Loaded Atelier gift → ${g.title}`);
+          };
+          giftBar.appendChild(b);
+        }
+      } catch (_) {}
+    };
+    bhd.querySelector('#brainSyncBtn').onclick = pullBrainLive;
+    bhd.querySelector('#brainAtelierBtn').onclick = loadAtelierGifts;
+    brainCard.appendChild(bhd); brainCard.appendChild(brainStatus); brainCard.appendChild(giftBar);
+    box.appendChild(brainCard);
+    setTimeout(loadAtelierGifts, 250);
+
+    // 0b. Material Reality · Phase-Change, Micro-Climate Weather, Two-Way Coupling & Destructible Kintsugi Gate
+    const matCard = document.createElement('div'); matCard.className = 'loom-card';
+    const mathd = document.createElement('div'); mathd.className = 'sec-row';
+    mathd.innerHTML = `<span class="sec-label">Material Reality · Phase, Weather &amp; Gate</span>
+      <div class="sec-tools">
+        <button class="chip-btn spark" id="matShatterBtn" title="Shatter the cultural shrine gate into levitating SDF chunks &amp; golden Kintsugi seams!">${ICON.bolt} Shatter</button>
+        <button class="chip-btn" id="matRepairBtn" title="Levitate &amp; knit the shrine gate back together">Repair</button>
+        <button class="chip-btn" id="matRstBtn" title="Reset Material Reality state">${ICON.reset}</button>
+      </div>`;
+    mathd.querySelector('#matShatterBtn').onclick = () => {
+      if (!ST.showGate) { ST.showGate = true; E.setScene({draw:true, collide:true}); const gb = document.getElementById('gateBtn'); if (gb) gb.classList.add('active'); }
+      E.shatterGate(0.95);
+      toast('Shrine gate shattered — Kintsugi repair engaged!');
+    };
+    mathd.querySelector('#matRepairBtn').onclick = () => {
+      E.repairGate(false);
+      E.setParams({matGateFracture: 0});
+      syncVisibleInputs(); updateDirtyIndicators();
+      toast('Kintsugi gate reconstruction started');
+    };
+    mathd.querySelector('#matRstBtn').onclick = () => {
+      E.resetParams(SCHEMA.filter(p => p.group === 'mat').map(p => p.key));
+      E.repairGate(true); E.setSurface(-1, {wet:0, scorch:0, frost:0, exert:0});
+      syncVisibleInputs(); updateDirtyIndicators(); pushHistory();
+      toast('Reset Material Reality');
+    };
+    matCard.appendChild(mathd);
+    const surfBar = document.createElement('div'); surfBar.className = 'sec-tools'; surfBar.style.cssText = 'flex-wrap:wrap;gap:5px;margin-bottom:8px;';
+    for (const [lbl, patch] of [
+      ['💧 Wet', {wet:0.95, scorch:0, frost:0}],
+      ['🔥 Scorch', {scorch:0.92, wet:0, frost:0}],
+      ['❄️ Frost', {frost:0.95, wet:0, scorch:0}],
+      ['💦 Sweat', {exert:0.95}],
+      ['✨ Clean', {wet:0, scorch:0, frost:0, exert:0}]
+    ]) {
+      const b = document.createElement('button'); b.className = 'chip-btn'; b.textContent = lbl;
+      b.onclick = () => {
+        if (!E.getParams().matWear) E.setParams({matWear: 1.0});
+        E.setSurface(-1, patch);
+        syncVisibleInputs(); updateDirtyIndicators();
+        toast(`Surface state → ${lbl}`);
+      };
+      surfBar.appendChild(b);
+    }
+    matCard.appendChild(surfBar);
+    const matList = document.createElement('div'); matList.className = 'chan-list';
+    for (const k of ['matPhase','matPhaseAmt','matPhaseZone','matWeather','matWeatherAmt','matCoupling','matWear','matGateFracture']) {
+      if (SCHEMA_MAP[k]) matList.appendChild(makeChan(SCHEMA_MAP[k], cur[k]));
+    }
+    matCard.appendChild(matList);
+    box.appendChild(matCard);
+
     // 1. 3D Coupled Navier-Stokes Fire, Smoke, Dust & Particle Multiphysics Card
     const fxCard = document.createElement('div'); fxCard.className = 'loom-card';
     const fxhd = document.createElement('div'); fxhd.className = 'sec-row';
@@ -2618,13 +2751,13 @@ function updateDirtyIndicators(){
   const subDirty = {
     body: SCHEMA.some(p => (p.group === 'skeleton' || p.group === 'anatomy' || p.group === 'style') && p.key in dp),
     look: nC > 0 || SCHEMA.some(p => p.group === 'shading' && p.key in dp),
-    fluid: SCHEMA.some(p => (p.group === 'physics' || p.group === 'fluid' || p.group === 'jiggle') && p.key in dp),
+    fluid: SCHEMA.some(p => (p.group === 'physics' || p.group === 'fluid' || p.group === 'jiggle' || p.group === 'fx' || p.group === 'mat') && p.key in dp),
     stage: SCHEMA.some(p => (p.group === 'camera' || p.group === 'lighting' || p.group === 'debug') && p.key in dp),
     face: ST.faceOverrideOn || SCHEMA.some(p => p.group === 'head' && p.key in dp)
   };
   document.querySelectorAll('.sub-tab').forEach(t => t.classList.toggle('dirty', !!subDirty[t.dataset.sub]));
 
-  const shaderDirty = nC > 0 || SCHEMA.some(p => (p.group==='skeleton'||p.group==='anatomy'||p.group==='style'||p.group==='head'||p.group==='shading'||p.group==='lighting'||p.group==='camera'||p.group==='debug'||p.key==='fluidIso'||p.key==='fluidScale'||p.key==='fluidBlend') && p.key in dp);
+  const shaderDirty = nC > 0 || SCHEMA.some(p => (p.group==='skeleton'||p.group==='anatomy'||p.group==='style'||p.group==='head'||p.group==='shading'||p.group==='lighting'||p.group==='camera'||p.group==='debug'||p.group==='fx'||p.group==='mat'||p.key==='fluidIso'||p.key==='fluidScale'||p.key==='fluidBlend') && p.key in dp);
   const dot = document.getElementById('statusDot');
   dot.className = 'status-dot ' + (ST.comparing ? 'cmp' : (shaderDirty ? 'tuned' : ''));
   document.getElementById('sbShader').textContent = ST.comparing ? 'COMPARE' : (shaderDirty ? 'TUNED' : 'BASE');
@@ -2662,7 +2795,7 @@ function drawSpark(ms){
 }
 
 // Boot (Enhanced Sculpt + Sacred Cultural Auto + Evolving Hand Construct!)
-E.setParams({fEnhance:true, fHandPose:0.32, fxMode:7, fxEmitter:6, fxIntensity:1.05, fxSmoke:0.95, fxVorticity:3.4, fxParticles:1.20, fxLight:1.05, fxConstruct:6, fxConstructRate:1.0, fxConstructScale:1.0});
+E.setParams({fEnhance:true, fPhysical:true, fHandPose:0.32, fxMode:7, fxEmitter:6, fxIntensity:1.05, fxSmoke:0.95, fxVorticity:3.4, fxParticles:1.20, fxLight:1.05, fxConstruct:6, fxConstructRate:1.0, fxConstructScale:1.0});
 E.setSize(Math.round(384 * ST.resScale), Math.round(416 * ST.resScale));
 syncFxSeg();
 updateHudHeader();

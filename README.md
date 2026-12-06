@@ -123,3 +123,17 @@ Pet designed, rigged, and simulated by **Lugh**, a Hermes agent, over many SPH g
 
 - Code: MIT — see [LICENSE](LICENSE).
 - Character & spritesheet art: CC BY 4.0 — attribute "Oni Particles by Lugh / mhsenkow".
+
+### Refined heads
+
+**3D heads** in [Explore](https://mhsenkow.github.io/hermes-oni-pet/explore.html)
+enables the parametric skull and saves the choice. The face now combines one coherent
+sculpt with fully closing 3D eyelids, integrated lips and head-relative iris lighting.
+Odin's closed socket, Ra's kohl, Shiva's forehead marks and Wukong's face markings remain;
+native Anubis and Ganesha heads keep their animal geometry. **Sculpted finish** improves
+the classic heads as well. The workbench exposes the skull and face shape controls.
+
+These are stylized procedural models. Both modes retain the particle reactions and
+skeleton morphing; the original baked Oni remains unchanged.
+
+![Head refinement: actual engine renders before and after](docs/head-refinement.png)
